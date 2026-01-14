@@ -85,7 +85,7 @@ sealed class LambdaCallTree(
             .takeIf { it.isNotEmpty() }?.let { wrap(it) }
 
         fun <T : LambdaCallTree?> branch(children: List<T>): LambdaCallTree? =
-            wrapOnlyMultiple(children) { Branch(it) }
+            wrapNonEmpty(children) { Branch(it) }
 
         fun <T : LambdaCallTree?> repeat(vararg children: T) =
             repeat(children.toList())
@@ -105,54 +105,57 @@ class LambdaCallVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector
 ) : FirVisitor<LambdaCallTree?, Unit>() {
+    private fun FirElement.toLambdaCallTree(): LambdaCallTree? =
+        accept(this@LambdaCallVisitor, Unit)
+
     override fun visitElement(
         element: FirElement,
         data: Unit
     ): LambdaCallTree? {
-        messageCollector.report(CompilerMessageSeverity.INFO, "visit element")
+        messageCollector.report(CompilerMessageSeverity.INFO, "visit $element")
 
-        return when (element) {
-            is FirBlock ->  visitBlock(element, data)
-            is FirLoop ->  visitLoop(element, data)
-            is FirWhenExpression ->  visitWhenExpression(element, data)
-            is FirCall ->  visitCall(element, data)
+        val result = when (element) {
+            is FirBlock ->  visitBlockImpl(element)
+            is FirLoop ->  visitLoopImpl(element)
+            is FirWhenExpression ->  visitWhenExpressionImpl(element)
+            is FirCall ->  visitCallImpl(element)
             else -> null
         }
+
+        messageCollector.report(
+            CompilerMessageSeverity.INFO,
+            "visit $element result: ${result?.render()}"
+        )
+
+        return result
     }
 
-    override fun visitBlock(block: FirBlock, data: Unit): LambdaCallTree? {
-        messageCollector.report(CompilerMessageSeverity.INFO, "visit block")
+    fun visitBlockImpl(block: FirBlock): LambdaCallTree? {
+        val children = block.statements.map { it.toLambdaCallTree() }
 
-        val children = block.statements.mapNotNull {
-            it.accept(this, data)
-        }.takeIf { it.isNotEmpty() } ?: return null
-
-        return children.singleOrNull() ?: LambdaCallTree.Seq(children)
+        return LambdaCallTree.seq(children)
     }
 
-    override fun visitLoop(loop: FirLoop, data: Unit): LambdaCallTree? {
-        messageCollector.report(CompilerMessageSeverity.INFO, "visit loop")
-
-        val block = visitBlock(loop.block, data)
+    fun visitLoopImpl(loop: FirLoop): LambdaCallTree? {
+        val block = loop.block.toLambdaCallTree()
 
         return LambdaCallTree.repeat(block)
     }
 
-    override fun visitWhenExpression(whenExpression: FirWhenExpression, data: Unit): LambdaCallTree? {
+     fun visitWhenExpressionImpl(
+         whenExpression: FirWhenExpression
+     ): LambdaCallTree? {
         // TODO: Handle conditions
-        val branches = whenExpression.branches.mapNotNull {
-            it.result.accept(this, data)
+        val branches = whenExpression.branches.map {
+            it.result.toLambdaCallTree()
         }
 
         return LambdaCallTree.branch(branches)
     }
 
-    override fun visitCall(
-        call: FirCall,
-        data: Unit
+    fun visitCallImpl(
+        call: FirCall
     ): LambdaCallTree? {
-        messageCollector.report(CompilerMessageSeverity.INFO, "visit call")
-
         if (call !is FirFunctionCall) return null
 
         if (call is FirImplicitInvokeCall) return LambdaCallTree.Call(
