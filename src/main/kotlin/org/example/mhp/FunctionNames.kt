@@ -1,0 +1,12 @@
+package org.example.mhp
+
+import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.name.Name
+
+object FunctionNames {
+    val coroutineScope = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("coroutineScope")
+    )
+}
