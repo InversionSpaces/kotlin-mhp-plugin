@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.expressions.unwrapExpression
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
+import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -92,13 +93,13 @@ class UsageBuildingVisitor(
             call.dispatchReceiver?.toResolvedCallableSymbol(context.session) ?: return null
         )
 
-        val callee = call.calleeReference.toResolvedCallableSymbol()
+        val callee = call.calleeReference.toResolvedFunctionSymbol()
 
-        when (callee?.callableId) {
+        return when (callee?.callableId) {
             FunctionNames.coroutineScope -> {
                 messageCollector.report(CompilerMessageSeverity.INFO, "visit coroutineScope")
 
-                return visitCoroutineScope(call)
+                visitCoroutineScope(call)
             }
 
             FunctionNames.launch -> {
@@ -106,9 +107,9 @@ class UsageBuildingVisitor(
 
                 return visitLaunch(call)
             }
-        }
 
-        return null
+            else -> callee?.let { getUsageTree(it) }
+        }
     }
 
     @OptIn(SymbolInternals::class)
