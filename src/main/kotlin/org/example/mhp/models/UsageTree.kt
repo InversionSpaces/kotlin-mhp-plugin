@@ -12,7 +12,12 @@ sealed class UsageTree(
     class Repeat(children: List<UsageTree>) : UsageTree(children)
     class Scope(
         val scope: CoroutineScope,
-        val child: UsageTree
+        val child: UsageTree,
+    ) : UsageTree(listOf(child))
+
+    class Launch(
+        val scope: CoroutineScope,
+        val child: UsageTree,
     ) : UsageTree(listOf(child))
 
     fun <R> fold(combine: (node: UsageTree, foldedChildren: List<R>) -> R): R {
@@ -25,6 +30,7 @@ sealed class UsageTree(
             val marker = when (node) {
                 is Call -> "call ${node.symbol.callableId}"
                 is Branch -> "branch"
+                is Launch -> "launch on ${node.scope.render()}"
                 is Repeat -> "repeat"
                 is Scope -> "scope ${node.scope.render()}"
                 is Seq -> "seq"
@@ -48,6 +54,10 @@ sealed class UsageTree(
                 is Call -> node
                 is Seq -> Seq(foldedChildren)
                 is Branch -> Branch(foldedChildren)
+                is Launch -> Launch(
+                    node.scope.replaceReceiverScope(target, replacement),
+                    foldedChildren.single()
+                )
                 is Repeat -> Repeat(foldedChildren)
                 is Scope -> Scope(
                     node.scope.replaceReceiverScope(target, replacement),
@@ -90,5 +100,8 @@ sealed class UsageTree(
 
         fun scope(child: UsageTree?, scope: CoroutineScope): UsageTree? =
             child?.let { Scope(scope, it) }
+
+        fun launch(child: UsageTree?, scope: CoroutineScope): UsageTree? =
+            child?.let { Launch(scope, it) }
     }
 }

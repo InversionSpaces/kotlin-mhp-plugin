@@ -9,4 +9,9 @@ object FunctionNames {
         FqName("kotlinx.coroutines"),
         Name.identifier("coroutineScope")
     )
+
+    val launch = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("launch")
+    )
 }

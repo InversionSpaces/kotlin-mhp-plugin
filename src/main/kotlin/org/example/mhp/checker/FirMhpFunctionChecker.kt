@@ -1,6 +1,7 @@
 package org.example.mhp.checker
 
 import org.example.mhp.MhpDiagnostics
+import org.example.mhp.services.mhpUsageTreeStorage
 import org.example.mhp.visitor.UsageBuildingVisitor
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -14,7 +15,7 @@ import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.isSomeFunctionType
 
 class FirMhpFunctionChecker(
-    private val messageCollector: MessageCollector
+    private val messageCollector: MessageCollector,
 ) : FirSimpleFunctionChecker(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirSimpleFunction) {
@@ -26,12 +27,11 @@ class FirMhpFunctionChecker(
             }
         }
 
-        val body = declaration.body ?: return run {
-            reporter.reportOn(declaration.source, MhpDiagnostics.DEBUG_INFO, "no body")
-        }
+        val result = visitor.getUsageTree(declaration)
 
-        val tree = body.accept(visitor, Unit) ?: return
-
-        messageCollector.report(CompilerMessageSeverity.INFO, "\n${tree.render()}")
+        messageCollector.report(
+            CompilerMessageSeverity.INFO,
+            "${declaration.symbol.callableId} result:\n${result?.render()}"
+        )
     }
 }

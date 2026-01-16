@@ -4,22 +4,30 @@ import org.example.mhp.FunctionNames
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
 import org.example.mhp.models.UsageTree
+import org.example.mhp.services.MhpUsageTreeStorage.UsageTreeResult
+import org.example.mhp.services.mhpUsageTreeStorage
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
+import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
 import org.jetbrains.kotlin.fir.expressions.FirBlock
 import org.jetbrains.kotlin.fir.expressions.FirCall
+import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
 import org.jetbrains.kotlin.fir.expressions.FirLoop
+import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
+import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.expressions.unwrapExpression
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
 class UsageBuildingVisitor(
@@ -40,6 +48,7 @@ class UsageBuildingVisitor(
             is FirLoop -> visitLoopImpl(element)
             is FirWhenExpression -> visitWhenExpressionImpl(element)
             is FirCall -> visitCallImpl(element)
+            is FirReturnExpression -> element.result.toLambdaCallTree()
             else -> null
         }
 
@@ -91,6 +100,12 @@ class UsageBuildingVisitor(
 
                 return visitCoroutineScope(call)
             }
+
+            FunctionNames.launch -> {
+                messageCollector.report(CompilerMessageSeverity.INFO, "visit launch")
+
+                return visitLaunch(call)
+            }
         }
 
         return null
@@ -132,4 +147,72 @@ class UsageBuildingVisitor(
 
         return UsageTree.scope(resolvedTree, definedScope)
     }
+
+    @OptIn(SymbolInternals::class)
+    private fun visitLaunch(call: FirFunctionCall): UsageTree? {
+        val arg = call.argumentList.arguments.lastOrNull()?.unwrapExpression()
+
+        require(arg is FirAnonymousFunctionExpression) {
+            "Expected anonymous function as launch argument, got $arg"
+        }
+
+        messageCollector.report(CompilerMessageSeverity.INFO, "visit launch arg: ${arg.render()}")
+
+        val body = arg.anonymousFunction.body
+        requireNotNull(body) { "Anonymous function body is null" }
+
+        val argReceiverSymbol = arg.anonymousFunction.receiverParameter?.symbol
+        requireNotNull(argReceiverSymbol) { "Launch lambda arg receiver is null" }
+
+        val receiver = call.extensionReceiver
+        requireNotNull(receiver) { "Launch call has no extension receiver" }
+
+        val launchScope = scopeFromThisReceiver(receiver)
+
+        messageCollector.report(CompilerMessageSeverity.INFO, "visit launch scope: ${launchScope.render()}")
+
+        val bodyTree = body.toLambdaCallTree()
+        val resolvedTree = bodyTree?.replaceReceiverScope(argReceiverSymbol, launchScope)
+
+        return UsageTree.launch(resolvedTree, launchScope)
+    }
+
+    private fun scopeFromThisReceiver(
+        receiver: FirExpression,
+    ): CoroutineScope {
+        require(receiver is FirThisReceiverExpression) {
+            "Expected this receiver expression, got $receiver"
+        }
+
+        val thisRef = receiver.calleeReference
+        val boundSymbol = thisRef.boundSymbol
+        require(boundSymbol is FirReceiverParameterSymbol) {
+            "Expected this receiver bound symbol, got $boundSymbol"
+        }
+
+        return CoroutineScope.ReceiverScope(boundSymbol)
+    }
+
+    fun getUsageTree(function: FirFunction): UsageTree? {
+        val storage = context.session.mhpUsageTreeStorage
+        val symbol = function.symbol
+
+        return when (val result = storage.get(symbol)) {
+            is UsageTreeResult.Found -> result.tree
+            is UsageTreeResult.Recursive -> error("Recursive function detected: ${symbol.callableId}")
+            is UsageTreeResult.NotFound -> {
+                val body = function.body ?: return null
+
+                storage.startComputing(symbol)
+                val tree = body.toLambdaCallTree()
+                storage.finishComputing(symbol, tree)
+
+                tree
+            }
+        }
+    }
+
+    @OptIn(SymbolInternals::class)
+    private fun getUsageTree(symbol: FirFunctionSymbol<*>): UsageTree? =
+        getUsageTree(symbol.fir)
 }
