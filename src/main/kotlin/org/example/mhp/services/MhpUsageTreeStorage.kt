@@ -1,10 +1,13 @@
 package org.example.mhp.services
 
+import org.example.mhp.FunctionNames
+import org.example.mhp.models.CoroutineScope
+import org.example.mhp.models.ScopeId
 import org.example.mhp.models.UsageTree
+import org.example.mhp.models.UsageTreeTemplate
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.name.CallableId
 
 class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(session) {
     private val states = mutableMapOf<FirFunctionSymbol<*>, UsageTreeState>()
@@ -13,33 +16,52 @@ class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(se
         states[symbol] = UsageTreeState.Computing
     }
 
-    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: UsageTree?) {
-        states[symbol] = UsageTreeState.Computed(tree)
+    fun finishComputing(symbol: FirFunctionSymbol<*>, template: UsageTreeTemplate) {
+        states[symbol] = UsageTreeState.Computed(template)
     }
 
     fun get(symbol: FirFunctionSymbol<*>): UsageTreeResult {
         return when (val state = states[symbol]) {
             is UsageTreeState.Computing -> UsageTreeResult.Recursive
-            is UsageTreeState.Computed -> UsageTreeResult.Found(state.tree)
-            null -> getHardcodedTree(symbol.callableId)
+            is UsageTreeState.Computed -> UsageTreeResult.Found(state.template)
+            null -> getHardcodedTree(symbol)
                 ?.let { UsageTreeResult.Found(it) }
                 ?: UsageTreeResult.NotFound
         }
     }
 
-    private fun getHardcodedTree(callableId: CallableId): UsageTree? {
-        return when (callableId) {
+    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): UsageTreeTemplate? {
+        return when (symbol.callableId) {
+            FunctionNames.coroutineScope -> {
+                val blockParam = symbol.valueParameterSymbols.single()
+                val scope = CoroutineScope.Defined(ScopeId("coroutineScope", 0, 0))
+                UsageTreeTemplate(
+                    tree = UsageTree.Scope(scope, UsageTree.Call(blockParam)),
+                    receiverScopes = mapOf(blockParam to scope),
+                )
+            }
+            FunctionNames.launch -> {
+                val receiverSymbol = requireNotNull(symbol.receiverParameterSymbol) {
+                    "launch function should have a receiver parameter"
+                }
+                val blockParam = symbol.valueParameterSymbols.last()
+                val scope = CoroutineScope.ReceiverScope(receiverSymbol)
+                UsageTreeTemplate(
+                    tree = UsageTree.Launch(scope, UsageTree.Call(blockParam)),
+                    receiverScopes = mapOf(blockParam to scope),
+                )
+            }
             else -> null
         }
     }
 
     private sealed interface UsageTreeState {
         data object Computing : UsageTreeState
-        data class Computed(val tree: UsageTree?) : UsageTreeState
+        data class Computed(val template: UsageTreeTemplate?) : UsageTreeState
     }
 
     sealed interface UsageTreeResult {
-        data class Found(val tree: UsageTree?) : UsageTreeResult
+        data class Found(val template: UsageTreeTemplate?) : UsageTreeResult
         data object NotFound : UsageTreeResult
         data object Recursive : UsageTreeResult
     }

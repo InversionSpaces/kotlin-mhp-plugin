@@ -2,6 +2,7 @@ package org.example.mhp.models
 
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 
 sealed class UsageTree(
     val children: List<UsageTree>
@@ -12,17 +13,29 @@ sealed class UsageTree(
     class Repeat(children: List<UsageTree>) : UsageTree(children)
     class Scope(
         val scope: CoroutineScope,
-        val child: UsageTree,
+        child: UsageTree,
     ) : UsageTree(listOf(child))
 
     class Launch(
         val scope: CoroutineScope,
-        val child: UsageTree,
+        child: UsageTree,
     ) : UsageTree(listOf(child))
 
     fun <R> fold(combine: (node: UsageTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
         return combine(this, foldedChildren)
+    }
+
+    fun updateChildren(newChildren: List<UsageTree>): UsageTree = when (this) {
+        is Call -> this.also {
+            require(newChildren.isEmpty()) { "Call node cannot have children" }
+        }
+
+        is Seq -> Seq(newChildren)
+        is Branch -> Branch(newChildren)
+        is Repeat -> Repeat(newChildren)
+        is Scope -> Scope(scope, newChildren.single())
+        is Launch -> Launch(scope, newChildren.single())
     }
 
     fun render(): String {
@@ -51,18 +64,45 @@ sealed class UsageTree(
     fun replaceReceiverScope(target: FirReceiverParameterSymbol, replacement: CoroutineScope): UsageTree =
         fold { node, foldedChildren ->
             when (node) {
-                is Call -> node
-                is Seq -> Seq(foldedChildren)
-                is Branch -> Branch(foldedChildren)
                 is Launch -> Launch(
                     node.scope.replaceReceiverScope(target, replacement),
                     foldedChildren.single()
                 )
-                is Repeat -> Repeat(foldedChildren)
+
                 is Scope -> Scope(
                     node.scope.replaceReceiverScope(target, replacement),
                     foldedChildren.single()
                 )
+
+                else -> node.updateChildren(foldedChildren)
+            }
+        }
+
+    fun substituteParameters(substitutions: Map<FirValueParameterSymbol, UsageTree>): UsageTree =
+        fold { node, foldedChildren ->
+            when (node) {
+                is Call -> node.symbol
+                    .takeIf { it is FirValueParameterSymbol }
+                    ?.let { symbol -> substitutions[symbol] } ?: node
+
+                else -> node.updateChildren(foldedChildren)
+            }
+        }
+
+    fun prependScopeId(fileName: String, line: Int, column: Int): UsageTree =
+        fold { node, foldedChildren ->
+            when (node) {
+                is Scope -> Scope(
+                    node.scope.prependScopeId(fileName, line, column),
+                    foldedChildren.single()
+                )
+
+                is Launch -> Launch(
+                    node.scope.prependScopeId(fileName, line, column),
+                    foldedChildren.single()
+                )
+
+                else -> updateChildren(foldedChildren)
             }
         }
 

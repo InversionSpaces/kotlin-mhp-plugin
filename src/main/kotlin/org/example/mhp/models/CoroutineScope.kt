@@ -12,10 +12,20 @@ sealed interface CoroutineScope {
     fun replaceReceiverScope(target: FirReceiverParameterSymbol, replacement: CoroutineScope): CoroutineScope =
         if (this is ReceiverScope && symbol == target) replacement else this
 
+    fun prependScopeId(fileName: String, line: Int, column: Int): CoroutineScope = when (this) {
+        is Defined -> Defined(id.prepend(fileName, line, column))
+        else -> this
+    }
+
     fun render(): String = when (this) {
         is Current -> "Current"
-        is Defined -> "Defined(${id.fileName}:${id.line}:${id.column})"
+        is Defined -> "Defined(${renderScopeId(id)})"
         is ReceiverScope -> "ReceiverScope"
         is ParameterScope -> "ParameterScope"
     }
+}
+
+private fun renderScopeId(id: ScopeId): String {
+    val current = "${id.fileName}:${id.line}:${id.column}"
+    return if (id.child != null) "$current -> ${renderScopeId(id.child)}" else current
 }
