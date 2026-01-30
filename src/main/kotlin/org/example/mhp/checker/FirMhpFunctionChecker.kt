@@ -24,7 +24,7 @@ class FirMhpFunctionChecker(
             }
         }
 
-        val tree = visitor.getUsageTree(declaration)
+        val tree = visitor.getAccessTree(declaration)
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,

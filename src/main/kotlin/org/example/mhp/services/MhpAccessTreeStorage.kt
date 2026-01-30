@@ -10,24 +10,24 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 
-class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(session) {
-    private val states = mutableMapOf<FirFunctionSymbol<*>, UsageTreeState>()
+class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(session) {
+    private val states = mutableMapOf<FirFunctionSymbol<*>, AccessTreeState>()
 
     fun startComputing(symbol: FirFunctionSymbol<*>) {
-        states[symbol] = UsageTreeState.Computing
+        states[symbol] = AccessTreeState.Computing
     }
 
     fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree?) {
-        states[symbol] = UsageTreeState.Computed(tree)
+        states[symbol] = AccessTreeState.Computed(tree)
     }
 
-    fun get(symbol: FirFunctionSymbol<*>): UsageTreeResult {
+    fun get(symbol: FirFunctionSymbol<*>): AccessTreeResult {
         return when (val state = states[symbol]) {
-            is UsageTreeState.Computing -> UsageTreeResult.Recursive
-            is UsageTreeState.Computed -> UsageTreeResult.Found(state.tree)
+            is AccessTreeState.Computing -> AccessTreeResult.Recursive
+            is AccessTreeState.Computed -> AccessTreeResult.Found(state.tree)
             null -> getHardcodedTree(symbol)
-                ?.let { UsageTreeResult.Found(it) }
-                ?: UsageTreeResult.NotFound
+                ?.let { AccessTreeResult.Found(it) }
+                ?: AccessTreeResult.NotFound
         }
     }
 
@@ -35,7 +35,7 @@ class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(se
         return when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
-                val scope = ScopeId("coroutineScope", 0, 0)
+                val scope = ScopeId.SYNTHETIC
                 val arg = ArgumentValue.Scope(scope)
                 AccessTree.Scope(
                     scope, AccessTree.Access(
@@ -66,16 +66,16 @@ class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(se
         }
     }
 
-    private sealed interface UsageTreeState {
-        data object Computing : UsageTreeState
-        data class Computed(val tree: AccessTree?) : UsageTreeState
+    private sealed interface AccessTreeState {
+        data object Computing : AccessTreeState
+        data class Computed(val tree: AccessTree?) : AccessTreeState
     }
 
-    sealed interface UsageTreeResult {
-        data class Found(val tree: AccessTree?) : UsageTreeResult
-        data object NotFound : UsageTreeResult
-        data object Recursive : UsageTreeResult
+    sealed interface AccessTreeResult {
+        data class Found(val tree: AccessTree?) : AccessTreeResult
+        data object NotFound : AccessTreeResult
+        data object Recursive : AccessTreeResult
     }
 }
 
-val FirSession.mhpUsageTreeStorage: MhpUsageTreeStorage by FirSession.sessionComponentAccessor()
+val FirSession.mhpAccessTreeStorage: MhpAccessTreeStorage by FirSession.sessionComponentAccessor()

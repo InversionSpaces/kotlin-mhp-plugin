@@ -20,4 +20,8 @@ data class ScopeId(
 
         return builder.toString()
     }
+
+    companion object {
+        val SYNTHETIC = ScopeId("<synthetic>", 0, 0)
+    }
 }

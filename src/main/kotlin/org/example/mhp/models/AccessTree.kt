@@ -1,130 +1,14 @@
 package org.example.mhp.models
 
-import com.sun.tools.javac.tree.TreeInfo.symbol
 import org.example.mhp.models.Substitution.Companion.update
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
-
-sealed interface ParameterSymbol {
-    class Value(val symbol: FirValueParameterSymbol) : ParameterSymbol
-    class Receiver(val symbol: FirReceiverParameterSymbol) : ParameterSymbol
-
-    fun render(): String = when (this) {
-        is Value -> symbol.callableId.toString()
-        is Receiver -> symbol.toString()
-    }
-
-    companion object {
-        fun fromSymbol(symbol: FirValueParameterSymbol): ParameterSymbol = Value(symbol)
-
-        fun fromSymbol(symbol: FirReceiverParameterSymbol): ParameterSymbol = Receiver(symbol)
-    }
-}
-
-sealed interface ArgumentValue {
-    class Parameter(val symbol: ParameterSymbol) : ArgumentValue
-    class Scope(val scope: ScopeId) : ArgumentValue
-
-    fun prependScopeId(fileName: String, line: Int, column: Int): ArgumentValue =
-        when (this) {
-            is Parameter -> this
-            is Scope -> Scope(scope.prepend(fileName, line, column))
-        }
-
-    fun render(): String = when (this) {
-        is Parameter -> symbol.render()
-        is Scope -> scope.render()
-    }
-
-    companion object {
-        fun fromSymbol(symbol: FirReceiverParameterSymbol): ArgumentValue =
-            Parameter(ParameterSymbol.Receiver(symbol))
-
-        fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
-            if (symbol is FirReceiverParameterSymbol) fromSymbol(symbol) else null
-
-        fun fromSymbol(symbol: FirCallableSymbol<*>?): ArgumentValue? =
-            if (symbol is FirValueParameterSymbol) Parameter(ParameterSymbol.Value(symbol)) else null
-    }
-}
-
-sealed interface SubstitutionValue {
-    data class ToParameter(val param: ParameterSymbol) : SubstitutionValue
-    data class ToScope(val scope: ScopeId) : SubstitutionValue
-    data class ToTree(
-        val tree: AccessTree,
-        val args: List<ParameterSymbol>,
-    ) : SubstitutionValue
-
-    fun toArgumentValue(): ArgumentValue? = when (this) {
-        is ToParameter -> ArgumentValue.Parameter(param)
-        is ToScope -> ArgumentValue.Scope(scope)
-        is ToTree -> null
-    }
-
-
-}
-
-class Substitution(
-    val valueParams: Map<FirValueParameterSymbol, SubstitutionValue>,
-    val receiverParams: Map<FirReceiverParameterSymbol, SubstitutionValue>,
-) {
-    fun get(symbol: ParameterSymbol): SubstitutionValue? = when (symbol) {
-        is ParameterSymbol.Value -> valueParams[symbol.symbol]
-        is ParameterSymbol.Receiver -> receiverParams[symbol.symbol]
-    }
-
-    fun get(symbol: FirCallableSymbol<*>): SubstitutionValue? = when (symbol) {
-        is FirValueParameterSymbol -> valueParams[symbol]
-        else -> null
-    }
-
-    fun substitute(arg: ArgumentValue): SubstitutionValue = when (arg) {
-        is ArgumentValue.Parameter -> get(arg.symbol) ?: SubstitutionValue.ToParameter(arg.symbol)
-        is ArgumentValue.Scope -> SubstitutionValue.ToScope(arg.scope)
-    }
-
-    fun substituteOrNull(scope: CoroutineScope): SubstitutionValue? =
-        if (scope is CoroutineScope.Parameter) get(scope.symbol) else null
-
-    override fun toString(): String =
-        "Substitution(valueParams=$valueParams, receiverParams=$receiverParams)"
-
-    companion object {
-        class Builder {
-            private val valueParams = mutableMapOf<FirValueParameterSymbol, SubstitutionValue>()
-            private val receiverParams = mutableMapOf<FirReceiverParameterSymbol, SubstitutionValue>()
-
-            fun put(symbol: ParameterSymbol, value: SubstitutionValue) = when (symbol) {
-                is ParameterSymbol.Value -> valueParams[symbol.symbol] = value
-                is ParameterSymbol.Receiver -> receiverParams[symbol.symbol] = value
-            }
-
-            fun putAll(other: Substitution) {
-                valueParams += other.valueParams
-                receiverParams += other.receiverParams
-            }
-
-            fun build() = Substitution(valueParams, receiverParams)
-        }
-
-        fun Substitution.update(
-            block: Builder.() -> Unit
-        ): Substitution = Builder().apply {
-            putAll(this@update)
-            block()
-        }.build()
-    }
-}
 
 sealed class AccessTree(
-    val children: List<AccessTree>
+    val children: List<AccessTree>,
 ) {
     class Access(
         val symbol: FirCallableSymbol<*>,
-        val args: List<ArgumentValue>
+        val args: List<ArgumentValue>,
     ) : AccessTree(emptyList())
 
     class Seq(children: List<AccessTree>) : AccessTree(children)
@@ -260,7 +144,7 @@ sealed class AccessTree(
                 is Access -> Access(
                     node.symbol,
                     node.args.map { it.prependScopeId(fileName, line, column) }
-                ).updateChildren(foldedChildren)
+                )
 
                 else -> node.updateChildren(foldedChildren)
             }
@@ -269,7 +153,7 @@ sealed class AccessTree(
     companion object {
         private fun <T : AccessTree?> wrapOnlyMultiple(
             children: List<T>,
-            wrap: (List<AccessTree>) -> AccessTree
+            wrap: (List<AccessTree>) -> AccessTree,
         ): AccessTree? = children
             .filterNotNull()
             .takeIf { it.isNotEmpty() }?.let {
@@ -278,7 +162,7 @@ sealed class AccessTree(
 
         private fun <T : AccessTree?> wrapNonEmpty(
             children: List<T>,
-            wrap: (List<AccessTree>) -> AccessTree
+            wrap: (List<AccessTree>) -> AccessTree,
         ): AccessTree? = children
             .filterNotNull()
             .takeIf { it.isNotEmpty() }?.let { wrap(it) }
