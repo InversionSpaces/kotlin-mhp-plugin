@@ -75,7 +75,7 @@ sealed class AccessTree(
                     val argSubs = node.args.map { sub.substitute(it) }
 
                     when (val result = sub.get(node.symbol)) {
-                        is SubstitutionValue.ToTree -> {
+                        is ArgumentValue.Tree -> {
                             require(result.args.size == argSubs.size) {
                                 "Expected ${argSubs.size} arguments, got ${result.args.size}"
                             }
@@ -89,39 +89,25 @@ sealed class AccessTree(
                             result.tree.substituteParameters(newSub)
                         }
 
-                        is SubstitutionValue.ToParameter -> {
-                            require(result.param is ParameterSymbol.Value) {
+                        is ArgumentValue.Parameter -> {
+                            require(result.symbol is ParameterSymbol.Value) {
                                 "Can't handle access to receiver parameter"
                             }
-                            val symbol = result.param.symbol
-                            val newArgs = argSubs.map {
-                                it.toArgumentValue() ?: error("Can't substitute $it as argument")
-                            }
+                            val symbol = result.symbol.symbol
 
-                            Access(symbol, newArgs)
+                            Access(symbol, argSubs)
                         }
 
-                        is SubstitutionValue.ToScope -> error("Can't substitute access to scope")
+                        is ArgumentValue.Scope -> error("Can't substitute access to scope")
 
-                        null -> {
-                            val newArgs = argSubs.map {
-                                it.toArgumentValue() ?: error("Can't substitute $it as argument")
-                            }
-
-                            Access(node.symbol, newArgs)
-                        }
+                        null -> Access(node.symbol, argSubs)
                     }
                 }
 
                 is Launch -> {
-                    val newScope = when (val subs = sub.substituteOrNull(node.scope)) {
-                        is SubstitutionValue.ToParameter -> CoroutineScope.Parameter(subs.param)
-                        is SubstitutionValue.ToScope -> CoroutineScope.Defined(subs.scope)
-                        is SubstitutionValue.ToTree -> error("Can't substitute coroutine scope with tree")
-                        null -> node.scope
-                    }
+                    val newScope = sub.substituteOrNull(node.scope)
 
-                    Launch(newScope, foldedChildren.single())
+                    Launch(newScope ?: node.scope, foldedChildren.single())
                 }
 
                 else -> node.updateChildren(foldedChildren)

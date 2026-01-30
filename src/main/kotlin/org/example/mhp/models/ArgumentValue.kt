@@ -8,16 +8,21 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 sealed interface ArgumentValue {
     class Parameter(val symbol: ParameterSymbol) : ArgumentValue
     class Scope(val scope: ScopeId) : ArgumentValue
+    class Tree(
+        val tree: AccessTree,
+        val args: List<ParameterSymbol>,
+    ) : ArgumentValue
 
     fun prependScopeId(fileName: String, line: Int, column: Int): ArgumentValue =
         when (this) {
-            is Parameter -> this
             is Scope -> Scope(scope.prepend(fileName, line, column))
+            else -> this
         }
 
     fun render(): String = when (this) {
         is Parameter -> symbol.render()
         is Scope -> scope.render()
+        is Tree -> tree.render()
     }
 
     companion object {

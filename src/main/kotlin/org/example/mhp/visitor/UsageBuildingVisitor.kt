@@ -1,10 +1,9 @@
 package org.example.mhp.visitor
 
-import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.ParameterSymbol
 import org.example.mhp.models.Substitution
-import org.example.mhp.models.SubstitutionValue
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.example.mhp.services.mhpAccessTreeStorage
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -95,27 +94,8 @@ class UsageBuildingVisitor(
             val symbol = call.dispatchReceiver?.toResolvedCallableSymbol(context.session)
             requireNotNull(symbol) { "ImplicitInvokeCall dispatch receiver has no symbol" }
 
-            val args = call.arguments.map { arg ->
-                when (val unwrapped = arg.unwrapExpression()) {
-                    is FirThisReceiverExpression -> {
-                        val thisRef = unwrapped.calleeReference
-                        val boundSymbol = thisRef.boundSymbol
-                        requireNotNull(boundSymbol) { "This receiver has no bound symbol" }
-                        val parameter = ArgumentValue.fromSymbol(boundSymbol)
-                        requireNotNull(parameter) { "This receiver has unexpected symbol" }
-                        parameter
-                    }
-
-                    is FirPropertyAccessExpression -> {
-                        val symbol = unwrapped.toResolvedCallableSymbol()
-                        requireNotNull(symbol) { "Property access expression ${unwrapped.render()} has no symbol" }
-                        val parameter = ArgumentValue.fromSymbol(symbol)
-                        requireNotNull(parameter) { "Property access expression ${unwrapped.render()} has unexpected symbol" }
-                        parameter
-                    }
-
-                    else -> error("Unsupported argument: $unwrapped")
-                }
+            val args = call.arguments.map {
+                it.toArgumentValue() ?: error("ImplicitInvokeCall argument ${it.render()} has no value")
             }
 
             return AccessTree.Access(symbol, args)
@@ -142,39 +122,10 @@ class UsageBuildingVisitor(
             requireNotNull(mapping) { "Call has no resolved argument mapping" }
 
             mapping.forEach { (arg, param) ->
-                when (val unwrapped = arg.unwrapExpression()) {
-                    is FirAnonymousFunctionExpression -> {
-                        val lambda = unwrapped.anonymousFunction
-                        val lambdaBody = lambda.body
-                        requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
+                val argValue = arg.toArgumentValue()
+                requireNotNull(argValue) { "Failed to get argument value for ${arg.render()}" }
 
-                        val bodyTree = lambdaBody.toLambdaCallTree()
-                        requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
-
-                        val args = buildList {
-                            lambda.receiverParameter?.let {
-                                add(ParameterSymbol.Receiver(it.symbol))
-                            }
-                            lambda.valueParameters.forEach {
-                                add(ParameterSymbol.Value(it.symbol))
-                            }
-                        }
-
-                        put(param.symbol, SubstitutionValue.ToTree(bodyTree, args))
-                    }
-
-                    is FirPropertyAccessExpression -> {
-                        val symbol = unwrapped.toResolvedCallableSymbol()
-                        require(symbol is FirValueParameterSymbol) {
-                            "Property access expression ${unwrapped.render()} is not a value parameter"
-                        }
-                        val parameter = ParameterSymbol.Value(symbol)
-
-                        put(param.symbol, SubstitutionValue.ToParameter(parameter))
-                    }
-
-                    else -> error("Unsupported argument: $unwrapped")
-                }
+                put(param.symbol, argValue)
             }
         }
 
@@ -184,9 +135,15 @@ class UsageBuildingVisitor(
             val receiverSymbol = callee.receiverParameterSymbol
 
             extensionReceiver?.let { receiver ->
-                requireNotNull(receiverSymbol) { "Callee ${callee.callableId} has no receiver parameter" }
-                val parameter = receiver.toParameterSymbol()
-                put(receiverSymbol, SubstitutionValue.ToParameter(parameter))
+                requireNotNull(receiverSymbol) {
+                    "Function ${callee.callableId} has no receiver parameter"
+                }
+                val arg = receiver.toArgumentValue()
+                requireNotNull(arg) {
+                    "Failed to get argument value for extension receiver ${receiver.render()}"
+                }
+
+                put(receiverSymbol, arg)
             }
         }
 
@@ -203,33 +160,44 @@ class UsageBuildingVisitor(
         return Triple(fileName, line + 1, column + 1)
     }
 
-    private fun FirExpression.toParameterSymbol(): ParameterSymbol {
-        return when (val unwrapped = unwrapExpression()) {
-            is FirThisReceiverExpression -> {
-                val boundSymbol = unwrapped.calleeReference.boundSymbol
-                require(boundSymbol is FirReceiverParameterSymbol) {
-                    "This receiver expression ${unwrapped.render()} has unexpected symbol $boundSymbol"
-                }
-                ParameterSymbol.Receiver(boundSymbol)
-            }
-            is FirPropertyAccessExpression -> {
-                val symbol = unwrapped.toResolvedCallableSymbol()
-                require(symbol is FirValueParameterSymbol) {
-                    "Property access expression ${unwrapped.render()} has unexpected symbol $symbol"
-                }
-                ParameterSymbol.Value(symbol)
-            }
-            else -> error("Unsupported expression for parameter symbol: $unwrapped")
+    private fun FirExpression.toArgumentValue(): ArgumentValue? = when (val unwrapped = unwrapExpression()) {
+        is FirThisReceiverExpression -> {
+            val boundSymbol = unwrapped.calleeReference.boundSymbol
+            requireNotNull(boundSymbol) { "This receiver expression ${render()} has no bound symbol" }
+            ArgumentValue.fromSymbol(boundSymbol)
         }
+        is FirPropertyAccessExpression -> {
+            val symbol = unwrapped.toResolvedCallableSymbol()
+            requireNotNull(symbol) { "Property access expression ${render()} has no symbol" }
+            ArgumentValue.fromSymbol(symbol)
+        }
+        is FirAnonymousFunctionExpression -> {
+            val lambda = unwrapped.anonymousFunction
+            val lambdaBody = lambda.body
+            requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
+
+            val bodyTree = lambdaBody.toLambdaCallTree()
+            requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
+
+            val args = buildList {
+                lambda.receiverParameter?.let {
+                    add(ParameterSymbol.Receiver(it.symbol))
+                }
+                lambda.valueParameters.forEach {
+                    add(ParameterSymbol.Value(it.symbol))
+                }
+            }
+
+            ArgumentValue.Tree(bodyTree, args)
+        }
+        else -> null
     }
 
     @OptIn(SymbolInternals::class)
     private fun analyzeFunction(symbol: FirFunctionSymbol<*>): AccessTree? {
         val storage = context.session.mhpAccessTreeStorage
         val body = symbol.fir.body
-        requireNotNull(body) {
-            "Function ${symbol.callableId} has no body"
-        }
+        requireNotNull(body) { "Function ${symbol.callableId} has no body" }
 
         storage.startComputing(symbol)
         val tree = body.toLambdaCallTree()
