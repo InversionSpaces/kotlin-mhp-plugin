@@ -1,10 +1,11 @@
 package org.example.mhp.services
 
 import org.example.mhp.FunctionNames
+import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
-import org.example.mhp.models.UsageTree
-import org.example.mhp.models.UsageTreeTemplate
+import org.example.mhp.models.AccessTree
+import org.example.mhp.models.ParameterSymbol
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -16,52 +17,62 @@ class MhpUsageTreeStorage(session: FirSession) : FirExtensionSessionComponent(se
         states[symbol] = UsageTreeState.Computing
     }
 
-    fun finishComputing(symbol: FirFunctionSymbol<*>, template: UsageTreeTemplate) {
-        states[symbol] = UsageTreeState.Computed(template)
+    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree?) {
+        states[symbol] = UsageTreeState.Computed(tree)
     }
 
     fun get(symbol: FirFunctionSymbol<*>): UsageTreeResult {
         return when (val state = states[symbol]) {
             is UsageTreeState.Computing -> UsageTreeResult.Recursive
-            is UsageTreeState.Computed -> UsageTreeResult.Found(state.template)
+            is UsageTreeState.Computed -> UsageTreeResult.Found(state.tree)
             null -> getHardcodedTree(symbol)
                 ?.let { UsageTreeResult.Found(it) }
                 ?: UsageTreeResult.NotFound
         }
     }
 
-    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): UsageTreeTemplate? {
+    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTree? {
         return when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
-                val scope = CoroutineScope.Defined(ScopeId("coroutineScope", 0, 0))
-                UsageTreeTemplate(
-                    tree = UsageTree.Scope(scope, UsageTree.Call(blockParam)),
-                    receiverScopes = mapOf(blockParam to scope),
+                val scope = ScopeId("coroutineScope", 0, 0)
+                val arg = ArgumentValue.Scope(scope)
+                AccessTree.Scope(
+                    scope, AccessTree.Access(
+                        blockParam,
+                        args = listOf(arg)
+                    )
                 )
             }
+
             FunctionNames.launch -> {
-                val receiverSymbol = requireNotNull(symbol.receiverParameterSymbol) {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) {
                     "launch function should have a receiver parameter"
                 }
                 val blockParam = symbol.valueParameterSymbols.last()
-                val scope = CoroutineScope.ReceiverScope(receiverSymbol)
-                UsageTreeTemplate(
-                    tree = UsageTree.Launch(scope, UsageTree.Call(blockParam)),
-                    receiverScopes = mapOf(blockParam to scope),
+                val scopeSymbol = ParameterSymbol.fromSymbol(receiverSymbol)
+                val scope = CoroutineScope.Parameter(scopeSymbol)
+                val arg = ArgumentValue.Parameter(scopeSymbol)
+                AccessTree.Launch(
+                    scope, AccessTree.Access(
+                        blockParam,
+                        args = listOf(arg)
+                    )
                 )
             }
+
             else -> null
         }
     }
 
     private sealed interface UsageTreeState {
         data object Computing : UsageTreeState
-        data class Computed(val template: UsageTreeTemplate?) : UsageTreeState
+        data class Computed(val tree: AccessTree?) : UsageTreeState
     }
 
     sealed interface UsageTreeResult {
-        data class Found(val template: UsageTreeTemplate?) : UsageTreeResult
+        data class Found(val tree: AccessTree?) : UsageTreeResult
         data object NotFound : UsageTreeResult
         data object Recursive : UsageTreeResult
     }

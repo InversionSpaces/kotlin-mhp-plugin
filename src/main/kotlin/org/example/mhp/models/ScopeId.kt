@@ -8,4 +8,16 @@ data class ScopeId(
 ) {
     fun prepend(fileName: String, line: Int, column: Int): ScopeId =
         ScopeId(fileName, line, column, child = this)
+
+    fun render(): String {
+        val builder = StringBuilder()
+        var node: ScopeId? = this
+        while (node != null) {
+            if (node !== this) builder.append(" -> ")
+            builder.append("${node.fileName}:${node.line}:${node.column}")
+            node = node.child
+        }
+
+        return builder.toString()
+    }
 }

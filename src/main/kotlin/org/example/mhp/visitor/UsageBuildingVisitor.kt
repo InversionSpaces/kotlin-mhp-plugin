@@ -1,8 +1,11 @@
 package org.example.mhp.visitor
 
 import org.example.mhp.models.CoroutineScope
-import org.example.mhp.models.UsageTree
-import org.example.mhp.models.UsageTreeTemplate
+import org.example.mhp.models.ArgumentValue
+import org.example.mhp.models.AccessTree
+import org.example.mhp.models.ParameterSymbol
+import org.example.mhp.models.Substitution
+import org.example.mhp.models.SubstitutionValue
 import org.example.mhp.services.MhpUsageTreeStorage.UsageTreeResult
 import org.example.mhp.services.mhpUsageTreeStorage
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -16,14 +19,17 @@ import org.jetbrains.kotlin.fir.expressions.FirCall
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
-import org.jetbrains.kotlin.fir.expressions.impl.FirResolvedArgumentList
 import org.jetbrains.kotlin.fir.expressions.FirLoop
+import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
 import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
+import org.jetbrains.kotlin.fir.expressions.arguments
+import org.jetbrains.kotlin.fir.expressions.resolvedArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.expressions.unwrapExpression
 import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
+import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
@@ -33,14 +39,14 @@ import org.jetbrains.kotlin.fir.visitors.FirVisitor
 class UsageBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
-) : FirVisitor<UsageTree?, Unit>() {
-    private fun FirElement.toLambdaCallTree(): UsageTree? =
+) : FirVisitor<AccessTree?, Unit>() {
+    private fun FirElement.toLambdaCallTree(): AccessTree? =
         accept(this@UsageBuildingVisitor, Unit)
 
     override fun visitElement(
         element: FirElement,
         data: Unit,
-    ): UsageTree? {
+    ): AccessTree? {
         messageCollector.report(CompilerMessageSeverity.INFO, "visit $element")
 
         val result = when (element) {
@@ -54,126 +60,181 @@ class UsageBuildingVisitor(
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,
-            "visit $element result: ${result?.render()}"
+            "visit $element\nresult:\n${result?.render()}"
         )
 
         return result
     }
 
-    fun visitBlockImpl(block: FirBlock): UsageTree? {
+    fun visitBlockImpl(block: FirBlock): AccessTree? {
         val children = block.statements.map { it.toLambdaCallTree() }
 
-        return UsageTree.seq(children)
+        return AccessTree.seq(children)
     }
 
-    fun visitLoopImpl(loop: FirLoop): UsageTree? {
+    fun visitLoopImpl(loop: FirLoop): AccessTree? {
         val block = loop.block.toLambdaCallTree()
 
-        return UsageTree.repeat(block)
+        return AccessTree.repeat(block)
     }
 
     fun visitWhenExpressionImpl(
         whenExpression: FirWhenExpression,
-    ): UsageTree? {
+    ): AccessTree? {
         val branches = whenExpression.branches.map {
             it.result.toLambdaCallTree()
         }
 
-        return UsageTree.branch(branches)
+        return AccessTree.branch(branches)
     }
 
     @OptIn(SymbolInternals::class)
-    fun visitCallImpl(call: FirCall): UsageTree? {
+    fun visitCallImpl(call: FirCall): AccessTree? {
         if (call !is FirFunctionCall) return null
 
         if (call is FirImplicitInvokeCall) {
-            return UsageTree.Call(
-                requireNotNull(call.dispatchReceiver?.toResolvedCallableSymbol(context.session)) {
-                    "ImplicitInvokeCall dispatch receiver has no symbol"
-                }
+            val symbol = call.dispatchReceiver?.toResolvedCallableSymbol(context.session)
+            requireNotNull(symbol) {
+                "ImplicitInvokeCall dispatch receiver has no symbol"
+            }
+
+            val args = call.arguments
+            messageCollector.report(
+                CompilerMessageSeverity.INFO,
+                "args list: ${args.joinToString(", ") { it.render() }}"
             )
+
+            val argValues = args.map { arg ->
+                when (val unwrapped = arg.unwrapExpression()) {
+                    is FirThisReceiverExpression -> {
+                        val thisRef = unwrapped.calleeReference
+                        val boundSymbol = thisRef.boundSymbol
+                        requireNotNull(boundSymbol) { "This receiver has no bound symbol" }
+                        val parameter = ArgumentValue.fromSymbol(boundSymbol)
+                        requireNotNull(parameter) { "This receiver has unexpected symbol" }
+                        parameter
+                    }
+
+                    is FirPropertyAccessExpression -> {
+                        val symbol = unwrapped.toResolvedCallableSymbol()
+                        requireNotNull(symbol) { "Property access expression ${unwrapped.render()} has no symbol" }
+                        val parameter = ArgumentValue.fromSymbol(symbol)
+                        requireNotNull(parameter) { "Property access expression ${unwrapped.render()} has unexpected symbol" }
+                        parameter
+                    }
+
+                    else -> error("Unsupported argument: $unwrapped")
+                }
+            }
+
+            messageCollector.report(
+                CompilerMessageSeverity.INFO,
+                "symbols: ${argValues.joinToString(", ") { it.render() }}"
+            )
+
+            return AccessTree.Access(symbol, argValues)
         }
 
         val callee = call.calleeReference.toResolvedFunctionSymbol()
         requireNotNull(callee) { "Call has no resolved callee" }
 
-        val template = getUsageTreeTemplate(callee)
-        requireNotNull(template) { "Function ${callee.callableId} has no template" }
+        val tree = getUsageTree(callee)
+        requireNotNull(tree) { "Function ${callee.callableId} has no tree" }
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,
-            "visitCallImpl: ${callee.callableId}, template tree:\n${template.tree.render()}"
+            "visitCallImpl: ${callee.callableId}, tree:\n${tree.render()}"
         )
 
-        val receiverReplacedTemplate = template.replaceCalleeReceiverScope(call, callee)
-        val parameterSubstitution = getParameterSubstitution(call, callee, template)
-        val parametersSubstitutedTree = receiverReplacedTemplate.tree.substituteParameters(parameterSubstitution)
+        val parameterSubstitution = call.getParameterSubstitution()
+        val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
 
         val (fileName, line, column) = getCallSiteLocation(call)
         val resultTree = parametersSubstitutedTree.prependScopeId(fileName, line, column)
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,
-            "visitCallImpl: ${callee.callableId}, result tree: ${resultTree.render()}"
+            "visitCallImpl: ${callee.callableId}, result: ${resultTree.render()}"
         )
 
         return resultTree
     }
 
-    private fun getParameterSubstitution(
-        call: FirFunctionCall,
-        callee: FirFunctionSymbol<*>,
-        template: UsageTreeTemplate
-    ): Map<FirValueParameterSymbol, UsageTree> {
-        val argumentList = call.argumentList
-        require(argumentList is FirResolvedArgumentList) {
-            "Expected resolved argument list, got $argumentList"
-        }
+    private fun FirFunctionCall.getParameterSubstitution(): Substitution {
+        val valueParams = buildMap {
+            val mapping = resolvedArgumentMapping
+            requireNotNull(mapping) { "Call has no resolved argument mapping" }
 
-        val substitutions = mutableMapOf<FirValueParameterSymbol, UsageTree>()
-        for ((arg, param) in argumentList.mapping) {
-            val paramSymbol = param.symbol
-            when (val unwrapped = arg.unwrapExpression()) {
-                is FirAnonymousFunctionExpression -> {
-                    val lambda = unwrapped.anonymousFunction
-                    val lambdaReceiverSymbol = lambda.receiverParameter?.symbol
-                    val lambdaBody = lambda.body
-                    requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
+            mapping.forEach { (arg, param) ->
+                when (val unwrapped = arg.unwrapExpression()) {
+                    is FirAnonymousFunctionExpression -> {
+                        val lambda = unwrapped.anonymousFunction
+                        val lambdaBody = lambda.body
+                        requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
 
-                    val bodyTree = lambdaBody.toLambdaCallTree() ?: run {
-                        messageCollector.report(
-                            CompilerMessageSeverity.WARNING,
-                            "Lambda ${lambda.symbol} has no body tree"
-                        )
-                        continue
+                        val bodyTree = lambdaBody.toLambdaCallTree()
+                        requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
+
+                        val args = buildList {
+                            lambda.receiverParameter?.let {
+                                add(ParameterSymbol.Receiver(it.symbol))
+                            }
+                            lambda.valueParameters.forEach {
+                                add(ParameterSymbol.Value(it.symbol))
+                            }
+                        }
+
+                        put(param.symbol, SubstitutionValue.ToTree(bodyTree, args))
                     }
 
-                    val targetScope = template.receiverScopes[paramSymbol]
-                    substitutions[paramSymbol] = if (lambdaReceiverSymbol != null && targetScope != null) {
-                        bodyTree.replaceReceiverScope(lambdaReceiverSymbol, targetScope)
-                    } else bodyTree
+                    is FirPropertyAccessExpression -> {
+                        val symbol = unwrapped.toResolvedCallableSymbol()
+                        require(symbol is FirValueParameterSymbol) {
+                            "Property access expression ${unwrapped.render()} is not a value parameter"
+                        }
+                        val parameter = ParameterSymbol.Value(symbol)
+
+                        put(param.symbol, SubstitutionValue.ToParameter(parameter))
+                    }
+
+                    else -> error("Unsupported argument: $unwrapped")
                 }
-                else -> messageCollector.report(
-                    CompilerMessageSeverity.WARNING,
-                    "Unsupported argument skipped: $unwrapped"
-                )
             }
         }
 
-        return substitutions
-    }
+        val receiverParams = buildMap {
+            val callee = calleeReference.toResolvedFunctionSymbol()
+            requireNotNull(callee) { "Call has no resolved callee" }
+            val receiverSymbol = callee.receiverParameterSymbol
 
-    private fun UsageTreeTemplate.replaceCalleeReceiverScope(
-        call: FirFunctionCall,
-        callee: FirFunctionSymbol<*>
-    ): UsageTreeTemplate {
-        val functionReceiverSymbol = callee.receiverParameterSymbol ?: return this
-        val extensionReceiver = requireNotNull(call.extensionReceiver) {
-            "Extension function ${callee.callableId} called without extension receiver"
+            when (val unwrapped = extensionReceiver?.unwrapExpression()) {
+                is FirThisReceiverExpression -> {
+                    requireNotNull(receiverSymbol) { "Callee ${callee.callableId} has no receiver parameter" }
+
+                    val thisRef = unwrapped.calleeReference
+                    val boundSymbol = thisRef.boundSymbol
+                    require(boundSymbol is FirReceiverParameterSymbol) {
+                        "This receiver expression ${unwrapped.render()} has unexpected symbol $boundSymbol"
+                    }
+                    val parameter = ParameterSymbol.Receiver(boundSymbol)
+
+                    put(receiverSymbol, SubstitutionValue.ToParameter(parameter))
+                }
+                is FirPropertyAccessExpression -> {
+                    requireNotNull(receiverSymbol) { "Callee ${callee.callableId} has no receiver parameter" }
+
+                    val symbol = unwrapped.toResolvedCallableSymbol()
+                    require(symbol is FirValueParameterSymbol) {
+                        "Property access expression ${unwrapped.render()} has unexpected symbol $symbol"
+                    }
+                    val parameter = ParameterSymbol.Value(symbol)
+
+                    put(receiverSymbol, SubstitutionValue.ToParameter(parameter))
+                }
+            }
         }
-        val resolvedScope = scopeFromThisReceiver(extensionReceiver)
 
-        return replaceReceiverScope(functionReceiverSymbol, resolvedScope)
+        return Substitution(valueParams, receiverParams)
     }
 
     @OptIn(SymbolInternals::class)
@@ -197,11 +258,13 @@ class UsageBuildingVisitor(
             "Expected this receiver bound symbol, got $boundSymbol"
         }
 
-        return CoroutineScope.ReceiverScope(boundSymbol)
+        return CoroutineScope.Parameter(
+            ParameterSymbol.fromSymbol(boundSymbol)
+        )
     }
 
     @OptIn(SymbolInternals::class)
-    private fun analyzeFunction(symbol: FirFunctionSymbol<*>): UsageTreeTemplate {
+    private fun analyzeFunction(symbol: FirFunctionSymbol<*>): AccessTree? {
         val storage = context.session.mhpUsageTreeStorage
         val body = symbol.fir.body
         requireNotNull(body) {
@@ -210,20 +273,19 @@ class UsageBuildingVisitor(
 
         storage.startComputing(symbol)
         val tree = body.toLambdaCallTree()
-        val template = UsageTreeTemplate(tree, emptyMap())
-        storage.finishComputing(symbol, template)
+        storage.finishComputing(symbol, tree)
 
-        return template
+        return tree
     }
 
-    fun getUsageTree(function: FirFunction): UsageTree? =
-        getUsageTreeTemplate(function.symbol)?.tree
+    fun getUsageTree(function: FirFunction): AccessTree? =
+        getUsageTree(function.symbol)
 
-    fun getUsageTreeTemplate(symbol: FirFunctionSymbol<*>): UsageTreeTemplate? {
+    fun getUsageTree(symbol: FirFunctionSymbol<*>): AccessTree? {
         val storage = context.session.mhpUsageTreeStorage
 
         return when (val result = storage.get(symbol)) {
-            is UsageTreeResult.Found -> result.template
+            is UsageTreeResult.Found -> result.tree
             is UsageTreeResult.Recursive -> error("Recursive function detected: ${symbol.callableId}")
             is UsageTreeResult.NotFound -> analyzeFunction(symbol)
         }
