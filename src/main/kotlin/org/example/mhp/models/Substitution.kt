@@ -22,6 +22,7 @@ class Substitution(
         is ArgumentValue.Parameter -> get(arg.symbol) ?: arg
         is ArgumentValue.Scope -> arg
         is ArgumentValue.Tree -> arg
+        ArgumentValue.Irrelevant -> ArgumentValue.Irrelevant
     }
 
     fun substituteOrNull(scope: CoroutineScope): CoroutineScope? {
@@ -32,6 +33,7 @@ class Substitution(
             is ArgumentValue.Parameter -> CoroutineScope.Parameter(subs.symbol)
             is ArgumentValue.Scope -> CoroutineScope.Defined(subs.scope)
             is ArgumentValue.Tree -> error("Can't substitute coroutine scope with tree")
+            ArgumentValue.Irrelevant -> error("Can't substitute coroutine scope with irrelevant argument")
         }
     }
 

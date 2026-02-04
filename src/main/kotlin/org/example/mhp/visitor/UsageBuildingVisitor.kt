@@ -11,13 +11,13 @@ import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
 import org.jetbrains.kotlin.fir.expressions.FirBlock
 import org.jetbrains.kotlin.fir.expressions.FirCall
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
+import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirLoop
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
@@ -97,14 +97,32 @@ class UsageBuildingVisitor(
                 it.toArgumentValue() ?: error("ImplicitInvokeCall argument ${it.render()} has no value")
             }
 
-            return AccessTree.Access(symbol, args)
+            return AccessTree.Invoke(symbol, args)
         }
 
         val callee = call.calleeReference.toResolvedFunctionSymbol()
         requireNotNull(callee) { "Call has no resolved callee" }
 
-        val tree = getAccessTree(callee)
-        requireNotNull(tree) { "Function ${callee.callableId} has no tree" }
+        val tree = getComputedOr(callee) {
+            val body = callee.fir.body
+            if (body != null) analyzeFunction(callee, body)
+            else {
+                messageCollector.report(
+                    CompilerMessageSeverity.INFO,
+                    "Function ${callee.callableId} has no body, synthesizing access"
+                )
+                synthesizeAccess(call)
+            }
+        }
+
+        if (tree == null) {
+            messageCollector.report(
+                CompilerMessageSeverity.INFO,
+                "Call to ${callee.callableId} has no tree, skipping"
+            )
+
+            return null
+        }
 
         val parameterSubstitution = call.getParameterSubstitution()
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
@@ -113,6 +131,37 @@ class UsageBuildingVisitor(
         val resultTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
         return resultTree
+    }
+
+    private fun synthesizeAccess(call: FirFunctionCall): AccessTree? {
+        val args = buildList {
+            call.extensionReceiver?.let {
+                val arg = it.toArgumentValue()
+                if (arg != null) add(arg)
+                else messageCollector.report(
+                    CompilerMessageSeverity.INFO,
+                    "Failed to get argument value for extension receiver ${it.render()}"
+                )
+            }
+            call.dispatchReceiver?.let {
+                val arg = it.toArgumentValue()
+                if (arg != null) add(arg)
+                else messageCollector.report(
+                    CompilerMessageSeverity.INFO,
+                    "Failed to get argument value for dispatch receiver ${it.render()}"
+                )
+            }
+            call.arguments.forEach {
+                val arg = it.toArgumentValue()
+                if (arg != null) add(arg)
+                else messageCollector.report(
+                    CompilerMessageSeverity.INFO,
+                    "Failed to get argument value for argument ${it.render()}"
+                )
+            }
+        }
+
+        return args.takeIf { it.isNotEmpty() }?.let { AccessTree.Access(it) }
     }
 
     private fun FirFunctionCall.getParameterSubstitution(): Substitution {
@@ -165,11 +214,13 @@ class UsageBuildingVisitor(
             requireNotNull(boundSymbol) { "This receiver expression ${render()} has no bound symbol" }
             ArgumentValue.fromSymbol(boundSymbol)
         }
+
         is FirPropertyAccessExpression -> {
             val symbol = unwrapped.toResolvedCallableSymbol()
             requireNotNull(symbol) { "Property access expression ${render()} has no symbol" }
             ArgumentValue.fromSymbol(symbol)
         }
+
         is FirAnonymousFunctionExpression -> {
             val lambda = unwrapped.anonymousFunction
             val lambdaBody = lambda.body
@@ -189,14 +240,17 @@ class UsageBuildingVisitor(
 
             ArgumentValue.Tree(bodyTree, args)
         }
+
+        is FirLiteralExpression -> ArgumentValue.Irrelevant
+
         else -> null
     }
 
-    @OptIn(SymbolInternals::class)
-    private fun analyzeFunction(symbol: FirFunctionSymbol<*>): AccessTree? {
+    private fun analyzeFunction(
+        symbol: FirFunctionSymbol<*>,
+        body: FirBlock,
+    ): AccessTree? {
         val storage = context.session.mhpAccessTreeStorage
-        val body = symbol.fir.body
-        requireNotNull(body) { "Function ${symbol.callableId} has no body" }
 
         storage.startComputing(symbol)
         val tree = body.toLambdaCallTree()
@@ -205,16 +259,23 @@ class UsageBuildingVisitor(
         return tree
     }
 
-    fun getAccessTree(function: FirFunction): AccessTree? =
-        getAccessTree(function.symbol)
+    fun getAccessTree(
+        symbol: FirFunctionSymbol<*>,
+        body: FirBlock
+    ): AccessTree? = getComputedOr(symbol) {
+        analyzeFunction(symbol, body)
+    }
 
-    fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? {
+    fun getComputedOr(
+        symbol: FirFunctionSymbol<*>,
+        otherwise: () -> AccessTree?
+    ): AccessTree? {
         val storage = context.session.mhpAccessTreeStorage
 
         return when (val result = storage.get(symbol)) {
             is AccessTreeResult.Found -> result.tree
             is AccessTreeResult.Recursive -> error("Recursive function detected: ${symbol.callableId}")
-            is AccessTreeResult.NotFound -> analyzeFunction(symbol)
+            is AccessTreeResult.NotFound -> otherwise()
         }
     }
 }

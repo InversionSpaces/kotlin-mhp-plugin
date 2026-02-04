@@ -18,13 +18,13 @@ class FirMhpFunctionChecker(
     override fun check(declaration: FirSimpleFunction) {
         val visitor = UsageBuildingVisitor(context, messageCollector)
 
-        declaration.valueParameters.forEach {
-            if (it.returnTypeRef.coneType.isSomeFunctionType(context.session)) {
-                messageCollector.report(CompilerMessageSeverity.INFO, "param ${it.name}")
-            }
-        }
 
-        val tree = visitor.getAccessTree(declaration)
+        val body = declaration.body ?: return messageCollector.report(
+            CompilerMessageSeverity.INFO,
+            "Function ${declaration.symbol.callableId} has no body, skipping"
+        )
+
+        val tree = visitor.getAccessTree(declaration.symbol, body)
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,

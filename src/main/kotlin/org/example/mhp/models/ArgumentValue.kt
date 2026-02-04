@@ -12,6 +12,7 @@ sealed interface ArgumentValue {
         val tree: AccessTree,
         val args: List<ParameterSymbol>,
     ) : ArgumentValue
+    object Irrelevant : ArgumentValue
 
     fun prependScopeLocation(loc: Location): ArgumentValue =
         when (this) {
@@ -23,6 +24,7 @@ sealed interface ArgumentValue {
         is Parameter -> symbol.render()
         is Scope -> scope.render()
         is Tree -> tree.render()
+        Irrelevant -> "(*)"
     }
 
     companion object {

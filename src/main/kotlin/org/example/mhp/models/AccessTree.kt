@@ -6,9 +6,13 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 sealed class AccessTree(
     val children: List<AccessTree>,
 ) {
-    class Access(
+    class Invoke(
         val symbol: FirCallableSymbol<*>,
         val args: List<ArgumentValue>,
+    ) : AccessTree(emptyList())
+
+    class Access(
+        val vars: List<ArgumentValue>
     ) : AccessTree(emptyList())
 
     class Seq(children: List<AccessTree>) : AccessTree(children)
@@ -34,6 +38,10 @@ sealed class AccessTree(
             require(newChildren.isEmpty()) { "Access node cannot have children" }
         }
 
+        is Invoke -> this.also {
+            require(newChildren.isEmpty()) { "Access node cannot have children" }
+        }
+
         is Seq -> Seq(newChildren)
         is Branch -> Branch(newChildren)
         is Repeat -> Repeat(newChildren)
@@ -45,6 +53,11 @@ sealed class AccessTree(
         val lines: List<String> = fold { node, foldedChildren ->
             val marker = when (node) {
                 is Access -> {
+                    val vars = node.vars.joinToString(", ") { it.render() }
+                    "access ($vars)"
+                }
+
+                is Invoke -> {
                     val args = node.args.joinToString(", ") { it.render() }
                     "call ${node.symbol.callableId}($args)"
                 }
@@ -72,7 +85,17 @@ sealed class AccessTree(
         fold { node, foldedChildren ->
             when (node) {
                 is Access -> {
-                    val argSubs = node.args.map { sub.substitute(it) }
+                    val newVars = node.vars.map {
+                        sub.substitute(it)
+                    }.filterNot { it is ArgumentValue.Irrelevant }
+                    // TODO: Remove possibility of empty access here
+                    Access(newVars)
+                }
+
+                is Invoke -> {
+                    val argSubs = node.args.map {
+                        sub.substitute(it)
+                    }
 
                     when (val result = sub.get(node.symbol)) {
                         is ArgumentValue.Tree -> {
@@ -95,12 +118,13 @@ sealed class AccessTree(
                             }
                             val symbol = result.symbol.symbol
 
-                            Access(symbol, argSubs)
+                            Invoke(symbol, argSubs)
                         }
 
                         is ArgumentValue.Scope -> error("Can't substitute access to scope")
+                        is ArgumentValue.Irrelevant -> error("Can't substitute access to irrelevant argument")
 
-                        null -> Access(node.symbol, argSubs)
+                        null -> Invoke(node.symbol, argSubs)
                     }
                 }
 
@@ -127,7 +151,7 @@ sealed class AccessTree(
                     foldedChildren.single()
                 )
 
-                is Access -> Access(
+                is Invoke -> Invoke(
                     node.symbol,
                     node.args.map { it.prependScopeLocation(loc) }
                 )

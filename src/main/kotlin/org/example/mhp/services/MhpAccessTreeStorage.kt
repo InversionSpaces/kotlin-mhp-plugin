@@ -39,7 +39,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val scope = ScopeId(Location.Special("<coroutine scope>"))
                 val arg = ArgumentValue.Scope(scope)
                 AccessTree.Scope(
-                    scope, AccessTree.Access(
+                    scope, AccessTree.Invoke(
                         blockParam,
                         args = listOf(arg)
                     )
@@ -56,7 +56,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val scope = CoroutineScope.Parameter(scopeSymbol)
                 val arg = ArgumentValue.Parameter(scopeSymbol)
                 AccessTree.Launch(
-                    scope, AccessTree.Access(
+                    scope, AccessTree.Invoke(
                         blockParam,
                         args = listOf(arg)
                     )
