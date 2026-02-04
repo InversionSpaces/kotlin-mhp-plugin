@@ -13,9 +13,9 @@ sealed interface ArgumentValue {
         val args: List<ParameterSymbol>,
     ) : ArgumentValue
 
-    fun prependScopeId(fileName: String, line: Int, column: Int): ArgumentValue =
+    fun prependScopeLocation(loc: Location): ArgumentValue =
         when (this) {
-            is Scope -> Scope(scope.prepend(fileName, line, column))
+            is Scope -> Scope(scope.prepend(loc))
             else -> this
         }
 

@@ -5,6 +5,7 @@ import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.Location
 import org.example.mhp.models.ParameterSymbol
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
@@ -35,7 +36,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
         return when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
-                val scope = ScopeId.SYNTHETIC
+                val scope = ScopeId(Location.Special("<coroutine scope>"))
                 val arg = ArgumentValue.Scope(scope)
                 AccessTree.Scope(
                     scope, AccessTree.Access(

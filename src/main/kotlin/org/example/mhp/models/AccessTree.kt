@@ -114,22 +114,22 @@ sealed class AccessTree(
             }
         }
 
-    fun prependScopeId(fileName: String, line: Int, column: Int): AccessTree =
+    fun prependScopeLocation(loc: Location): AccessTree =
         fold { node, foldedChildren ->
             when (node) {
                 is Scope -> Scope(
-                    node.scope.prepend(fileName, line, column),
+                    node.scope.prepend(loc),
                     foldedChildren.single()
                 )
 
                 is Launch -> Launch(
-                    node.scope.prependScopeId(fileName, line, column),
+                    node.scope.prependScopeLocation(loc),
                     foldedChildren.single()
                 )
 
                 is Access -> Access(
                     node.symbol,
-                    node.args.map { it.prependScopeId(fileName, line, column) }
+                    node.args.map { it.prependScopeLocation(loc) }
                 )
 
                 else -> node.updateChildren(foldedChildren)

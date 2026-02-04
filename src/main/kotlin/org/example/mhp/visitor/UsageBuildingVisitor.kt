@@ -2,6 +2,7 @@ package org.example.mhp.visitor
 
 import org.example.mhp.models.AccessTree
 import org.example.mhp.models.ArgumentValue
+import org.example.mhp.models.Location
 import org.example.mhp.models.ParameterSymbol
 import org.example.mhp.models.Substitution
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
@@ -30,8 +31,6 @@ import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
 class UsageBuildingVisitor(
@@ -110,8 +109,8 @@ class UsageBuildingVisitor(
         val parameterSubstitution = call.getParameterSubstitution()
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
 
-        val (fileName, line, column) = getCallSiteLocation(call)
-        val resultTree = parametersSubstitutedTree.prependScopeId(fileName, line, column)
+        val loc = call.getCallSiteLocation()
+        val resultTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
         return resultTree
     }
@@ -151,13 +150,13 @@ class UsageBuildingVisitor(
     }
 
     @OptIn(SymbolInternals::class)
-    private fun getCallSiteLocation(call: FirFunctionCall): Triple<String, Int, Int> {
-        val source = requireNotNull(call.source) { "Call has no source" }
+    private fun FirFunctionCall.getCallSiteLocation(): Location {
+        val source = requireNotNull(source) { "Call has no source" }
         val fileSymbol = requireNotNull(context.containingFileSymbol) { "No containing file" }
         val fileName = fileSymbol.sourceFile?.name ?: "<unknown>"
         val linesMapping = fileSymbol.fir.sourceFileLinesMapping
         val (line, column) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
-        return Triple(fileName, line + 1, column + 1)
+        return Location.Source(fileName, line + 1, column + 1)
     }
 
     private fun FirExpression.toArgumentValue(): ArgumentValue? = when (val unwrapped = unwrapExpression()) {
