@@ -1,9 +1,13 @@
 package org.example.mhp.checker
 
+import org.example.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
+import org.example.mhp.analysis.mhpAnalyze
 import org.example.mhp.visitor.UsageBuildingVisitor
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
+import org.jetbrains.kotlin.diagnostics.report
+import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirSimpleFunctionChecker
@@ -28,7 +32,34 @@ class FirMhpFunctionChecker(
 
         messageCollector.report(
             CompilerMessageSeverity.INFO,
-            "${declaration.symbol.callableId} result:\n${tree?.render()}"
+            "${declaration.symbol.callableId} access tree:\n${tree?.render()}"
         )
+
+        val mhp = tree?.mhpAnalyze()
+
+        messageCollector.report(
+            CompilerMessageSeverity.INFO,
+            "${declaration.symbol.callableId} MHP:\n${mhp?.render()}"
+        )
+
+        if (mhp == null) return
+
+        val results = mhp.mhp.filter { (left, right) ->
+            left.scope == right.scope && left.symbol == right.symbol
+        }
+
+        results.forEach { (left, right) ->
+            reporter.reportOn(
+                left.symbol.source,
+                POSSIBLE_DATA_RACE,
+                left.symbol.name
+            )
+            reporter.reportOn(
+                right.symbol.source,
+                POSSIBLE_DATA_RACE,
+                right.symbol.name
+            )
+        }
+
     }
 }
