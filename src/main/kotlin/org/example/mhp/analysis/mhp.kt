@@ -1,6 +1,7 @@
 package org.example.mhp.analysis
 
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.CoroutineContext
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
 
@@ -56,6 +57,14 @@ class MHPState(
         return MHPState(acs, newPar, mhp)
     }
 
+    fun contexted(context: CoroutineContext): MHPState {
+        val newAcs = acs.map { it.replaceCurrentContext(context) }
+        val newPar = par.map { it.replaceCurrentContext(context) }
+        val newMhp = mhp.map { it.replaceCurrentContext(context) }
+
+        return MHPState(newAcs, newPar, newMhp)
+    }
+
     companion object {
         val empty: MHPState = MHPState()
 
@@ -87,5 +96,8 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
 
         is AccessTree.Scope ->
             foldedChildren.single().scoped(node.scope)
+
+        is AccessTree.Context ->
+            foldedChildren.single().contexted(node.context)
     }
 }

@@ -3,8 +3,8 @@ package org.example.mhp.visitor
 import org.example.mhp.models.AccessTree
 import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.Location
-import org.example.mhp.models.ParameterSymbol
 import org.example.mhp.models.Substitution
+import org.example.mhp.models.ValueSymbol
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.example.mhp.services.mhpAccessTreeStorage
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -31,6 +31,8 @@ import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
 class UsageBuildingVisitor(
@@ -218,7 +220,11 @@ class UsageBuildingVisitor(
         is FirPropertyAccessExpression -> {
             val symbol = unwrapped.toResolvedCallableSymbol()
             requireNotNull(symbol) { "Property access expression ${render()} has no symbol" }
-            ArgumentValue.fromSymbol(symbol)
+            when (symbol) {
+                is FirPropertySymbol -> ArgumentValue.Reference(ValueSymbol.Property(symbol))
+                is FirValueParameterSymbol -> ArgumentValue.Reference(ValueSymbol.Value(symbol))
+                else -> null
+            }
         }
 
         is FirAnonymousFunctionExpression -> {
@@ -231,10 +237,10 @@ class UsageBuildingVisitor(
 
             val args = buildList {
                 lambda.receiverParameter?.let {
-                    add(ParameterSymbol.Receiver(it.symbol))
+                    add(ValueSymbol.Receiver(it.symbol))
                 }
                 lambda.valueParameters.forEach {
-                    add(ParameterSymbol.Value(it.symbol))
+                    add(ValueSymbol.Value(it.symbol))
                 }
             }
 

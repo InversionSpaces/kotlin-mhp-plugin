@@ -2,18 +2,17 @@ package org.example.mhp.checker
 
 import org.example.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.example.mhp.analysis.mhpAnalyze
+import org.example.mhp.models.CoroutineContext
+import org.example.mhp.models.ValueSymbol
 import org.example.mhp.visitor.UsageBuildingVisitor
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.report
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirSimpleFunctionChecker
 import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
-import org.jetbrains.kotlin.fir.types.coneType
-import org.jetbrains.kotlin.fir.types.isSomeFunctionType
 
 class FirMhpFunctionChecker(
     private val messageCollector: MessageCollector,
@@ -45,7 +44,9 @@ class FirMhpFunctionChecker(
         if (mhp == null) return
 
         val results = mhp.mhp.filter { (left, right) ->
-            left.scope == right.scope && left.symbol == right.symbol
+            left.scope == right.scope &&
+                left.symbol == right.symbol &&
+                contextsCanRace(left.context, right.context)
         }
 
         results.forEach { (left, right) ->
@@ -60,6 +61,10 @@ class FirMhpFunctionChecker(
                 right.symbol.name
             )
         }
-
     }
+
+    private fun contextsCanRace(
+        left: CoroutineContext,
+        right: CoroutineContext
+    ): Boolean = true // TODO
 }

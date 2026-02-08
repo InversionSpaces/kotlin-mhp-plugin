@@ -1,0 +1,15 @@
+package org.example.mhp.models
+
+sealed interface CoroutineContext {
+    object Current : CoroutineContext
+
+    data class Reference(val symbol: ValueSymbol) : CoroutineContext
+
+    object Unknown : CoroutineContext
+
+    fun render(): String = when (this) {
+        Current -> "<current context>"
+        is Reference -> symbol.render()
+        Unknown -> "<unknown context>"
+    }
+}

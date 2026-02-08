@@ -1,12 +1,13 @@
 package org.example.mhp.services
 
 import org.example.mhp.FunctionNames
-import org.example.mhp.models.ArgumentValue
-import org.example.mhp.models.CoroutineScope
-import org.example.mhp.models.ScopeId
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.ArgumentValue
+import org.example.mhp.models.CoroutineContext
+import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.Location
-import org.example.mhp.models.ParameterSymbol
+import org.example.mhp.models.ValueSymbol
+import org.example.mhp.models.ScopeId
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -52,11 +53,25 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                     "launch function should have a receiver parameter"
                 }
                 val blockParam = symbol.valueParameterSymbols.last()
-                val scopeSymbol = ParameterSymbol.fromSymbol(receiverSymbol)
-                val scope = CoroutineScope.Parameter(scopeSymbol)
-                val arg = ArgumentValue.Parameter(scopeSymbol)
+                val scopeSymbol = ValueSymbol.fromSymbol(receiverSymbol)
+                val scope = CoroutineScope.Reference(scopeSymbol)
+                val arg = ArgumentValue.Reference(scopeSymbol)
                 AccessTree.Launch(
                     scope, AccessTree.Invoke(
+                        blockParam,
+                        args = listOf(arg)
+                    )
+                )
+            }
+
+            FunctionNames.withContext -> {
+                val contextParam = symbol.valueParameterSymbols.first()
+                val blockParam = symbol.valueParameterSymbols.last()
+                val contextSymbol = ValueSymbol.Value(contextParam)
+                val context = CoroutineContext.Reference(contextSymbol)
+                val arg = ArgumentValue.Reference(contextSymbol)
+                AccessTree.Context(
+                    context, AccessTree.Invoke(
                         blockParam,
                         args = listOf(arg)
                     )

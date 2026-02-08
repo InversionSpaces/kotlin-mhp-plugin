@@ -14,4 +14,9 @@ object FunctionNames {
         FqName("kotlinx.coroutines"),
         Name.identifier("launch")
     )
+
+    val withContext = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("withContext")
+    )
 }

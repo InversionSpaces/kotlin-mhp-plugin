@@ -28,6 +28,11 @@ sealed class AccessTree(
         child: AccessTree,
     ) : AccessTree(listOf(child))
 
+    class Context(
+        val context: CoroutineContext,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
         return combine(this, foldedChildren)
@@ -47,6 +52,7 @@ sealed class AccessTree(
         is Repeat -> Repeat(newChildren)
         is Scope -> Scope(scope, newChildren.single())
         is Launch -> Launch(scope, newChildren.single())
+        is Context -> Context(context, newChildren.single())
     }
 
     fun render(): String {
@@ -67,6 +73,7 @@ sealed class AccessTree(
                 is Repeat -> "repeat"
                 is Scope -> "scope ${node.scope.render()}"
                 is Seq -> "seq"
+                is Context -> "context ${node.context.render()}"
             }
 
             val children = foldedChildren.flatMap {
@@ -112,8 +119,8 @@ sealed class AccessTree(
                             result.tree.substituteParameters(newSub)
                         }
 
-                        is ArgumentValue.Parameter -> {
-                            require(result.symbol is ParameterSymbol.Value) {
+                        is ArgumentValue.Reference -> {
+                            require(result.symbol is ValueSymbol.Value) {
                                 "Can't handle access to receiver parameter"
                             }
                             val symbol = result.symbol.symbol
@@ -132,6 +139,12 @@ sealed class AccessTree(
                     val newScope = sub.substituteOrNull(node.scope)
 
                     Launch(newScope ?: node.scope, foldedChildren.single())
+                }
+
+                is Context -> {
+                    val newContext = sub.substituteOrNull(node.context)
+
+                    Context(newContext ?: node.context, foldedChildren.single())
                 }
 
                 else -> node.updateChildren(foldedChildren)
@@ -197,5 +210,8 @@ sealed class AccessTree(
 
         fun launch(child: AccessTree?, scope: CoroutineScope): AccessTree? =
             child?.let { Launch(scope, it) }
+
+        fun context(child: AccessTree?, context: CoroutineContext): AccessTree? =
+            child?.let { Context(context, it) }
     }
 }

@@ -8,9 +8,10 @@ class Substitution(
     val valueParams: Map<FirValueParameterSymbol, ArgumentValue>,
     val receiverParams: Map<FirReceiverParameterSymbol, ArgumentValue>,
 ) {
-    fun get(symbol: ParameterSymbol): ArgumentValue? = when (symbol) {
-        is ParameterSymbol.Value -> valueParams[symbol.symbol]
-        is ParameterSymbol.Receiver -> receiverParams[symbol.symbol]
+    fun get(symbol: ValueSymbol): ArgumentValue? = when (symbol) {
+        is ValueSymbol.Value -> valueParams[symbol.symbol]
+        is ValueSymbol.Receiver -> receiverParams[symbol.symbol]
+        is ValueSymbol.Property -> null
     }
 
     fun get(symbol: FirCallableSymbol<*>): ArgumentValue? = when (symbol) {
@@ -19,21 +20,33 @@ class Substitution(
     }
 
     fun substitute(arg: ArgumentValue): ArgumentValue = when (arg) {
-        is ArgumentValue.Parameter -> get(arg.symbol) ?: arg
+        is ArgumentValue.Reference -> get(arg.symbol) ?: arg
         is ArgumentValue.Scope -> arg
         is ArgumentValue.Tree -> arg
         ArgumentValue.Irrelevant -> ArgumentValue.Irrelevant
     }
 
     fun substituteOrNull(scope: CoroutineScope): CoroutineScope? {
-        val paramScope = scope as? CoroutineScope.Parameter ?: return null
+        val paramScope = scope as? CoroutineScope.Reference ?: return null
         val subs = get(paramScope.symbol) ?: return null
 
         return when (subs) {
-            is ArgumentValue.Parameter -> CoroutineScope.Parameter(subs.symbol)
+            is ArgumentValue.Reference -> CoroutineScope.Reference(subs.symbol)
             is ArgumentValue.Scope -> CoroutineScope.Defined(subs.scope)
             is ArgumentValue.Tree -> error("Can't substitute coroutine scope with tree")
             ArgumentValue.Irrelevant -> error("Can't substitute coroutine scope with irrelevant argument")
+        }
+    }
+
+    fun substituteOrNull(context: CoroutineContext): CoroutineContext? {
+        val paramContext = context as? CoroutineContext.Reference ?: return null
+        val subs = get(paramContext.symbol) ?: return null
+
+        return when (subs) {
+            is ArgumentValue.Reference -> CoroutineContext.Reference(subs.symbol)
+            is ArgumentValue.Scope -> error("Can't substitute coroutine context with scope")
+            is ArgumentValue.Tree -> error("Can't substitute coroutine context with tree")
+            ArgumentValue.Irrelevant -> CoroutineContext.Unknown
         }
     }
 
@@ -45,9 +58,10 @@ class Substitution(
             private val valueParams = mutableMapOf<FirValueParameterSymbol, ArgumentValue>()
             private val receiverParams = mutableMapOf<FirReceiverParameterSymbol, ArgumentValue>()
 
-            fun put(symbol: ParameterSymbol, value: ArgumentValue) = when (symbol) {
-                is ParameterSymbol.Value -> valueParams[symbol.symbol] = value
-                is ParameterSymbol.Receiver -> receiverParams[symbol.symbol] = value
+            fun put(symbol: ValueSymbol, value: ArgumentValue) = when (symbol) {
+                is ValueSymbol.Value -> valueParams[symbol.symbol] = value
+                is ValueSymbol.Receiver -> receiverParams[symbol.symbol] = value
+                is ValueSymbol.Property -> error("Can't add property to substitution")
             }
 
             fun putAll(other: Substitution) {

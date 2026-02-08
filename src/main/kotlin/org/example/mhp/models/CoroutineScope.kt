@@ -3,7 +3,7 @@ package org.example.mhp.models
 sealed interface CoroutineScope {
     object Current : CoroutineScope
     data class Defined(val id: ScopeId) : CoroutineScope
-    data class Parameter(val symbol: ParameterSymbol) : CoroutineScope
+    data class Reference(val symbol: ValueSymbol) : CoroutineScope
 
     fun prependScopeLocation(loc: Location): CoroutineScope = when (this) {
         is Defined -> Defined(id.prepend(loc))
@@ -13,6 +13,6 @@ sealed interface CoroutineScope {
     fun render(): String = when (this) {
         is Current -> "<current>"
         is Defined -> "defined (${id.render()})"
-        is Parameter -> "param (${symbol.render()})"
+        is Reference -> "param (${symbol.render()})"
     }
 }
