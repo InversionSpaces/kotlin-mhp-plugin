@@ -2,6 +2,7 @@ package org.example.mhp.handlers
 
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.example.mhp.services.mhpAccessTreeStorage
+import org.example.mhp.handlers.toSExpr
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
 import org.jetbrains.kotlin.name.Name
@@ -30,7 +31,7 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
             assertions.fail { "No access tree found for ${testFunction.symbol}" }
         }
 
-        val actual = result.tree?.render() ?: assertions.fail {
+        val actual = result.tree?.toSExpr() ?: assertions.fail {
             "Access tree for ${testFunction.symbol} is null"
         }
 

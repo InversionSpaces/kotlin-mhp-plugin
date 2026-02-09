@@ -272,7 +272,7 @@ class UsageBuildingVisitor(
         analyzeFunction(symbol, body)
     }
 
-    fun getComputedOr(
+    private fun getComputedOr(
         symbol: FirFunctionSymbol<*>,
         otherwise: () -> AccessTree?
     ): AccessTree? {
