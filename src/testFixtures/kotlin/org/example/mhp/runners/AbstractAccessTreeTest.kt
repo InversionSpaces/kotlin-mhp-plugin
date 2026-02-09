@@ -3,14 +3,20 @@ package org.example.mhp.runners
 import org.example.mhp.handlers.AccessTreeDumpHandler
 import org.example.mhp.services.CoroutinesClasspathConfigurator
 import org.example.mhp.services.MhpExtensionRegistrarConfigurator
+import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.firHandlersStep
-import org.jetbrains.kotlin.test.configuration.baseFirDiagnosticTestConfiguration
 import org.jetbrains.kotlin.test.directives.configureFirParser
+import org.jetbrains.kotlin.test.frontend.fir.FirFrontendFacade
+import org.jetbrains.kotlin.test.frontend.fir.handlers.FirDiagnosticsHandler
+import org.jetbrains.kotlin.test.model.DependencyKind
+import org.jetbrains.kotlin.test.model.FrontendKinds
 import org.jetbrains.kotlin.test.runners.AbstractKotlinCompilerTest
 import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
 import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
+import org.jetbrains.kotlin.test.services.configuration.CommonEnvironmentConfigurator
+import org.jetbrains.kotlin.test.services.configuration.JvmEnvironmentConfigurator
 
 abstract class AbstractAccessTreeTest : AbstractKotlinCompilerTest() {
     override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider {
@@ -19,7 +25,18 @@ abstract class AbstractAccessTreeTest : AbstractKotlinCompilerTest() {
 
     override fun configure(builder: TestConfigurationBuilder) {
         with(builder) {
-            baseFirDiagnosticTestConfiguration()
+            globalDefaults {
+                frontend = FrontendKinds.FIR
+                targetPlatform = JvmPlatforms.defaultJvmPlatform
+                dependencyKind = DependencyKind.Source
+            }
+
+            useConfigurators(
+                ::CommonEnvironmentConfigurator,
+                ::JvmEnvironmentConfigurator,
+            )
+
+            facadeStep(::FirFrontendFacade)
             configureFirParser(FirParser.LightTree)
 
             useConfigurators(
@@ -28,7 +45,10 @@ abstract class AbstractAccessTreeTest : AbstractKotlinCompilerTest() {
             )
 
             firHandlersStep {
-                useHandlers(::AccessTreeDumpHandler)
+                useHandlers(
+                    ::FirDiagnosticsHandler,
+                    ::AccessTreeDumpHandler,
+                )
             }
         }
     }

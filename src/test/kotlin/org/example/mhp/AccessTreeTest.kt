@@ -9,4 +9,49 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testSimple() {
         runTest("src/test/resources/testData/accessTree/simple.kt")
     }
+
+    @Test
+    fun testAccess() {
+        runTest("src/test/resources/testData/accessTree/access.kt")
+    }
+
+    @Test
+    fun testSeq() {
+        runTest("src/test/resources/testData/accessTree/seq.kt")
+    }
+
+    @Test
+    fun testBranchIf() {
+        runTest("src/test/resources/testData/accessTree/branchIf.kt")
+    }
+
+    @Test
+    fun testBranchWhen() {
+        runTest("src/test/resources/testData/accessTree/branchWhen.kt")
+    }
+
+    @Test
+    fun testRepeatFor() {
+        runTest("src/test/resources/testData/accessTree/repeatFor.kt")
+    }
+
+    @Test
+    fun testRepeatWhile() {
+        runTest("src/test/resources/testData/accessTree/repeatWhile.kt")
+    }
+
+    @Test
+    fun testScope() {
+        runTest("src/test/resources/testData/accessTree/scope.kt")
+    }
+
+    @Test
+    fun testLaunch() {
+        runTest("src/test/resources/testData/accessTree/launch.kt")
+    }
+
+    @Test
+    fun testContext() {
+        runTest("src/test/resources/testData/accessTree/context.kt")
+    }
 }
