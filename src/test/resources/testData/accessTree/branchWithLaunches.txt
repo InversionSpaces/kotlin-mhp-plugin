@@ -1,0 +1,10 @@
+(scope scope-0
+  (branch
+    (launch scope-0
+      (access x)
+    )
+    (context Default
+      (access y)
+    )
+  )
+)

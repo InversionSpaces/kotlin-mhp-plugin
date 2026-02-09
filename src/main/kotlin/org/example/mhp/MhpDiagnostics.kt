@@ -1,7 +1,7 @@
 package org.example.mhp
 
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
-import org.jetbrains.kotlin.com.intellij.psi.PsiElement
+import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactoryToRendererMap
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers
@@ -9,8 +9,8 @@ import org.jetbrains.kotlin.diagnostics.warning1
 import org.jetbrains.kotlin.name.Name
 
 object MhpDiagnostics : KtDiagnosticsContainer() {
-    val DEBUG_INFO by warning1<PsiElement, String>()
-    val POSSIBLE_DATA_RACE by warning1<PsiElement, Name>()
+    val DEBUG_INFO by warning1<KtElement, String>()
+    val POSSIBLE_DATA_RACE by warning1<KtElement, Name>()
 
     override fun getRendererFactory(): BaseDiagnosticRendererFactory = RendererFactory
 

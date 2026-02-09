@@ -54,4 +54,34 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testContext() {
         runTest("src/test/resources/testData/accessTree/context.kt")
     }
+
+    @Test
+    fun testCallHelper() {
+        runTest("src/test/resources/testData/accessTree/callHelper.kt")
+    }
+
+    @Test
+    fun testSeqHelperCalls() {
+        runTest("src/test/resources/testData/accessTree/seqHelperCalls.kt")
+    }
+
+    @Test
+    fun testNestedScopes() {
+        runTest("src/test/resources/testData/accessTree/nestedScopes.kt")
+    }
+
+    @Test
+    fun testMultipleLaunches() {
+        runTest("src/test/resources/testData/accessTree/multipleLaunches.kt")
+    }
+
+    @Test
+    fun testLaunchWithHelper() {
+        runTest("src/test/resources/testData/accessTree/launchWithHelper.kt")
+    }
+
+    @Test
+    fun testBranchWithLaunches() {
+        runTest("src/test/resources/testData/accessTree/branchWithLaunches.kt")
+    }
 }

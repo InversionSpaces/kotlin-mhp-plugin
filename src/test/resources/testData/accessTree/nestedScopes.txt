@@ -1,0 +1,8 @@
+(scope scope-0
+  (seq
+    (access list)
+    (scope scope-1
+      (access list)
+    )
+  )
+)

@@ -15,6 +15,8 @@ publishing {
         create<MavenPublication>("plugin") {
             from(components["java"])
             artifactId = "mhp-plugin"
+            suppressPomMetadataWarningsFor("testFixturesApiElements")
+            suppressPomMetadataWarningsFor("testFixturesRuntimeElements")
         }
     }
     repositories {
@@ -29,7 +31,7 @@ repositories {
 val testArtifacts: Configuration by configurations.creating
 
 dependencies {
-    compileOnly(libs.kotlin.compiler.embeddable)
+    compileOnly(libs.kotlin.compiler)
     compileOnly(libs.kotlin.stdlib)
 
     // Test fixtures (shared test infrastructure)
