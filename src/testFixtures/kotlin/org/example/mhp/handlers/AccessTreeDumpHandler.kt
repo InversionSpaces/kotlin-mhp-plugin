@@ -27,13 +27,13 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
             ?: error("No function named 'test' found in test file")
 
         val result = storage.get(testFunction.symbol)
-        if (result !is AccessTreeResult.Found) {
-            assertions.fail { "No access tree found for ${testFunction.symbol}" }
+        val tree = when (result) {
+            is AccessTreeResult.Found -> result.tree
+            is AccessTreeResult.Failed -> assertions.fail { "Access tree computation failed: ${result.reason}" }
+            is AccessTreeResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
         }
 
-        val actual = result.tree?.toSExpr() ?: assertions.fail {
-            "Access tree for ${testFunction.symbol} is null"
-        }
+        val actual = tree.toSExpr()
 
         val testDataFile = module.files.first().originalFile
         val expectedFile = File(testDataFile.parentFile, "${testDataFile.nameWithoutExtension}.txt")

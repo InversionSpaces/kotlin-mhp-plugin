@@ -5,6 +5,7 @@ import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.Location
 import org.example.mhp.models.Substitution
 import org.example.mhp.models.ValueSymbol
+import org.example.mhp.models.orEmpty
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.example.mhp.services.mhpAccessTreeStorage
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -65,23 +66,23 @@ class UsageBuildingVisitor(
         return result
     }
 
-    private fun visitBlockImpl(block: FirBlock): AccessTree? {
-        val children = block.statements.map { it.toLambdaCallTree() }
+    private fun visitBlockImpl(block: FirBlock): AccessTree {
+        val children = block.statements.map { it.toLambdaCallTree().orEmpty() }
 
         return AccessTree.seq(children)
     }
 
-    private fun visitLoopImpl(loop: FirLoop): AccessTree? {
-        val block = loop.block.toLambdaCallTree()
+    private fun visitLoopImpl(loop: FirLoop): AccessTree {
+        val block = loop.block.toLambdaCallTree().orEmpty()
 
         return AccessTree.repeat(block)
     }
 
     private fun visitWhenExpressionImpl(
         whenExpression: FirWhenExpression,
-    ): AccessTree? {
+    ): AccessTree {
         val branches = whenExpression.branches.map {
-            it.result.toLambdaCallTree()
+            it.result.toLambdaCallTree().orEmpty()
         }
 
         return AccessTree.branch(branches)
@@ -135,7 +136,7 @@ class UsageBuildingVisitor(
         return resultTree
     }
 
-    private fun synthesizeAccess(call: FirFunctionCall): AccessTree? {
+    private fun synthesizeAccess(call: FirFunctionCall): AccessTree {
         val args = buildList {
             call.extensionReceiver?.let {
                 val arg = it.toArgumentValue()
@@ -163,7 +164,7 @@ class UsageBuildingVisitor(
             }
         }
 
-        return args.takeIf { it.isNotEmpty() }?.let { AccessTree.Access(it) }
+        return AccessTree.access(args)
     }
 
     private fun FirFunctionCall.getParameterSubstitution(): Substitution {
@@ -260,7 +261,11 @@ class UsageBuildingVisitor(
 
         storage.startComputing(symbol)
         val tree = body.toLambdaCallTree()
-        storage.finishComputing(symbol, tree)
+        if (tree != null) {
+            storage.finishComputing(symbol, tree)
+        } else {
+            storage.markFailed(symbol, "Function ${symbol.callableId} body produced no access tree")
+        }
 
         return tree
     }
@@ -280,7 +285,7 @@ class UsageBuildingVisitor(
 
         return when (val result = storage.get(symbol)) {
             is AccessTreeResult.Found -> result.tree
-            is AccessTreeResult.Recursive -> error("Recursive function detected: ${symbol.callableId}")
+            is AccessTreeResult.Failed -> error(result.reason)
             is AccessTreeResult.NotFound -> otherwise()
         }
     }

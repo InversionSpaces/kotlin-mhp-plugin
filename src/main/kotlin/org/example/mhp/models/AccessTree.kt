@@ -6,6 +6,8 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 sealed class AccessTree(
     val children: List<AccessTree>,
 ) {
+    data object Empty : AccessTree(emptyList())
+
     class Invoke(
         val symbol: FirCallableSymbol<*>,
         val args: List<ArgumentValue>,
@@ -39,12 +41,16 @@ sealed class AccessTree(
     }
 
     fun updateChildren(newChildren: List<AccessTree>): AccessTree = when (this) {
+        is Empty -> this.also {
+            require(newChildren.isEmpty()) { "Empty node cannot have children" }
+        }
+
         is Access -> this.also {
             require(newChildren.isEmpty()) { "Access node cannot have children" }
         }
 
         is Invoke -> this.also {
-            require(newChildren.isEmpty()) { "Access node cannot have children" }
+            require(newChildren.isEmpty()) { "Invoke node cannot have children" }
         }
 
         is Seq -> Seq(newChildren)
@@ -58,6 +64,8 @@ sealed class AccessTree(
     fun render(): String {
         val lines: List<String> = fold { node, foldedChildren ->
             val marker = when (node) {
+                is Empty -> "empty"
+
                 is Access -> {
                     val vars = node.vars.joinToString(", ") { it.render() }
                     "access ($vars)"
@@ -91,13 +99,9 @@ sealed class AccessTree(
     fun substituteParameters(sub: Substitution): AccessTree =
         fold { node, foldedChildren ->
             when (node) {
-                is Access -> {
-                    val newVars = node.vars.map {
-                        sub.substitute(it)
-                    }.filterNot { it is ArgumentValue.Irrelevant }
-                    // TODO: Remove possibility of empty access here
-                    Access(newVars)
-                }
+                is Empty -> Empty
+
+                is Access -> access(node.vars.map { sub.substitute(it) })
 
                 is Invoke -> {
                     val argSubs = node.args.map {
@@ -154,6 +158,8 @@ sealed class AccessTree(
     fun prependScopeLocation(loc: Location): AccessTree =
         fold { node, foldedChildren ->
             when (node) {
+                is Empty -> Empty
+
                 is Scope -> Scope(
                     node.scope.prepend(loc),
                     foldedChildren.single()
@@ -174,44 +180,54 @@ sealed class AccessTree(
         }
 
     companion object {
-        private fun <T : AccessTree?> wrapOnlyMultiple(
-            children: List<T>,
+        fun access(vars: List<ArgumentValue>): AccessTree {
+            val filtered = vars.filterNot { it is ArgumentValue.Irrelevant }
+            return if (filtered.isEmpty()) Empty else Access(filtered)
+        }
+
+        private fun filterChildren(children: List<AccessTree>): List<AccessTree> =
+            children.filter { it !is Empty }
+
+        private fun wrapOnlyMultiple(
+            children: List<AccessTree>,
             wrap: (List<AccessTree>) -> AccessTree,
-        ): AccessTree? = children
-            .filterNotNull()
-            .takeIf { it.isNotEmpty() }?.let {
-                it.singleOrNull() ?: wrap(it)
+        ): AccessTree = filterChildren(children).let {
+            when {
+                it.isEmpty() -> Empty
+                it.size == 1 -> it.single()
+                else -> wrap(it)
             }
+        }
 
-        private fun <T : AccessTree?> wrapNonEmpty(
-            children: List<T>,
+        private fun wrapNonEmpty(
+            children: List<AccessTree>,
             wrap: (List<AccessTree>) -> AccessTree,
-        ): AccessTree? = children
-            .filterNotNull()
-            .takeIf { it.isNotEmpty() }?.let { wrap(it) }
+        ): AccessTree = filterChildren(children).let {
+            if (it.isEmpty()) Empty else wrap(it)
+        }
 
-        fun <T : AccessTree?> branch(children: List<T>): AccessTree? =
+        fun branch(children: List<AccessTree>): AccessTree =
             wrapNonEmpty(children) { Branch(it) }
 
-        fun <T : AccessTree?> repeat(vararg children: T) =
+        fun repeat(vararg children: AccessTree): AccessTree =
             repeat(children.toList())
 
-        fun <T : AccessTree?> repeat(children: List<T>): AccessTree? =
+        fun repeat(children: List<AccessTree>): AccessTree =
             wrapNonEmpty(children) { Repeat(it) }
 
-        fun <T : AccessTree?> seq(vararg children: T) =
+        fun seq(vararg children: AccessTree): AccessTree =
             seq(children.toList())
 
-        fun <T : AccessTree?> seq(children: List<T>): AccessTree? =
+        fun seq(children: List<AccessTree>): AccessTree =
             wrapOnlyMultiple(children) { Seq(it) }
 
-        fun scope(child: AccessTree?, scope: ScopeId): AccessTree? =
-            child?.let { Scope(scope, it) }
+        fun scope(child: AccessTree, scope: ScopeId): AccessTree =
+            if (child is Empty) Empty else Scope(scope, child)
 
-        fun launch(child: AccessTree?, scope: CoroutineScope): AccessTree? =
-            child?.let { Launch(scope, it) }
+        fun launch(child: AccessTree, scope: CoroutineScope): AccessTree =
+            if (child is Empty) Empty else Launch(scope, child)
 
-        fun context(child: AccessTree?, context: CoroutineContext): AccessTree? =
-            child?.let { Context(context, it) }
+        fun context(child: AccessTree, context: CoroutineContext): AccessTree =
+            if (child is Empty) Empty else Context(context, child)
     }
 }

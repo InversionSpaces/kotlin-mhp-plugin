@@ -74,6 +74,8 @@ class MHPState(
 
 fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
     when (node) {
+        is AccessTree.Empty -> MHPState.empty
+
         is AccessTree.Access -> node.vars.mapNotNull {
             it.toMHPAccess()
         }.let { MHPState(acs = it) }

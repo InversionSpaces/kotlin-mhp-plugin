@@ -19,14 +19,20 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
         states[symbol] = AccessTreeState.Computing
     }
 
-    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree?) {
+    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree) {
         states[symbol] = AccessTreeState.Computed(tree)
+    }
+
+    fun markFailed(symbol: FirFunctionSymbol<*>, reason: String) {
+        states[symbol] = AccessTreeState.Failed(reason)
     }
 
     fun get(symbol: FirFunctionSymbol<*>): AccessTreeResult {
         return when (val state = states[symbol]) {
-            is AccessTreeState.Computing -> AccessTreeResult.Recursive
+            is AccessTreeState.Computing ->
+                AccessTreeResult.Failed("Recursive function detected: ${symbol.callableId}")
             is AccessTreeState.Computed -> AccessTreeResult.Found(state.tree)
+            is AccessTreeState.Failed -> AccessTreeResult.Failed(state.reason)
             null -> getHardcodedTree(symbol)
                 ?.let { AccessTreeResult.Found(it) }
                 ?: AccessTreeResult.NotFound
@@ -84,13 +90,14 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
 
     private sealed interface AccessTreeState {
         data object Computing : AccessTreeState
-        data class Computed(val tree: AccessTree?) : AccessTreeState
+        data class Computed(val tree: AccessTree) : AccessTreeState
+        data class Failed(val reason: String) : AccessTreeState
     }
 
     sealed interface AccessTreeResult {
-        data class Found(val tree: AccessTree?) : AccessTreeResult
+        data class Found(val tree: AccessTree) : AccessTreeResult
         data object NotFound : AccessTreeResult
-        data object Recursive : AccessTreeResult
+        data class Failed(val reason: String) : AccessTreeResult
     }
 }
 

@@ -20,6 +20,8 @@ class SExprSerializer {
     private fun serializeNode(tree: AccessTree, indent: Int): String {
         val prefix = "  ".repeat(indent)
         return when (tree) {
+            is AccessTree.Empty -> "$prefix(empty)"
+
             is AccessTree.Access -> {
                 val vars = tree.vars.joinToString(" ") { serializeArg(it) }
                 if (vars.isEmpty()) "$prefix(access)" else "$prefix(access $vars)"
