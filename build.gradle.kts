@@ -1,9 +1,9 @@
-import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    kotlin("jvm") version "2.2.20"
+    alias(libs.plugins.kotlin.jvm)
+    `java-test-fixtures`
     `maven-publish`
 }
 
@@ -14,11 +14,9 @@ publishing {
     publications {
         create<MavenPublication>("plugin") {
             from(components["java"])
-
             artifactId = "mhp-plugin"
         }
     }
-
     repositories {
         mavenLocal()
     }
@@ -28,11 +26,36 @@ repositories {
     mavenCentral()
 }
 
-dependencies {
-    compileOnly(kotlin("compiler-embeddable"))
-    compileOnly(kotlin("stdlib"))
+val testArtifacts: Configuration by configurations.creating
 
-    testImplementation(kotlin("test"))
+dependencies {
+    compileOnly(libs.kotlin.compiler.embeddable)
+    compileOnly(libs.kotlin.stdlib)
+
+    // Test fixtures (shared test infrastructure)
+    testFixturesApi(libs.kotlin.compiler)
+    testFixturesApi(libs.kotlin.test.junit5)
+    testFixturesApi(libs.kotlin.test.framework)
+
+    // Test implementation
+    testImplementation(testFixtures(project))
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.kotlin.compiler)
+    testImplementation(libs.kotlinx.coroutines.core)
+
+    // Runtime libraries needed by test framework
+    testRuntimeOnly(libs.kotlin.reflect)
+    testRuntimeOnly(libs.kotlin.script.runtime)
+    testRuntimeOnly(libs.kotlin.annotations.jvm)
+
+    // Test artifacts for system properties
+    testArtifacts(libs.kotlin.stdlib)
+    testArtifacts(libs.kotlin.stdlib.jdk8)
+    testArtifacts(libs.kotlin.reflect)
+    testArtifacts(libs.kotlin.test)
+    testArtifacts(libs.kotlin.script.runtime)
+    testArtifacts(libs.kotlin.annotations.jvm)
 }
 
 fun Project.optInTo(annotationFqName: String) {
@@ -48,8 +71,33 @@ compileKotlin.compilerOptions {
     freeCompilerArgs.set(listOf("-Xcontext-parameters"))
 }
 
+val compileTestFixturesKotlin: KotlinCompile by tasks
+compileTestFixturesKotlin.compilerOptions {
+    freeCompilerArgs.set(listOf("-Xcontext-parameters"))
+}
+
+fun Test.setLibraryProperty(propName: String, jarName: String) {
+    val path = testArtifacts.files
+        .find { """$jarName-\d.*""".toRegex().matches(it.name) }
+        ?.absolutePath
+        ?: return
+    systemProperty(propName, path)
+}
+
 tasks.test {
     useJUnitPlatform()
+    workingDir = rootDir
+
+    // Properties required to run the internal test framework
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-stdlib", "kotlin-stdlib")
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-stdlib-jdk8", "kotlin-stdlib-jdk8")
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-reflect", "kotlin-reflect")
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-test", "kotlin-test")
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-script-runtime", "kotlin-script-runtime")
+    setLibraryProperty("org.jetbrains.kotlin.test.kotlin-annotations-jvm", "kotlin-annotations-jvm")
+
+    systemProperty("idea.ignore.disabled.plugins", "true")
+    systemProperty("idea.home.path", rootDir)
 }
 
 kotlin {
