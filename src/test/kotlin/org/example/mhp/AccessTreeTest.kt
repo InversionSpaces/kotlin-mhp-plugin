@@ -109,4 +109,9 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testCallReceiverHelperNestedScopes() {
         runTest("src/test/resources/testData/accessTree/callReceiverHelperNestedScopes.kt")
     }
+
+    @Test
+    fun testCallWithLocalVar() {
+        runTest("src/test/resources/testData/accessTree/callWithLocalVar.kt")
+    }
 }

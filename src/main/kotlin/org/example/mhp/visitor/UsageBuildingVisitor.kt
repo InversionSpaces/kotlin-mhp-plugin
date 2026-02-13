@@ -1,6 +1,7 @@
 package org.example.mhp.visitor
 
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.AccessTreeVariants
 import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.Location
 import org.example.mhp.models.Substitution
@@ -106,7 +107,7 @@ class UsageBuildingVisitor(
         val callee = call.calleeReference.toResolvedFunctionSymbol()
         requireNotNull(callee) { "Call has no resolved callee" }
 
-        val tree = getComputedOr(callee) {
+        val trees = getComputedOr(callee) {
             val body = callee.fir.body
             if (body != null) analyzeFunction(callee, body)
             else {
@@ -114,11 +115,11 @@ class UsageBuildingVisitor(
                     CompilerMessageSeverity.INFO,
                     "Function ${callee.callableId} has no body, synthesizing access"
                 )
-                synthesizeAccess(call)
+                AccessTreeVariants.pure(synthesizeAccess(call))
             }
         }
 
-        if (tree == null) {
+        if (trees == null) {
             messageCollector.report(
                 CompilerMessageSeverity.INFO,
                 "Call to ${callee.callableId} has no tree, skipping"
@@ -126,6 +127,8 @@ class UsageBuildingVisitor(
 
             return null
         }
+
+        val tree = trees.pruned
 
         val parameterSubstitution = call.getParameterSubstitution()
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
@@ -256,18 +259,17 @@ class UsageBuildingVisitor(
     private fun analyzeFunction(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): AccessTree? {
+    ): AccessTreeVariants? {
         val storage = context.session.mhpAccessTreeStorage
 
         storage.startComputing(symbol)
         val tree = body.toLambdaCallTree()
         if (tree != null) {
-            storage.finishComputing(symbol, tree)
+            return storage.finishComputing(symbol, tree)
         } else {
             storage.markFailed(symbol, "Function ${symbol.callableId} body produced no access tree")
+            return null
         }
-
-        return tree
     }
 
     fun getAccessTree(
@@ -275,16 +277,16 @@ class UsageBuildingVisitor(
         body: FirBlock
     ): AccessTree? = getComputedOr(symbol) {
         analyzeFunction(symbol, body)
-    }
+    }?.full
 
     private fun getComputedOr(
         symbol: FirFunctionSymbol<*>,
-        otherwise: () -> AccessTree?
-    ): AccessTree? {
+        otherwise: () -> AccessTreeVariants?,
+    ): AccessTreeVariants? {
         val storage = context.session.mhpAccessTreeStorage
 
         return when (val result = storage.get(symbol)) {
-            is AccessTreeResult.Found -> result.tree
+            is AccessTreeResult.Found -> result.trees
             is AccessTreeResult.Failed -> error(result.reason)
             is AccessTreeResult.NotFound -> otherwise()
         }

@@ -28,7 +28,7 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
 
         val result = storage.get(testFunction.symbol)
         val tree = when (result) {
-            is AccessTreeResult.Found -> result.tree
+            is AccessTreeResult.Found -> result.trees.full
             is AccessTreeResult.Failed -> assertions.fail { "Access tree computation failed: ${result.reason}" }
             is AccessTreeResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
         }

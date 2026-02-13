@@ -15,6 +15,11 @@ sealed interface ValueSymbol {
         is Property -> symbol.callableId?.asSingleFqName()?.asString() ?: "<anonymous>"
     }
 
+    fun isLocalProperty(): Boolean = when (this) {
+        is Property -> symbol.isLocal
+        else -> false
+    }
+
     companion object {
         fun fromSymbol(symbol: FirValueParameterSymbol): ValueSymbol = Value(symbol)
 

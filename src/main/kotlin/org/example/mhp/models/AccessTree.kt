@@ -53,12 +53,12 @@ sealed class AccessTree(
             require(newChildren.isEmpty()) { "Invoke node cannot have children" }
         }
 
-        is Seq -> Seq(newChildren)
-        is Branch -> Branch(newChildren)
-        is Repeat -> Repeat(newChildren)
-        is Scope -> Scope(scope, newChildren.single())
-        is Launch -> Launch(scope, newChildren.single())
-        is Context -> Context(context, newChildren.single())
+        is Seq -> seq(newChildren)
+        is Branch -> branch(newChildren)
+        is Repeat -> repeat(newChildren)
+        is Scope -> scope(newChildren.single(), scope)
+        is Launch -> launch(newChildren.single(), scope)
+        is Context -> context(newChildren.single(), context)
     }
 
     fun render(): String {
@@ -178,6 +178,13 @@ sealed class AccessTree(
                 else -> node.updateChildren(foldedChildren)
             }
         }
+
+    fun pruneLocalVars(): AccessTree = fold { node, foldedChildren ->
+        when (node) {
+            is Access -> access(node.vars.filter { !it.isLocal() })
+            else -> node.updateChildren(foldedChildren)
+        }
+    }
 
     companion object {
         fun access(vars: List<ArgumentValue>): AccessTree {

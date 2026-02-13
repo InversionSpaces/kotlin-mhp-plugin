@@ -2,6 +2,7 @@ package org.example.mhp.services
 
 import org.example.mhp.FunctionNames
 import org.example.mhp.models.AccessTree
+import org.example.mhp.models.AccessTreeVariants
 import org.example.mhp.models.ArgumentValue
 import org.example.mhp.models.CoroutineContext
 import org.example.mhp.models.CoroutineScope
@@ -19,8 +20,10 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
         states[symbol] = AccessTreeState.Computing
     }
 
-    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree) {
-        states[symbol] = AccessTreeState.Computed(tree)
+    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree): AccessTreeVariants {
+        val variants = AccessTreeVariants(full = tree, pruned = tree.pruneLocalVars())
+        states[symbol] = AccessTreeState.Computed(variants)
+        return variants
     }
 
     fun markFailed(symbol: FirFunctionSymbol<*>, reason: String) {
@@ -31,7 +34,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
         return when (val state = states[symbol]) {
             is AccessTreeState.Computing ->
                 AccessTreeResult.Failed("Recursive function detected: ${symbol.callableId}")
-            is AccessTreeState.Computed -> AccessTreeResult.Found(state.tree)
+            is AccessTreeState.Computed -> AccessTreeResult.Found(state.trees)
             is AccessTreeState.Failed -> AccessTreeResult.Failed(state.reason)
             null -> getHardcodedTree(symbol)
                 ?.let { AccessTreeResult.Found(it) }
@@ -39,8 +42,8 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
         }
     }
 
-    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTree? {
-        return when (symbol.callableId) {
+    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTreeVariants? {
+        val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
                 val scope = ScopeId(Location.Special("<coroutine scope>"))
@@ -86,16 +89,17 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
 
             else -> null
         }
+        return tree?.let { AccessTreeVariants.pure(it) }
     }
 
     private sealed interface AccessTreeState {
         data object Computing : AccessTreeState
-        data class Computed(val tree: AccessTree) : AccessTreeState
+        data class Computed(val trees: AccessTreeVariants) : AccessTreeState
         data class Failed(val reason: String) : AccessTreeState
     }
 
     sealed interface AccessTreeResult {
-        data class Found(val tree: AccessTree) : AccessTreeResult
+        data class Found(val trees: AccessTreeVariants) : AccessTreeResult
         data object NotFound : AccessTreeResult
         data class Failed(val reason: String) : AccessTreeResult
     }
