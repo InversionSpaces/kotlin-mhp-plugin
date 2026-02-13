@@ -1,0 +1,15 @@
+(scope scope-0
+  (seq
+    (seq
+      (launch scope-0
+        (access list)
+      )
+      (launch scope-0
+        (access list)
+      )
+    )
+    (launch scope-0
+      (access list)
+    )
+  )
+)
