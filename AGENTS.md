@@ -45,6 +45,139 @@ src/testFixtures/kotlin/…               # Shared test infrastructure
     └── services/                         # Test configurators
 ```
 
+## Architecture & Data Flow
+
+### Plugin Entry Point
+
+```
+MhpCompilerPluginRegistrar
+  → registers FirMhpExtensionRegistrar
+    → registers MhpAccessTreeStorage (FIR session component)
+    → registers FirMhpAdditionalCheckersExtension
+      → provides FirMhpFunctionChecker (runs on every FirSimpleFunction)
+```
+
+### Checker → Visitor → Analysis Pipeline
+
+`FirMhpFunctionChecker.check(declaration)` is the entry point for each function:
+
+1. Creates `UsageBuildingVisitor(context, messageCollector)`
+2. Calls `visitor.getAccessTree(symbol, body)` → returns `AccessTree?` (the `full` variant)
+3. Runs `tree.mhpAnalyze()` → returns `MHPState` with `mhp` pairs
+4. Filters pairs where same symbol + same scope → reports `POSSIBLE_DATA_RACE`
+
+### UsageBuildingVisitor (FirVisitor<AccessTree?, Unit>)
+
+Traverses FIR elements, building an `AccessTree`:
+
+- **Blocks** → `AccessTree.Seq(children)`
+- **Loops** → `AccessTree.Repeat(child)`
+- **When/if** → `AccessTree.Branch(branches)`
+- **Function calls** → looks up/computes callee's tree, substitutes parameters, prepends call-site location
+- **Implicit invoke calls** (lambda invocations) → `AccessTree.Invoke(symbol, args)`
+- **Return expressions** → recurses into the result expression
+
+**Lambda handling** (in `toArgumentValue()`, `FirAnonymousFunctionExpression` branch):
+1. Collects lambda-local properties via `LocalPropertyCollector.collect(lambdaBody)`
+2. Builds body tree via `lambdaBody.toLambdaCallTree()`
+3. Prunes only lambda-local properties: `bodyTree.pruneProperties(lambdaLocalProperties)`
+4. Wraps as `ArgumentValue.Tree(prunedBody, parameterSymbols)`
+
+**Interprocedural analysis**: when visiting a call, `getComputedOr(callee)` checks `MhpAccessTreeStorage`:
+- Cache hit → returns stored `AccessTreeVariants`
+- Cache miss → calls `analyzeFunction(callee, body)` which traverses the callee's body
+- No body (stdlib/library) → `synthesizeAccess(call)` creates `AccessTree.access(allArgs)`
+
+### AccessTree (sealed class)
+
+Central data model — a tree of coroutine access patterns:
+
+| Node | Meaning | Children |
+|------|---------|----------|
+| `Empty` | No accesses | none |
+| `Access(vars)` | Leaf — accesses to variables | none |
+| `Invoke(symbol, args)` | Invocation of a callable (lambda param) | none |
+| `Seq` | Sequential composition | ordered list |
+| `Branch` | If/when branching | alternatives |
+| `Repeat` | Loop body | single |
+| `Scope(scopeId)` | coroutineScope boundary | single |
+| `Launch(scope)` | Coroutine launch | single |
+| `Context(context)` | withContext boundary | single |
+
+Key operations:
+- `fold(combine)` — bottom-up tree fold
+- `substituteParameters(sub: Substitution)` — replaces parameter references with actual arguments (interprocedural inlining)
+- `pruneLocalVars()` — removes all local properties (used for function-level pruning in `MhpAccessTreeStorage`)
+- `pruneProperties(set)` — removes only properties in the given set (used for lambda-level pruning)
+- `prependScopeLocation(loc)` — prepends call-site location to scope IDs
+
+Smart constructors in companion object auto-simplify (e.g., single-child Seq → the child, empty children filtered).
+
+### AccessTreeVariants
+
+```kotlin
+class AccessTreeVariants(val full: AccessTree, val pruned: AccessTree)
+```
+
+- `full` — complete tree with all local vars (used for the test function's own output)
+- `pruned` — local vars removed via `pruneLocalVars()` (used when inlining this function's tree at call sites)
+
+Created by `MhpAccessTreeStorage.finishComputing()`.
+
+### Pruning: Local vs Captured Properties
+
+Two pruning mechanisms:
+
+1. **Function-level** (`pruneLocalVars()`): strips ALL local properties from a function's tree. Used in `MhpAccessTreeStorage.finishComputing()` to create the `pruned` variant for interprocedural use — callers can't see a callee's local variables.
+
+2. **Lambda-level** (`pruneProperties(lambdaLocalProperties)`): strips only properties declared INSIDE a lambda body. Used in `UsageBuildingVisitor.toArgumentValue()`. Properties captured from an enclosing function are preserved — they are visible to the caller and relevant for MHP analysis.
+
+`LocalPropertyCollector` (a `FirVisitor`) collects `FirPropertySymbol`s declared within a FIR element, stopping at lambda boundaries (`visitAnonymousFunction` is a no-op). This means `collect(lambdaBody)` returns only properties declared in that lambda, not captured ones.
+
+### ArgumentValue (sealed interface)
+
+Represents what a function argument can be:
+
+| Variant | Meaning |
+|---------|---------|
+| `Reference(symbol: ValueSymbol)` | A variable/parameter/property reference |
+| `Scope(scope: ScopeId)` | A coroutine scope ID |
+| `Tree(tree, args)` | An inlined lambda body with its parameter list |
+| `Irrelevant` | Literal values or untracked things |
+
+### ValueSymbol (sealed interface)
+
+Wraps FIR symbols: `Value(FirValueParameterSymbol)`, `Receiver(FirReceiverParameterSymbol)`, `Property(FirPropertySymbol)`.
+
+### MhpAccessTreeStorage (FIR session component)
+
+Caches per-function access trees. State machine: `NotFound → Computing → Computed/Failed`.
+- Detects recursive functions via `Computing` state
+- Hardcoded trees for `coroutineScope`, `launch`, `withContext` (modeled, not analyzed from source)
+- Access via `FirSession.mhpAccessTreeStorage` extension property
+
+### MHP Analysis (`mhp.kt`)
+
+`AccessTree.mhpAnalyze()` folds the tree into `MHPState(acs, par, mhp)`:
+- `acs` — all accesses seen
+- `par` — accesses potentially running in parallel
+- `mhp` — pairs of accesses that may happen in parallel
+
+Rules: seq adds cross-products of next.acs × current.par; launch moves acs to par; scoped removes par within that scope; branch unions.
+
+### Substitution
+
+Maps formal parameters to actual arguments. Used during interprocedural analysis to inline callee trees. Handles value params, receiver params, coroutine scopes, and contexts.
+
+### Key Constants (FunctionNames)
+
+`coroutineScope`, `launch`, `withContext` — `CallableId` constants for the three specially-handled coroutine functions.
+
+### Diagnostics (MhpDiagnostics)
+
+- `DEBUG_INFO` — warning with String message
+- `POSSIBLE_DATA_RACE` — warning with Name
+
 ## Test Infrastructure
 
 Tests use the **Kotlin compiler internal test framework**. Architecture:
