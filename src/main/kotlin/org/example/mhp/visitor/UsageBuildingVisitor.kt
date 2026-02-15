@@ -9,6 +9,7 @@ import org.example.mhp.models.ValueSymbol
 import org.example.mhp.models.orEmpty
 import org.example.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.example.mhp.services.mhpAccessTreeStorage
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
@@ -134,9 +135,40 @@ class UsageBuildingVisitor(
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
 
         val loc = call.getCallSiteLocation()
-        val resultTree = parametersSubstitutedTree.prependScopeLocation(loc)
+        val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
+
+        val sources = call.buildInliningSources(parameterSubstitution)
+        val resultTree = AccessTree.meta(locationTree, sources)
 
         return resultTree
+    }
+
+    private fun FirFunctionCall.buildInliningSources(
+        substitution: Substitution,
+    ): Map<ValueSymbol, KtSourceElement> = buildMap {
+        fun addSource(argExpr: FirExpression, argValue: ArgumentValue) {
+            if (argValue !is ArgumentValue.Reference) return
+            val source = argExpr.source ?: return
+            put(argValue.symbol, source)
+        }
+
+        val mapping = resolvedArgumentMapping ?: return@buildMap
+        mapping.forEach { (argExpr, param) ->
+            val argValue = substitution.valueParams[param.symbol] ?: return@forEach
+            addSource(argExpr, argValue)
+        }
+
+        extensionReceiver?.let { receiver ->
+            val callee = calleeReference.toResolvedFunctionSymbol() ?: return@let
+            val receiverSymbol = callee.receiverParameterSymbol ?: return@let
+            val argValue = substitution.receiverParams[receiverSymbol] ?: return@let
+            addSource(receiver, argValue)
+        }
+
+        dispatchReceiver?.let { receiver ->
+            val argValue = receiver.toArgumentValue() ?: return@let
+            addSource(receiver, argValue)
+        }
     }
 
     private fun synthesizeAccess(call: FirFunctionCall): AccessTree {

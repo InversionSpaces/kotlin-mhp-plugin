@@ -51,6 +51,11 @@ class SExprSerializer {
                 val ctx = serializeContext(tree.context)
                 serializeWrapping(tree, "context $ctx", indent)
             }
+
+            is AccessTree.Meta -> {
+                val keys = tree.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
+                serializeWrapping(tree, "meta $keys", indent)
+            }
         }
     }
 

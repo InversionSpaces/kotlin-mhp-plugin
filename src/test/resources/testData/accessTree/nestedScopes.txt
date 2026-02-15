@@ -1,8 +1,12 @@
 (scope scope-0
   (seq
-    (access list)
-    (scope scope-1
+    (meta list
       (access list)
+    )
+    (scope scope-1
+      (meta list
+        (access list)
+      )
     )
   )
 )

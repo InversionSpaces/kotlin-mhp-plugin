@@ -1,5 +1,9 @@
 (scope scope-0
-  (context Default
-    (access list)
+  (meta Default
+    (context Default
+      (meta list
+        (access list)
+      )
+    )
   )
 )

@@ -1,10 +1,16 @@
 (scope scope-0
   (branch
     (launch scope-0
-      (access x)
+      (meta x
+        (access x)
+      )
     )
-    (context Default
-      (access y)
+    (meta Default
+      (context Default
+        (meta y
+          (access y)
+        )
+      )
     )
   )
 )

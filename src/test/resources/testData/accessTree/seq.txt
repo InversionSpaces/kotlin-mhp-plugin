@@ -1,4 +1,8 @@
 (seq
-  (access x)
-  (access y)
+  (meta x
+    (access x)
+  )
+  (meta y
+    (access y)
+  )
 )

@@ -1,10 +1,14 @@
 (scope scope-0
   (seq
     (launch scope-0
-      (access list)
+      (meta list
+        (access list)
+      )
     )
     (launch scope-0
-      (access local)
+      (meta local
+        (access local)
+      )
     )
   )
 )

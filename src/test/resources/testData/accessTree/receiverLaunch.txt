@@ -1,3 +1,7 @@
-(launch param:<receiver>
-  (access list)
+(meta <receiver>
+  (launch param:<receiver>
+    (meta list
+      (access list)
+    )
+  )
 )

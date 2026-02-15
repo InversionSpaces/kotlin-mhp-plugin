@@ -4,6 +4,8 @@ import org.example.mhp.models.AccessTree
 import org.example.mhp.models.CoroutineContext
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
+import org.example.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.KtSourceElement
 
 class MHPState(
     val acs: List<MHPAccess> = listOf(),
@@ -65,6 +67,14 @@ class MHPState(
         return MHPState(newAcs, newPar, newMhp)
     }
 
+    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPState {
+        val newAcs = acs.map { it.withInliningSources(sources) }
+        val newPar = par.map { it.withInliningSources(sources) }
+        val newMhp = mhp.map { it.withInliningSources(sources) }
+
+        return MHPState(newAcs, newPar, newMhp)
+    }
+
     companion object {
         val empty: MHPState = MHPState()
 
@@ -101,5 +111,8 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
 
         is AccessTree.Context ->
             foldedChildren.single().contexted(node.context)
+
+        is AccessTree.Meta ->
+            foldedChildren.single().withInliningSources(node.sources)
     }
 }

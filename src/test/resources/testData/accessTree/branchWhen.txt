@@ -1,5 +1,11 @@
 (branch
-  (access x)
-  (access y)
-  (access z)
+  (meta x
+    (access x)
+  )
+  (meta y
+    (access y)
+  )
+  (meta z
+    (access z)
+  )
 )

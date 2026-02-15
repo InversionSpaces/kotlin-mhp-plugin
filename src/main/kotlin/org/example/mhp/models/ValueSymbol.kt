@@ -1,14 +1,30 @@
 package org.example.mhp.models
 
-import org.jetbrains.kotlin.fir.declarations.utils.isLocalInFunction
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.SpecialNames
 
 sealed interface ValueSymbol {
-    class Value(val symbol: FirValueParameterSymbol) : ValueSymbol
-    class Receiver(val symbol: FirReceiverParameterSymbol) : ValueSymbol
-    class Property(val symbol: FirPropertySymbol) : ValueSymbol
+    data class Value(val symbol: FirValueParameterSymbol) : ValueSymbol
+    data class Receiver(val symbol: FirReceiverParameterSymbol) : ValueSymbol
+    data class Property(val symbol: FirPropertySymbol) : ValueSymbol
+
+    val source: KtSourceElement?
+        get() = when (this) {
+            is Value -> symbol.source
+            is Receiver -> symbol.source
+            is Property -> symbol.source
+        }
+
+    val name: Name
+        get() = when (this) {
+            is Value -> symbol.name
+            is Receiver -> SpecialNames.THIS
+            is Property -> symbol.name
+        }
 
     fun render(): String = when (this) {
         is Value -> symbol.callableId.toString()

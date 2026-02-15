@@ -1,6 +1,7 @@
 package org.example.mhp.models
 
 import org.example.mhp.models.Substitution.Companion.update
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 
@@ -36,6 +37,11 @@ sealed class AccessTree(
         child: AccessTree,
     ) : AccessTree(listOf(child))
 
+    class Meta(
+        val sources: Map<ValueSymbol, KtSourceElement>,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
         return combine(this, foldedChildren)
@@ -60,6 +66,7 @@ sealed class AccessTree(
         is Scope -> scope(newChildren.single(), scope)
         is Launch -> launch(newChildren.single(), scope)
         is Context -> context(newChildren.single(), context)
+        is Meta -> meta(newChildren.single(), sources)
     }
 
     fun render(): String {
@@ -83,6 +90,12 @@ sealed class AccessTree(
                 is Scope -> "scope ${node.scope.render()}"
                 is Seq -> "seq"
                 is Context -> "context ${node.context.render()}"
+                is Meta -> {
+                    val entries = node.sources.entries.joinToString(", ") {
+                        "${it.key.render()} -> ${it.value}"
+                    }
+                    "meta [$entries]"
+                }
             }
 
             val children = foldedChildren.flatMap {
@@ -152,6 +165,21 @@ sealed class AccessTree(
                     Context(newContext ?: node.context, foldedChildren.single())
                 }
 
+                is Meta -> {
+                    val substitutedSources = buildMap {
+                        node.sources.forEach { (symbol, source) ->
+                            when (val result = sub.get(symbol)) {
+                                null -> put(symbol, source)
+                                is ArgumentValue.Reference -> put(result.symbol, source)
+                                is ArgumentValue.Tree,
+                                is ArgumentValue.Scope,
+                                is ArgumentValue.Irrelevant -> {}
+                            }
+                        }
+                    }
+                    meta(foldedChildren.single(), substitutedSources)
+                }
+
                 else -> node.updateChildren(foldedChildren)
             }
         }
@@ -176,6 +204,8 @@ sealed class AccessTree(
                     node.args.map { it.prependScopeLocation(loc) }
                 )
 
+                is Meta -> meta(foldedChildren.single(), node.sources)
+
                 else -> node.updateChildren(foldedChildren)
             }
         }
@@ -184,6 +214,10 @@ sealed class AccessTree(
         when (node) {
             is Access -> access(node.vars.filter { !it.isLocal() })
             is Invoke -> Invoke(node.symbol, node.args.map { if (it.isLocal()) ArgumentValue.Irrelevant else it })
+            is Meta -> {
+                val filtered = node.sources.filterKeys { !it.isLocalProperty() }
+                meta(foldedChildren.single(), filtered)
+            }
             else -> node.updateChildren(foldedChildren)
         }
     }
@@ -192,6 +226,10 @@ sealed class AccessTree(
         when (node) {
             is Access -> access(node.vars.filter { !it.isPropertyIn(properties) })
             is Invoke -> Invoke(node.symbol, node.args.map { if (it.isPropertyIn(properties)) ArgumentValue.Irrelevant else it })
+            is Meta -> {
+                val filtered = node.sources.filterKeys { !it.isPropertyIn(properties) }
+                meta(foldedChildren.single(), filtered)
+            }
             else -> node.updateChildren(foldedChildren)
         }
     }
@@ -246,5 +284,8 @@ sealed class AccessTree(
 
         fun context(child: AccessTree, context: CoroutineContext): AccessTree =
             if (child is Empty) Empty else Context(context, child)
+
+        fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>): AccessTree =
+            if (sources.isEmpty() || child is Empty) child else Meta(sources, child)
     }
 }

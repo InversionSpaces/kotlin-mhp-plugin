@@ -1,4 +1,12 @@
 (seq
-  (access local)
-  (access list)
+  (meta local
+    (meta local
+      (access local)
+    )
+  )
+  (meta list
+    (meta list
+      (access list)
+    )
+  )
 )

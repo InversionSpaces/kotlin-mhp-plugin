@@ -3,14 +3,21 @@ package org.example.mhp.analysis
 import org.example.mhp.models.CoroutineContext
 import org.example.mhp.models.CoroutineScope
 import org.example.mhp.models.ScopeId
-import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.example.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.KtSourceElement
 
 data class MHPAccess(
-    val symbol: FirCallableSymbol<*>,
+    val symbol: ValueSymbol,
     val scope: CoroutineScope,
     val context: CoroutineContext = CoroutineContext.Current,
+    val trace: List<KtSourceElement> = emptyList(),
 ) {
-    fun render(): String = "(${symbol.callableId}, ${scope.render()}, ${context.render()})"
+    fun render(): String {
+        val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
+        if (trace.isEmpty()) return base
+        val traceStr = trace.joinToString(" <- ") { it.toString() }
+        return "$base [$traceStr]"
+    }
 
     fun isInScope(id: ScopeId) = when (scope) {
         is CoroutineScope.Defined -> scope.id == id
@@ -23,8 +30,13 @@ data class MHPAccess(
     fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
         if (context == CoroutineContext.Current) copy(context = target) else this
 
+    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPAccess {
+        val source = sources[symbol] ?: return this
+        return copy(trace = trace + source)
+    }
+
     companion object {
-        fun current(symbol: FirCallableSymbol<*>) =
+        fun current(symbol: ValueSymbol) =
             MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)
     }
 }

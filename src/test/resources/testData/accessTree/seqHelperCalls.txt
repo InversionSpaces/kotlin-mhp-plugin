@@ -1,4 +1,12 @@
 (seq
-  (access a)
-  (access b)
+  (meta a
+    (meta a
+      (access a)
+    )
+  )
+  (meta b
+    (meta b
+      (access b)
+    )
+  )
 )

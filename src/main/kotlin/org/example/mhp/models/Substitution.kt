@@ -19,12 +19,8 @@ class Substitution(
         else -> null
     }
 
-    fun substitute(arg: ArgumentValue): ArgumentValue = when (arg) {
-        is ArgumentValue.Reference -> get(arg.symbol) ?: arg
-        is ArgumentValue.Scope -> arg
-        is ArgumentValue.Tree -> arg
-        ArgumentValue.Irrelevant -> ArgumentValue.Irrelevant
-    }
+    fun substitute(arg: ArgumentValue): ArgumentValue =
+        (arg as? ArgumentValue.Reference)?.let { get(it.symbol) } ?: arg
 
     fun substituteOrNull(scope: CoroutineScope): CoroutineScope? {
         val paramScope = scope as? CoroutineScope.Reference ?: return null

@@ -1,3 +1,5 @@
 (scope scope-0
-  (access list)
+  (meta list
+    (access list)
+  )
 )
