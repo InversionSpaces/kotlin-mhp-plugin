@@ -2,6 +2,7 @@ package org.example.mhp.models
 
 import org.example.mhp.models.Substitution.Companion.update
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 
 sealed class AccessTree(
     val children: List<AccessTree>,
@@ -182,6 +183,15 @@ sealed class AccessTree(
     fun pruneLocalVars(): AccessTree = fold { node, foldedChildren ->
         when (node) {
             is Access -> access(node.vars.filter { !it.isLocal() })
+            is Invoke -> Invoke(node.symbol, node.args.map { if (it.isLocal()) ArgumentValue.Irrelevant else it })
+            else -> node.updateChildren(foldedChildren)
+        }
+    }
+
+    fun pruneProperties(properties: Set<FirPropertySymbol>): AccessTree = fold { node, foldedChildren ->
+        when (node) {
+            is Access -> access(node.vars.filter { !it.isPropertyIn(properties) })
+            is Invoke -> Invoke(node.symbol, node.args.map { if (it.isPropertyIn(properties)) ArgumentValue.Irrelevant else it })
             else -> node.updateChildren(foldedChildren)
         }
     }

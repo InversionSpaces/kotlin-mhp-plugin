@@ -33,6 +33,11 @@ sealed interface ArgumentValue {
         else -> false
     }
 
+    fun isPropertyIn(properties: Set<FirPropertySymbol>): Boolean = when (this) {
+        is Reference -> symbol.isPropertyIn(properties)
+        else -> false
+    }
+
     companion object {
         fun fromSymbol(symbol: FirReceiverParameterSymbol): ArgumentValue =
             Reference(ValueSymbol.Receiver(symbol))

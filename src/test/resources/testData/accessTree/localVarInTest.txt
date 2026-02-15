@@ -1,0 +1,10 @@
+(scope scope-0
+  (seq
+    (launch scope-0
+      (access list)
+    )
+    (launch scope-0
+      (access local)
+    )
+  )
+)

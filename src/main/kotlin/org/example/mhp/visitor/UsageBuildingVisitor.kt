@@ -236,6 +236,8 @@ class UsageBuildingVisitor(
             val lambdaBody = lambda.body
             requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
 
+            val lambdaLocalProperties = LocalPropertyCollector.collect(lambdaBody)
+
             val bodyTree = lambdaBody.toLambdaCallTree()
             requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
 
@@ -248,7 +250,7 @@ class UsageBuildingVisitor(
                 }
             }
 
-            ArgumentValue.Tree(bodyTree, args)
+            ArgumentValue.Tree(bodyTree.pruneProperties(lambdaLocalProperties), args)
         }
 
         is FirLiteralExpression -> ArgumentValue.Irrelevant

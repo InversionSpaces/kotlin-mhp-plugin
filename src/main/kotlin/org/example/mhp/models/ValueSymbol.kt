@@ -1,5 +1,6 @@
 package org.example.mhp.models
 
+import org.jetbrains.kotlin.fir.declarations.utils.isLocalInFunction
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
@@ -17,6 +18,11 @@ sealed interface ValueSymbol {
 
     fun isLocalProperty(): Boolean = when (this) {
         is Property -> symbol.isLocal
+        else -> false
+    }
+
+    fun isPropertyIn(properties: Set<FirPropertySymbol>): Boolean = when (this) {
+        is Property -> symbol in properties
         else -> false
     }
 

@@ -114,4 +114,34 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testCallWithLocalVar() {
         runTest("src/test/resources/testData/accessTree/callWithLocalVar.kt")
     }
+
+    @Test
+    fun testLocalVarInTest() {
+        runTest("src/test/resources/testData/accessTree/localVarInTest.kt")
+    }
+
+    @Test
+    fun testHelperWithLocalVarAndParam() {
+        runTest("src/test/resources/testData/accessTree/helperWithLocalVarAndParam.kt")
+    }
+
+    @Test
+    fun testLambdaWithLocalVar() {
+        runTest("src/test/resources/testData/accessTree/lambdaWithLocalVar.kt")
+    }
+
+    @Test
+    fun testHelperWithLambdaAndLocalVar() {
+        runTest("src/test/resources/testData/accessTree/helperWithLambdaAndLocalVar.kt")
+    }
+
+    @Test
+    fun testLocalVarPassedToLambda() {
+        runTest("src/test/resources/testData/accessTree/localVarPassedToLambda.kt")
+    }
+
+    @Test
+    fun testHelperWithTwoParamLambda() {
+        runTest("src/test/resources/testData/accessTree/helperWithTwoParamLambda.kt")
+    }
 }
