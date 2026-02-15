@@ -91,7 +91,7 @@ class UsageBuildingVisitor(
                 it.toArgumentValue() ?: error("ImplicitInvokeCall argument ${it.render()} has no value")
             }
 
-            val invoke = AccessTree.Invoke(symbol, args)
+            val invoke = AccessTree.invoke(symbol, args)
             val sources = call.buildInliningSources()
             return AccessTree.meta(invoke, sources)
         }
@@ -258,7 +258,7 @@ class UsageBuildingVisitor(
                 }
             }
 
-            ArgumentValue.Tree(bodyTree.pruneProperties(lambdaLocalProperties), args)
+            ArgumentValue.Tree(bodyTree.pruneProperties { it.isPropertyIn(lambdaLocalProperties) }, args)
         }
 
         is FirLiteralExpression -> ArgumentValue.Irrelevant

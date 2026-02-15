@@ -3,7 +3,6 @@ package org.example.mhp.models
 import org.example.mhp.models.Substitution.Companion.update
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 
 sealed class AccessTree(
     val children: List<AccessTree>,
@@ -143,13 +142,13 @@ sealed class AccessTree(
                             }
                             val symbol = result.symbol.symbol
 
-                            Invoke(symbol, argSubs)
+                            invoke(symbol, argSubs)
                         }
 
                         is ArgumentValue.Scope -> error("Can't substitute access to scope")
                         is ArgumentValue.Irrelevant -> error("Can't substitute access to irrelevant argument")
 
-                        null -> Invoke(node.symbol, argSubs)
+                        null -> invoke(node.symbol, argSubs)
                     }
                 }
 
@@ -199,7 +198,7 @@ sealed class AccessTree(
                     foldedChildren.single()
                 )
 
-                is Invoke -> Invoke(
+                is Invoke -> invoke(
                     node.symbol,
                     node.args.map { it.prependScopeLocation(loc) }
                 )
@@ -210,27 +209,20 @@ sealed class AccessTree(
             }
         }
 
-    fun pruneLocalVars(): AccessTree = fold { node, foldedChildren ->
-        when (node) {
-            is Access -> access(node.vars.filter { !it.isLocal() })
-            is Invoke -> Invoke(node.symbol, node.args.map { if (it.isLocal()) ArgumentValue.Irrelevant else it })
-            is Meta -> {
-                val filtered = node.sources.filterKeys { !it.isLocalProperty() }
-                meta(foldedChildren.single(), filtered)
-            }
-            else -> node.updateChildren(foldedChildren)
-        }
-    }
+    fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): AccessTree {
+        fun ArgumentValue.shouldPrune(): Boolean =
+            this is ArgumentValue.Reference && shouldPrune(this.symbol)
 
-    fun pruneProperties(properties: Set<FirPropertySymbol>): AccessTree = fold { node, foldedChildren ->
-        when (node) {
-            is Access -> access(node.vars.filter { !it.isPropertyIn(properties) })
-            is Invoke -> Invoke(node.symbol, node.args.map { if (it.isPropertyIn(properties)) ArgumentValue.Irrelevant else it })
-            is Meta -> {
-                val filtered = node.sources.filterKeys { !it.isPropertyIn(properties) }
-                meta(foldedChildren.single(), filtered)
+        return fold { node, foldedChildren ->
+            when (node) {
+                is Access -> access(node.vars.filter { !it.shouldPrune() })
+                is Invoke -> invoke(node.symbol, node.args.map { if (it.shouldPrune()) ArgumentValue.Irrelevant else it })
+                is Meta -> {
+                    val filtered = node.sources.filterKeys { !shouldPrune(it) }
+                    meta(foldedChildren.single(), filtered)
+                }
+                else -> node.updateChildren(foldedChildren)
             }
-            else -> node.updateChildren(foldedChildren)
         }
     }
 
@@ -239,6 +231,9 @@ sealed class AccessTree(
             val filtered = vars.filterNot { it is ArgumentValue.Irrelevant }
             return if (filtered.isEmpty()) Empty else Access(filtered)
         }
+
+        fun invoke(symbol: FirCallableSymbol<*>, args: List<ArgumentValue>): AccessTree =
+            Invoke(symbol, args)
 
         private fun filterChildren(children: List<AccessTree>): List<AccessTree> =
             children.filter { it !is Empty }

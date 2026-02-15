@@ -28,16 +28,6 @@ sealed interface ArgumentValue {
         Irrelevant -> "(*)"
     }
 
-    fun isLocal(): Boolean = when (this) {
-        is Reference -> symbol.isLocalProperty()
-        else -> false
-    }
-
-    fun isPropertyIn(properties: Set<FirPropertySymbol>): Boolean = when (this) {
-        is Reference -> symbol.isPropertyIn(properties)
-        else -> false
-    }
-
     companion object {
         fun fromSymbol(symbol: FirReceiverParameterSymbol): ArgumentValue =
             Reference(ValueSymbol.Receiver(symbol))

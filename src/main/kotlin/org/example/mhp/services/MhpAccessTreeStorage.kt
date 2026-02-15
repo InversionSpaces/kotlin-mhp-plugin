@@ -21,7 +21,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
     }
 
     fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree): AccessTreeVariants {
-        val variants = AccessTreeVariants(full = tree, pruned = tree.pruneLocalVars())
+        val variants = AccessTreeVariants(full = tree, pruned = tree.pruneProperties { it.isLocalProperty() })
         states[symbol] = AccessTreeState.Computed(variants)
         return variants
     }
@@ -49,7 +49,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val scope = ScopeId(Location.Special("<coroutine scope>"))
                 val arg = ArgumentValue.Scope(scope)
                 AccessTree.Scope(
-                    scope, AccessTree.Invoke(
+                    scope, AccessTree.invoke(
                         blockParam,
                         args = listOf(arg)
                     )
@@ -66,7 +66,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val scope = CoroutineScope.Reference(scopeSymbol)
                 val arg = ArgumentValue.Reference(scopeSymbol)
                 AccessTree.Launch(
-                    scope, AccessTree.Invoke(
+                    scope, AccessTree.invoke(
                         blockParam,
                         args = listOf(arg)
                     )
@@ -80,7 +80,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val context = CoroutineContext.Reference(contextSymbol)
                 val arg = ArgumentValue.Reference(contextSymbol)
                 AccessTree.Context(
-                    context, AccessTree.Invoke(
+                    context, AccessTree.invoke(
                         blockParam,
                         args = listOf(arg)
                     )
