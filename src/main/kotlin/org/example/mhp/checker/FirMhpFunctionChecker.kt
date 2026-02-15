@@ -21,23 +21,13 @@ class FirMhpFunctionChecker(
         val visitor = UsageBuildingVisitor(context, messageCollector)
 
         val body = declaration.body ?: return messageCollector.report(
-            CompilerMessageSeverity.INFO,
+            CompilerMessageSeverity.LOGGING,
             "Function ${declaration.symbol.callableId} has no body, skipping"
         )
 
         val tree = visitor.getAccessTree(declaration.symbol, body)
 
-        messageCollector.report(
-            CompilerMessageSeverity.INFO,
-            "${declaration.symbol.callableId} access tree:\n${tree?.render()}"
-        )
-
         val mhp = tree?.mhpAnalyze()
-
-        messageCollector.report(
-            CompilerMessageSeverity.INFO,
-            "${declaration.symbol.callableId} MHP:\n${mhp?.render()}"
-        )
 
         if (mhp == null) return
 

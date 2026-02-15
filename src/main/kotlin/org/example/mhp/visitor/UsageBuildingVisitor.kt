@@ -48,24 +48,13 @@ class UsageBuildingVisitor(
     override fun visitElement(
         element: FirElement,
         data: Unit,
-    ): AccessTree? {
-        messageCollector.report(CompilerMessageSeverity.INFO, "visit $element")
-
-        val result = when (element) {
-            is FirBlock -> visitBlockImpl(element)
-            is FirLoop -> visitLoopImpl(element)
-            is FirWhenExpression -> visitWhenExpressionImpl(element)
-            is FirCall -> visitCallImpl(element)
-            is FirReturnExpression -> element.result.toLambdaCallTree()
-            else -> null
-        }
-
-        messageCollector.report(
-            CompilerMessageSeverity.INFO,
-            "visit $element\nresult:\n${result?.render()}"
-        )
-
-        return result
+    ): AccessTree? = when (element) {
+        is FirBlock -> visitBlockImpl(element)
+        is FirLoop -> visitLoopImpl(element)
+        is FirWhenExpression -> visitWhenExpressionImpl(element)
+        is FirCall -> visitCallImpl(element)
+        is FirReturnExpression -> element.result.toLambdaCallTree()
+        else -> null
     }
 
     private fun visitBlockImpl(block: FirBlock): AccessTree {
@@ -115,7 +104,7 @@ class UsageBuildingVisitor(
             if (body != null) analyzeFunction(callee, body)
             else {
                 messageCollector.report(
-                    CompilerMessageSeverity.INFO,
+                    CompilerMessageSeverity.LOGGING,
                     "Function ${callee.callableId} has no body, synthesizing access"
                 )
                 AccessTreeVariants.pure(synthesizeAccess(call))
@@ -124,7 +113,7 @@ class UsageBuildingVisitor(
 
         if (trees == null) {
             messageCollector.report(
-                CompilerMessageSeverity.INFO,
+                CompilerMessageSeverity.LOGGING,
                 "Call to ${callee.callableId} has no tree, skipping"
             )
 
@@ -164,7 +153,7 @@ class UsageBuildingVisitor(
                 val arg = it.toArgumentValue()
                 if (arg != null) add(arg)
                 else messageCollector.report(
-                    CompilerMessageSeverity.INFO,
+                    CompilerMessageSeverity.LOGGING,
                     "Failed to get argument value for extension receiver ${it.render()}"
                 )
             }
@@ -172,7 +161,7 @@ class UsageBuildingVisitor(
                 val arg = it.toArgumentValue()
                 if (arg != null) add(arg)
                 else messageCollector.report(
-                    CompilerMessageSeverity.INFO,
+                    CompilerMessageSeverity.LOGGING,
                     "Failed to get argument value for dispatch receiver ${it.render()}"
                 )
             }
@@ -180,7 +169,7 @@ class UsageBuildingVisitor(
                 val arg = it.toArgumentValue()
                 if (arg != null) add(arg)
                 else messageCollector.report(
-                    CompilerMessageSeverity.INFO,
+                    CompilerMessageSeverity.LOGGING,
                     "Failed to get argument value for argument ${it.render()}"
                 )
             }

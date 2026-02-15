@@ -1,23 +1,20 @@
 package org.example.mhp
 
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
-import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactoryToRendererMap
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers
-import org.jetbrains.kotlin.diagnostics.warning1
 import org.jetbrains.kotlin.diagnostics.warning2
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtElement
 
 object MhpDiagnostics : KtDiagnosticsContainer() {
-    val DEBUG_INFO by warning1<KtElement, String>()
     val POSSIBLE_DATA_RACE by warning2<KtElement, Name, String>()
 
     override fun getRendererFactory(): BaseDiagnosticRendererFactory = RendererFactory
 
     private object RendererFactory : BaseDiagnosticRendererFactory() {
         override val MAP by KtDiagnosticFactoryToRendererMap("MHP") {
-            it.put(DEBUG_INFO, "{0}", CommonRenderers.STRING)
             it.put(POSSIBLE_DATA_RACE, "Possible data race on ''{0}'': {1}", CommonRenderers.NAME, CommonRenderers.STRING)
         }
     }
