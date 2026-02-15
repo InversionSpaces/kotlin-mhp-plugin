@@ -12,4 +12,10 @@ sealed interface CoroutineContext {
         is Reference -> symbol.render()
         Unknown -> "<unknown context>"
     }
+
+    fun describe(): String = when (this) {
+        Current -> "accessed in the current coroutine context"
+        is Reference -> "accessed in context '${symbol.name}'"
+        Unknown -> "accessed in an unknown coroutine context"
+    }
 }

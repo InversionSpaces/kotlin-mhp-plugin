@@ -1,0 +1,25 @@
+package org.example.mhp.runners
+
+import org.example.mhp.services.CoroutinesClasspathConfigurator
+import org.example.mhp.services.MhpExtensionRegistrarConfigurator
+import org.jetbrains.kotlin.test.FirParser
+import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
+import org.jetbrains.kotlin.test.runners.AbstractFirDiagnosticTestBase
+import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
+import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
+
+abstract class AbstractMhpDiagnosticTest : AbstractFirDiagnosticTestBase(FirParser.LightTree) {
+    override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider {
+        return EnvironmentBasedStandardLibrariesPathProvider
+    }
+
+    override fun configure(builder: TestConfigurationBuilder) {
+        super.configure(builder)
+        with(builder) {
+            useConfigurators(
+                ::MhpExtensionRegistrarConfigurator,
+                ::CoroutinesClasspathConfigurator,
+            )
+        }
+    }
+}

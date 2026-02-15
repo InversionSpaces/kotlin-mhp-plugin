@@ -32,7 +32,12 @@ data class MHPAccess(
 
     fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPAccess {
         val source = sources[symbol] ?: return this
-        return copy(trace = trace + source)
+        return copy(trace = listOf(source) + trace)
+    }
+
+    fun reportingSource(): KtSourceElement {
+        require(trace.isNotEmpty()) { "MHPAccess trace is empty for ${symbol.render()}" }
+        return trace.first()
     }
 
     companion object {

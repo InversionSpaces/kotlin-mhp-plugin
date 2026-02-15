@@ -3,7 +3,6 @@ package org.example.mhp.checker
 import org.example.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.example.mhp.analysis.mhpAnalyze
 import org.example.mhp.models.CoroutineContext
-import org.example.mhp.models.ValueSymbol
 import org.example.mhp.visitor.UsageBuildingVisitor
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -20,7 +19,6 @@ class FirMhpFunctionChecker(
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirSimpleFunction) {
         val visitor = UsageBuildingVisitor(context, messageCollector)
-
 
         val body = declaration.body ?: return messageCollector.report(
             CompilerMessageSeverity.INFO,
@@ -51,20 +49,22 @@ class FirMhpFunctionChecker(
 
         results.forEach { (left, right) ->
             reporter.reportOn(
-                left.symbol.source,
+                left.reportingSource(),
                 POSSIBLE_DATA_RACE,
-                left.symbol.name
+                left.symbol.name,
+                left.context.describe()
             )
             reporter.reportOn(
-                right.symbol.source,
+                right.reportingSource(),
                 POSSIBLE_DATA_RACE,
-                right.symbol.name
+                right.symbol.name,
+                right.context.describe()
             )
         }
     }
 
     private fun contextsCanRace(
         left: CoroutineContext,
-        right: CoroutineContext
+        right: CoroutineContext,
     ): Boolean = true // TODO
 }
