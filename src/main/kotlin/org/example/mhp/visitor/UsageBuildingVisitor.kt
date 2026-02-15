@@ -102,7 +102,9 @@ class UsageBuildingVisitor(
                 it.toArgumentValue() ?: error("ImplicitInvokeCall argument ${it.render()} has no value")
             }
 
-            return AccessTree.Invoke(symbol, args)
+            val invoke = AccessTree.Invoke(symbol, args)
+            val sources = call.buildInliningSources()
+            return AccessTree.meta(invoke, sources)
         }
 
         val callee = call.calleeReference.toResolvedFunctionSymbol()
@@ -137,38 +139,23 @@ class UsageBuildingVisitor(
         val loc = call.getCallSiteLocation()
         val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
-        val sources = call.buildInliningSources(parameterSubstitution)
+        val sources = call.buildInliningSources()
         val resultTree = AccessTree.meta(locationTree, sources)
 
         return resultTree
     }
 
-    private fun FirFunctionCall.buildInliningSources(
-        substitution: Substitution,
-    ): Map<ValueSymbol, KtSourceElement> = buildMap {
-        fun addSource(argExpr: FirExpression, argValue: ArgumentValue) {
+    private fun FirFunctionCall.buildInliningSources(): Map<ValueSymbol, KtSourceElement> = buildMap {
+        fun addSource(argExpr: FirExpression) {
+            val argValue = argExpr.toArgumentValue() ?: return
             if (argValue !is ArgumentValue.Reference) return
             val source = argExpr.source ?: return
             put(argValue.symbol, source)
         }
 
-        val mapping = resolvedArgumentMapping ?: return@buildMap
-        mapping.forEach { (argExpr, param) ->
-            val argValue = substitution.valueParams[param.symbol] ?: return@forEach
-            addSource(argExpr, argValue)
-        }
-
-        extensionReceiver?.let { receiver ->
-            val callee = calleeReference.toResolvedFunctionSymbol() ?: return@let
-            val receiverSymbol = callee.receiverParameterSymbol ?: return@let
-            val argValue = substitution.receiverParams[receiverSymbol] ?: return@let
-            addSource(receiver, argValue)
-        }
-
-        dispatchReceiver?.let { receiver ->
-            val argValue = receiver.toArgumentValue() ?: return@let
-            addSource(receiver, argValue)
-        }
+        arguments.forEach { addSource(it) }
+        extensionReceiver?.let { addSource(it) }
+        dispatchReceiver?.let { addSource(it) }
     }
 
     private fun synthesizeAccess(call: FirFunctionCall): AccessTree {
