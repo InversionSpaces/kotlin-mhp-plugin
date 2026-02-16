@@ -1,6 +1,6 @@
 (scope scope-0
-  (locals a b
-    (branch
+  (branch
+    (locals a
       (seq
         (launch scope-0
           (meta a
@@ -13,6 +13,8 @@
           )
         )
       )
+    )
+    (locals b
       (launch scope-0
         (meta b
           (access b)

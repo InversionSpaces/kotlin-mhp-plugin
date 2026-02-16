@@ -66,7 +66,7 @@ class UsageBuildingVisitor(
     private fun visitLoopImpl(loop: FirLoop): AccessTree {
         val block = loop.block.toLambdaCallTree().orEmpty()
 
-        val loopLocalProperties = LocalPropertyCollector.collect(loop.block)
+        val loopLocalProperties = ScopePropertiesCollector.collect(loop.block)
         val localsSet = loopLocalProperties.map { ValueSymbol.Property(it) }.toSet()
         val localsTree = AccessTree.locals(block, localsSet)
 
@@ -77,7 +77,11 @@ class UsageBuildingVisitor(
         whenExpression: FirWhenExpression,
     ): AccessTree {
         val branches = whenExpression.branches.map {
-            it.result.toLambdaCallTree().orEmpty()
+            val branchTree = it.result.toLambdaCallTree().orEmpty()
+
+            val branchLocalProperties = ScopePropertiesCollector.collect(it.result)
+            val localsSet = branchLocalProperties.map { prop -> ValueSymbol.Property(prop) }.toSet()
+            AccessTree.locals(branchTree, localsSet)
         }
 
         return AccessTree.branch(branches)
@@ -248,7 +252,7 @@ class UsageBuildingVisitor(
             val lambdaBody = lambda.body
             requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
 
-            val lambdaLocalProperties = LocalPropertyCollector.collect(lambdaBody)
+            val lambdaLocalProperties = ScopePropertiesCollector.collect(lambdaBody)
 
             val bodyTree = lambdaBody.toLambdaCallTree()
             requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
