@@ -1,0 +1,16 @@
+(scope scope-0
+  (locals a b
+    (seq
+      (launch scope-0
+        (meta a
+          (access a)
+        )
+      )
+      (launch scope-0
+        (meta b
+          (access b)
+        )
+      )
+    )
+  )
+)

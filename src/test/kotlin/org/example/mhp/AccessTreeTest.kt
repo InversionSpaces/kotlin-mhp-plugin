@@ -144,4 +144,29 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testHelperWithTwoParamLambda() {
         runTest("src/test/resources/testData/accessTree/helperWithTwoParamLambda.kt")
     }
+
+    @Test
+    fun testLoopWithLocalAndLaunches() {
+        runTest("src/test/resources/testData/accessTree/loopWithLocalAndLaunches.kt")
+    }
+
+    @Test
+    fun testNestedLoopLambdaLocal() {
+        runTest("src/test/resources/testData/accessTree/nestedLoopLambdaLocal.kt")
+    }
+
+    @Test
+    fun testLambdaMultipleLocals() {
+        runTest("src/test/resources/testData/accessTree/lambdaMultipleLocals.kt")
+    }
+
+    @Test
+    fun testLoopLocalWithHelper() {
+        runTest("src/test/resources/testData/accessTree/loopLocalWithHelper.kt")
+    }
+
+    @Test
+    fun testBranchWithLocals() {
+        runTest("src/test/resources/testData/accessTree/branchWithLocals.kt")
+    }
 }

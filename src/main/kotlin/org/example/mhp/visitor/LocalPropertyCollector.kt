@@ -3,7 +3,8 @@ package org.example.mhp.visitor
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.declarations.FirAnonymousFunction
 import org.jetbrains.kotlin.fir.declarations.FirProperty
-import org.jetbrains.kotlin.fir.expressions.FirLoop
+import org.jetbrains.kotlin.fir.expressions.FirDoWhileLoop
+import org.jetbrains.kotlin.fir.expressions.FirWhileLoop
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
@@ -15,7 +16,7 @@ class LocalPropertyCollector private constructor() : FirVisitor<Unit, Unit>() {
     }
 
     override fun visitProperty(property: FirProperty, data: Unit) {
-        if (property.symbol.isLocal) {
+        if (property.symbol.isLocal && !property.name.isSpecial) {
             properties.add(property.symbol)
         }
         property.acceptChildren(this, data)
@@ -25,7 +26,11 @@ class LocalPropertyCollector private constructor() : FirVisitor<Unit, Unit>() {
         // Don't descend into lambda bodies — their properties belong to the lambda's scope
     }
 
-    override fun visitLoop(loop: FirLoop, data: Unit) {
+    override fun visitWhileLoop(whileLoop: FirWhileLoop, data: Unit) {
+        // Don't descend into loop bodies — their properties belong to the loop's scope
+    }
+
+    override fun visitDoWhileLoop(doWhileLoop: FirDoWhileLoop, data: Unit) {
         // Don't descend into loop bodies — their properties belong to the loop's scope
     }
 

@@ -1,0 +1,13 @@
+(scope scope-0
+  (locals shared
+    (repeat
+      (locals i
+        (launch scope-0
+          (meta shared
+            (access shared)
+          )
+        )
+      )
+    )
+  )
+)
