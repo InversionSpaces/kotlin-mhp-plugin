@@ -219,20 +219,20 @@ sealed class AccessTree(
             }
         }
 
-    fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): AccessTree {
-        fun ArgumentValue.shouldPrune(): Boolean =
-            this is ArgumentValue.Reference && shouldPrune(this.symbol)
+    fun pruneLocalProperties(): AccessTree {
+        fun ArgumentValue.isLocalProperty(): Boolean =
+            this is ArgumentValue.Reference && this.symbol.isLocalProperty()
 
         return fold { node, foldedChildren ->
             when (node) {
-                is Access -> access(node.vars.filter { !it.shouldPrune() })
-                is Invoke -> invoke(node.symbol, node.args.map { if (it.shouldPrune()) ArgumentValue.Irrelevant else it })
+                is Access -> access(node.vars.filterNot { it.isLocalProperty() })
+                is Invoke -> invoke(node.symbol, node.args.map { if (it.isLocalProperty()) ArgumentValue.Irrelevant else it })
                 is Meta -> {
-                    val filtered = node.sources.filterKeys { !shouldPrune(it) }
+                    val filtered = node.sources.filterKeys { !it.isLocalProperty() }
                     meta(foldedChildren.single(), filtered)
                 }
                 is Locals -> {
-                    val filtered = node.locals.filterNot { shouldPrune(it) }.toSet()
+                    val filtered = node.locals.filterNot { it.isLocalProperty() }.toSet()
                     locals(foldedChildren.single(), filtered)
                 }
                 else -> node.updateChildren(foldedChildren)
