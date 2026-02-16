@@ -56,6 +56,11 @@ class SExprSerializer {
                 val keys = tree.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
                 serializeWrapping(tree, "meta $keys", indent)
             }
+
+            is AccessTree.Locals -> {
+                val symbols = tree.locals.joinToString(" ") { serializeValueSymbol(it) }
+                serializeWrapping(tree, "locals $symbols", indent)
+            }
         }
     }
 

@@ -28,7 +28,8 @@ fun Iterable<MHPState>.foldM(
 
 fun ArgumentValue.toMHPAccess(): MHPAccess? {
     val param = this as? ArgumentValue.Reference ?: return null
-    val symbol = param.symbol as? ValueSymbol.Value ?: return null
-
-    return MHPAccess.current(symbol)
+    return when (param.symbol) {
+        is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(param.symbol)
+        is ValueSymbol.Receiver -> null
+    }
 }

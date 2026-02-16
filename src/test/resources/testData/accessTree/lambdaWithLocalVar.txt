@@ -1,3 +1,10 @@
-(meta list
-  (access list)
+(locals local
+  (seq
+    (meta list
+      (access list)
+    )
+    (meta local
+      (access local)
+    )
+  )
 )

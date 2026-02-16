@@ -1,5 +1,7 @@
 (repeat
-  (meta list
-    (access list)
+  (locals i
+    (meta list
+      (access list)
+    )
   )
 )

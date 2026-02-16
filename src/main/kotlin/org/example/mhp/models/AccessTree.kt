@@ -41,6 +41,11 @@ sealed class AccessTree(
         child: AccessTree,
     ) : AccessTree(listOf(child))
 
+    class Locals(
+        val locals: Set<ValueSymbol>,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
         return combine(this, foldedChildren)
@@ -66,6 +71,7 @@ sealed class AccessTree(
         is Launch -> launch(newChildren.single(), scope)
         is Context -> context(newChildren.single(), context)
         is Meta -> meta(newChildren.single(), sources)
+        is Locals -> locals(newChildren.single(), locals)
     }
 
     fun render(): String {
@@ -94,6 +100,10 @@ sealed class AccessTree(
                         "${it.key.render()} -> ${it.value}"
                     }
                     "meta [$entries]"
+                }
+                is Locals -> {
+                    val symbols = node.locals.joinToString(", ") { it.render() }
+                    "locals [$symbols]"
                 }
             }
 
@@ -221,6 +231,10 @@ sealed class AccessTree(
                     val filtered = node.sources.filterKeys { !shouldPrune(it) }
                     meta(foldedChildren.single(), filtered)
                 }
+                is Locals -> {
+                    val filtered = node.locals.filterNot { shouldPrune(it) }.toSet()
+                    locals(foldedChildren.single(), filtered)
+                }
                 else -> node.updateChildren(foldedChildren)
             }
         }
@@ -282,5 +296,8 @@ sealed class AccessTree(
 
         fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>): AccessTree =
             if (sources.isEmpty() || child is Empty) child else Meta(sources, child)
+
+        fun locals(child: AccessTree, locals: Set<ValueSymbol>): AccessTree =
+            if (locals.isEmpty() || child is Empty) child else Locals(locals, child)
     }
 }

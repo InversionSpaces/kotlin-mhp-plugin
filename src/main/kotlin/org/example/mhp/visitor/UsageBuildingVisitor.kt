@@ -66,7 +66,11 @@ class UsageBuildingVisitor(
     private fun visitLoopImpl(loop: FirLoop): AccessTree {
         val block = loop.block.toLambdaCallTree().orEmpty()
 
-        return AccessTree.repeat(block)
+        val loopLocalProperties = LocalPropertyCollector.collect(loop.block)
+        val localsSet = loopLocalProperties.map { ValueSymbol.Property(it) }.toSet()
+        val localsTree = AccessTree.locals(block, localsSet)
+
+        return AccessTree.repeat(localsTree)
     }
 
     private fun visitWhenExpressionImpl(
@@ -258,7 +262,10 @@ class UsageBuildingVisitor(
                 }
             }
 
-            ArgumentValue.Tree(bodyTree.pruneProperties { it.isPropertyIn(lambdaLocalProperties) }, args)
+            val localsSet = lambdaLocalProperties.map { ValueSymbol.Property(it) }.toSet()
+            val localsTree = AccessTree.locals(bodyTree, localsSet)
+
+            ArgumentValue.Tree(localsTree, args)
         }
 
         is FirLiteralExpression -> ArgumentValue.Irrelevant
