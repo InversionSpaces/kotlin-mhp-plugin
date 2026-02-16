@@ -169,4 +169,74 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testBranchWithLocals() {
         runTest("src/test/resources/testData/accessTree/branchWithLocals.kt")
     }
+
+    @Test
+    fun testScopeFunctionLet() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionLet.kt")
+    }
+
+    @Test
+    fun testScopeFunctionRun() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionRun.kt")
+    }
+
+    @Test
+    fun testScopeFunctionRunTopLevel() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionRunTopLevel.kt")
+    }
+
+    @Test
+    fun testScopeFunctionApply() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionApply.kt")
+    }
+
+    @Test
+    fun testScopeFunctionAlso() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionAlso.kt")
+    }
+
+    @Test
+    fun testScopeFunctionWith() {
+        runTest("src/test/resources/testData/accessTree/scopeFunctionWith.kt")
+    }
+
+    @Test
+    fun testCollectionForEach() {
+        runTest("src/test/resources/testData/accessTree/collectionForEach.kt")
+    }
+
+    @Test
+    fun testCollectionMap() {
+        runTest("src/test/resources/testData/accessTree/collectionMap.kt")
+    }
+
+    @Test
+    fun testCollectionFilter() {
+        runTest("src/test/resources/testData/accessTree/collectionFilter.kt")
+    }
+
+    @Test
+    fun testCollectionFlatMap() {
+        runTest("src/test/resources/testData/accessTree/collectionFlatMap.kt")
+    }
+
+    @Test
+    fun testStdlibRepeat() {
+        runTest("src/test/resources/testData/accessTree/stdlibRepeat.kt")
+    }
+
+    @Test
+    fun testSynchronizedBlock() {
+        runTest("src/test/resources/testData/accessTree/synchronizedBlock.kt")
+    }
+
+    @Test
+    fun testBuildListFunction() {
+        runTest("src/test/resources/testData/accessTree/buildListFunction.kt")
+    }
+
+    @Test
+    fun testBuildStringFunction() {
+        runTest("src/test/resources/testData/accessTree/buildStringFunction.kt")
+    }
 }

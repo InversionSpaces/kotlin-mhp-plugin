@@ -1,0 +1,11 @@
+(scope scope-0
+  (meta list
+    (repeat
+      (launch scope-0
+        (meta list
+          (access list)
+        )
+      )
+    )
+  )
+)

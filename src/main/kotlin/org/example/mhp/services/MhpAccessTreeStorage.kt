@@ -87,6 +87,124 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 )
             }
 
+            // T.let { block(this) } — receiver flows as regular parameter
+            FunctionNames.let -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+            }
+
+            // T.also { block(this) } — receiver flows as regular parameter
+            FunctionNames.also -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+            }
+
+            // T.run { this.block() } — receiver flows as lambda receiver
+            // run { block() } — no receiver, no args
+            FunctionNames.run -> {
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverSymbol = symbol.receiverParameterSymbol
+                if (receiverSymbol != null) {
+                    val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                    AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                } else {
+                    AccessTree.invoke(blockParam, args = emptyList())
+                }
+            }
+
+            // T.apply { this.block() } — receiver flows as lambda receiver
+            FunctionNames.apply -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+            }
+
+            // with(receiver) { receiver.block() } — first param flows as lambda receiver
+            FunctionNames.with -> {
+                val receiverParam = symbol.valueParameterSymbols.first()
+                val blockParam = symbol.valueParameterSymbols.last()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.Value(receiverParam))
+                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+            }
+
+            // synchronized(lock) { block() } — lock not passed to block
+            FunctionNames.synchronized -> {
+                val blockParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(blockParam, args = emptyList())
+            }
+
+            // repeat(times) { action(index) } — index is irrelevant
+            FunctionNames.repeat -> {
+                val actionParam = symbol.valueParameterSymbols.last()
+                AccessTree.Repeat(
+                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Irrelevant)))
+                )
+            }
+
+            // Iterable/Map/Iterator.forEach { action(element) } — element is irrelevant
+            FunctionNames.forEach -> {
+                val actionParam = symbol.valueParameterSymbols.single()
+                AccessTree.Repeat(
+                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Irrelevant)))
+                )
+            }
+
+            // Iterable/Map.map { transform(element) } — element is irrelevant
+            FunctionNames.map -> {
+                val transformParam = symbol.valueParameterSymbols.single()
+                AccessTree.Repeat(
+                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Irrelevant)))
+                )
+            }
+
+            // Iterable/Map.filter { predicate(element) } — element is irrelevant
+            FunctionNames.filter -> {
+                val predicateParam = symbol.valueParameterSymbols.single()
+                AccessTree.Repeat(
+                    listOf(AccessTree.invoke(predicateParam, args = listOf(ArgumentValue.Irrelevant)))
+                )
+            }
+
+            // Iterable/Map.flatMap { transform(element) } — element is irrelevant
+            FunctionNames.flatMap -> {
+                val transformParam = symbol.valueParameterSymbols.single()
+                AccessTree.Repeat(
+                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Irrelevant)))
+                )
+            }
+
+            // buildList { builderAction(this) } — builder is irrelevant
+            FunctionNames.buildList -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+            }
+
+            // buildSet { builderAction(this) } — builder is irrelevant
+            FunctionNames.buildSet -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+            }
+
+            // buildMap { builderAction(this) } — builder is irrelevant
+            FunctionNames.buildMap -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+            }
+
+            // buildString { builderAction(this) } — builder is irrelevant
+            FunctionNames.buildString -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+            }
+
             else -> null
         }
         return tree?.let { AccessTreeVariants.pure(it) }
