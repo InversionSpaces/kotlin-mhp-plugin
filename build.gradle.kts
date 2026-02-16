@@ -86,7 +86,7 @@ fun Test.setLibraryProperty(propName: String, jarName: String) {
     systemProperty(propName, path)
 }
 
-tasks.test {
+fun Test.configureTestFramework() {
     useJUnitPlatform()
     workingDir = rootDir
 
@@ -100,6 +100,21 @@ tasks.test {
 
     systemProperty("idea.ignore.disabled.plugins", "true")
     systemProperty("idea.home.path", rootDir)
+}
+
+tasks.test {
+    configureTestFramework()
+}
+
+tasks.register<Test>("updateTestData") {
+    description = "Runs tests and overwrites expected test data files with actual output"
+    group = "verification"
+
+    configureTestFramework()
+    classpath = tasks.test.get().classpath
+    testClassesDirs = tasks.test.get().testClassesDirs
+    systemProperty("kotlin.test.update.test.data", "true")
+    failFast = false
 }
 
 kotlin {

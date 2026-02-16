@@ -24,4 +24,19 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testContextRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/contextRace.kt")
     }
+
+    @Test
+    fun testLambdaLocalRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/lambdaLocalRace.kt")
+    }
+
+    @Test
+    fun testNestedLambdaLocalRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedLambdaLocalRace.kt")
+    }
+
+    @Test
+    fun testLoopLocalNonRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/loopLocalNonRace.kt")
+    }
 }
