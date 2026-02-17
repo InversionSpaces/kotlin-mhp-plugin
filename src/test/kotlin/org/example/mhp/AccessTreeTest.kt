@@ -5,263 +5,279 @@ import org.junit.jupiter.api.Test
 
 class AccessTreeTest : AbstractAccessTreeTest() {
 
+    // basic
+
     @Test
     fun testSimple() {
-        runTest("src/test/resources/testData/accessTree/simple.kt")
+        runTest("src/test/resources/testData/accessTree/basic/simple.kt")
     }
 
     @Test
     fun testAccess() {
-        runTest("src/test/resources/testData/accessTree/access.kt")
+        runTest("src/test/resources/testData/accessTree/basic/access.kt")
     }
 
     @Test
     fun testSeq() {
-        runTest("src/test/resources/testData/accessTree/seq.kt")
+        runTest("src/test/resources/testData/accessTree/basic/seq.kt")
     }
+
+    // branch
 
     @Test
     fun testBranchIf() {
-        runTest("src/test/resources/testData/accessTree/branchIf.kt")
+        runTest("src/test/resources/testData/accessTree/branch/branchIf.kt")
     }
 
     @Test
     fun testBranchWhen() {
-        runTest("src/test/resources/testData/accessTree/branchWhen.kt")
-    }
-
-    @Test
-    fun testRepeatFor() {
-        runTest("src/test/resources/testData/accessTree/repeatFor.kt")
-    }
-
-    @Test
-    fun testRepeatWhile() {
-        runTest("src/test/resources/testData/accessTree/repeatWhile.kt")
-    }
-
-    @Test
-    fun testScope() {
-        runTest("src/test/resources/testData/accessTree/scope.kt")
-    }
-
-    @Test
-    fun testLaunch() {
-        runTest("src/test/resources/testData/accessTree/launch.kt")
-    }
-
-    @Test
-    fun testContext() {
-        runTest("src/test/resources/testData/accessTree/context.kt")
-    }
-
-    @Test
-    fun testCallHelper() {
-        runTest("src/test/resources/testData/accessTree/callHelper.kt")
-    }
-
-    @Test
-    fun testSeqHelperCalls() {
-        runTest("src/test/resources/testData/accessTree/seqHelperCalls.kt")
-    }
-
-    @Test
-    fun testNestedScopes() {
-        runTest("src/test/resources/testData/accessTree/nestedScopes.kt")
-    }
-
-    @Test
-    fun testMultipleLaunches() {
-        runTest("src/test/resources/testData/accessTree/multipleLaunches.kt")
-    }
-
-    @Test
-    fun testLaunchWithHelper() {
-        runTest("src/test/resources/testData/accessTree/launchWithHelper.kt")
+        runTest("src/test/resources/testData/accessTree/branch/branchWhen.kt")
     }
 
     @Test
     fun testBranchWithLaunches() {
-        runTest("src/test/resources/testData/accessTree/branchWithLaunches.kt")
-    }
-
-    @Test
-    fun testReceiverLaunch() {
-        runTest("src/test/resources/testData/accessTree/receiverLaunch.kt")
-    }
-
-    @Test
-    fun testReceiverScopeLaunch() {
-        runTest("src/test/resources/testData/accessTree/receiverScopeLaunch.kt")
-    }
-
-    @Test
-    fun testCallReceiverHelper() {
-        runTest("src/test/resources/testData/accessTree/callReceiverHelper.kt")
-    }
-
-    @Test
-    fun testCallReceiverHelperMultipleLaunches() {
-        runTest("src/test/resources/testData/accessTree/callReceiverHelperMultipleLaunches.kt")
-    }
-
-    @Test
-    fun testCallReceiverHelperNestedScopes() {
-        runTest("src/test/resources/testData/accessTree/callReceiverHelperNestedScopes.kt")
-    }
-
-    @Test
-    fun testCallWithLocalVar() {
-        runTest("src/test/resources/testData/accessTree/callWithLocalVar.kt")
-    }
-
-    @Test
-    fun testLocalVarInTest() {
-        runTest("src/test/resources/testData/accessTree/localVarInTest.kt")
-    }
-
-    @Test
-    fun testHelperWithLocalVarAndParam() {
-        runTest("src/test/resources/testData/accessTree/helperWithLocalVarAndParam.kt")
-    }
-
-    @Test
-    fun testLambdaWithLocalVar() {
-        runTest("src/test/resources/testData/accessTree/lambdaWithLocalVar.kt")
-    }
-
-    @Test
-    fun testHelperWithLambdaAndLocalVar() {
-        runTest("src/test/resources/testData/accessTree/helperWithLambdaAndLocalVar.kt")
-    }
-
-    @Test
-    fun testLocalVarPassedToLambda() {
-        runTest("src/test/resources/testData/accessTree/localVarPassedToLambda.kt")
-    }
-
-    @Test
-    fun testHelperWithTwoParamLambda() {
-        runTest("src/test/resources/testData/accessTree/helperWithTwoParamLambda.kt")
-    }
-
-    @Test
-    fun testLoopWithLocalAndLaunches() {
-        runTest("src/test/resources/testData/accessTree/loopWithLocalAndLaunches.kt")
-    }
-
-    @Test
-    fun testNestedLoopLambdaLocal() {
-        runTest("src/test/resources/testData/accessTree/nestedLoopLambdaLocal.kt")
-    }
-
-    @Test
-    fun testLambdaMultipleLocals() {
-        runTest("src/test/resources/testData/accessTree/lambdaMultipleLocals.kt")
-    }
-
-    @Test
-    fun testLoopLocalWithHelper() {
-        runTest("src/test/resources/testData/accessTree/loopLocalWithHelper.kt")
+        runTest("src/test/resources/testData/accessTree/branch/branchWithLaunches.kt")
     }
 
     @Test
     fun testBranchWithLocals() {
-        runTest("src/test/resources/testData/accessTree/branchWithLocals.kt")
+        runTest("src/test/resources/testData/accessTree/branch/branchWithLocals.kt")
+    }
+
+    // loop
+
+    @Test
+    fun testRepeatFor() {
+        runTest("src/test/resources/testData/accessTree/loop/repeatFor.kt")
     }
 
     @Test
+    fun testRepeatWhile() {
+        runTest("src/test/resources/testData/accessTree/loop/repeatWhile.kt")
+    }
+
+    @Test
+    fun testLoopWithLocalAndLaunches() {
+        runTest("src/test/resources/testData/accessTree/loop/loopWithLocalAndLaunches.kt")
+    }
+
+    @Test
+    fun testLoopLocalWithHelper() {
+        runTest("src/test/resources/testData/accessTree/loop/loopLocalWithHelper.kt")
+    }
+
+    @Test
+    fun testNestedLoopLambdaLocal() {
+        runTest("src/test/resources/testData/accessTree/loop/nestedLoopLambdaLocal.kt")
+    }
+
+    // coroutine
+
+    @Test
+    fun testScope() {
+        runTest("src/test/resources/testData/accessTree/coroutine/scope.kt")
+    }
+
+    @Test
+    fun testLaunch() {
+        runTest("src/test/resources/testData/accessTree/coroutine/launch.kt")
+    }
+
+    @Test
+    fun testMultipleLaunches() {
+        runTest("src/test/resources/testData/accessTree/coroutine/multipleLaunches.kt")
+    }
+
+    @Test
+    fun testNestedScopes() {
+        runTest("src/test/resources/testData/accessTree/coroutine/nestedScopes.kt")
+    }
+
+    @Test
+    fun testContext() {
+        runTest("src/test/resources/testData/accessTree/coroutine/context.kt")
+    }
+
+    @Test
+    fun testLaunchWithHelper() {
+        runTest("src/test/resources/testData/accessTree/coroutine/launchWithHelper.kt")
+    }
+
+    // call
+
+    @Test
+    fun testCallHelper() {
+        runTest("src/test/resources/testData/accessTree/call/callHelper.kt")
+    }
+
+    @Test
+    fun testSeqHelperCalls() {
+        runTest("src/test/resources/testData/accessTree/call/seqHelperCalls.kt")
+    }
+
+    @Test
+    fun testCallWithLocalVar() {
+        runTest("src/test/resources/testData/accessTree/call/callWithLocalVar.kt")
+    }
+
+    @Test
+    fun testCallReceiverHelper() {
+        runTest("src/test/resources/testData/accessTree/call/callReceiverHelper.kt")
+    }
+
+    @Test
+    fun testCallReceiverHelperMultipleLaunches() {
+        runTest("src/test/resources/testData/accessTree/call/callReceiverHelperMultipleLaunches.kt")
+    }
+
+    @Test
+    fun testCallReceiverHelperNestedScopes() {
+        runTest("src/test/resources/testData/accessTree/call/callReceiverHelperNestedScopes.kt")
+    }
+
+    @Test
+    fun testReceiverLaunch() {
+        runTest("src/test/resources/testData/accessTree/call/receiverLaunch.kt")
+    }
+
+    @Test
+    fun testReceiverScopeLaunch() {
+        runTest("src/test/resources/testData/accessTree/call/receiverScopeLaunch.kt")
+    }
+
+    // local
+
+    @Test
+    fun testLocalVarInTest() {
+        runTest("src/test/resources/testData/accessTree/local/localVarInTest.kt")
+    }
+
+    @Test
+    fun testLocalVarPassedToLambda() {
+        runTest("src/test/resources/testData/accessTree/local/localVarPassedToLambda.kt")
+    }
+
+    @Test
+    fun testLambdaWithLocalVar() {
+        runTest("src/test/resources/testData/accessTree/local/lambdaWithLocalVar.kt")
+    }
+
+    @Test
+    fun testLambdaMultipleLocals() {
+        runTest("src/test/resources/testData/accessTree/local/lambdaMultipleLocals.kt")
+    }
+
+    @Test
+    fun testHelperWithLambdaAndLocalVar() {
+        runTest("src/test/resources/testData/accessTree/local/helperWithLambdaAndLocalVar.kt")
+    }
+
+    @Test
+    fun testHelperWithLocalVarAndParam() {
+        runTest("src/test/resources/testData/accessTree/local/helperWithLocalVarAndParam.kt")
+    }
+
+    @Test
+    fun testHelperWithTwoParamLambda() {
+        runTest("src/test/resources/testData/accessTree/local/helperWithTwoParamLambda.kt")
+    }
+
+    // stdlib
+
+    @Test
     fun testScopeFunctionLet() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionLet.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionLet.kt")
     }
 
     @Test
     fun testScopeFunctionRun() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionRun.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionRun.kt")
     }
 
     @Test
     fun testScopeFunctionRunTopLevel() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionRunTopLevel.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionRunTopLevel.kt")
     }
 
     @Test
     fun testScopeFunctionApply() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionApply.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionApply.kt")
     }
 
     @Test
     fun testScopeFunctionAlso() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionAlso.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionAlso.kt")
     }
 
     @Test
     fun testScopeFunctionWith() {
-        runTest("src/test/resources/testData/accessTree/scopeFunctionWith.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/scopeFunctionWith.kt")
     }
 
     @Test
     fun testCollectionForEach() {
-        runTest("src/test/resources/testData/accessTree/collectionForEach.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/collectionForEach.kt")
     }
 
     @Test
     fun testCollectionMap() {
-        runTest("src/test/resources/testData/accessTree/collectionMap.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/collectionMap.kt")
     }
 
     @Test
     fun testCollectionFilter() {
-        runTest("src/test/resources/testData/accessTree/collectionFilter.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/collectionFilter.kt")
     }
 
     @Test
     fun testCollectionFlatMap() {
-        runTest("src/test/resources/testData/accessTree/collectionFlatMap.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/collectionFlatMap.kt")
     }
 
     @Test
     fun testStdlibRepeat() {
-        runTest("src/test/resources/testData/accessTree/stdlibRepeat.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/stdlibRepeat.kt")
     }
 
     @Test
     fun testSynchronizedBlock() {
-        runTest("src/test/resources/testData/accessTree/synchronizedBlock.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/synchronizedBlock.kt")
     }
 
     @Test
     fun testBuildListFunction() {
-        runTest("src/test/resources/testData/accessTree/buildListFunction.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/buildListFunction.kt")
     }
 
     @Test
     fun testBuildStringFunction() {
-        runTest("src/test/resources/testData/accessTree/buildStringFunction.kt")
+        runTest("src/test/resources/testData/accessTree/stdlib/buildStringFunction.kt")
     }
+
+    // classMethod
 
     @Test
     fun testClassMethodLaunch() {
-        runTest("src/test/resources/testData/accessTree/classMethodLaunch.kt")
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodLaunch.kt")
     }
 
     @Test
     fun testClassMethodTwoObjects() {
-        runTest("src/test/resources/testData/accessTree/classMethodTwoObjects.kt")
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodTwoObjects.kt")
     }
 
     @Test
     fun testClassMethodTwoMethods() {
-        runTest("src/test/resources/testData/accessTree/classMethodTwoMethods.kt")
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodTwoMethods.kt")
     }
 
     @Test
     fun testClassMethodLocalObject() {
-        runTest("src/test/resources/testData/accessTree/classMethodLocalObject.kt")
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodLocalObject.kt")
     }
 
     @Test
     fun testClassMethodCallsMethod() {
-        runTest("src/test/resources/testData/accessTree/classMethodCallsMethod.kt")
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodCallsMethod.kt")
     }
 }
