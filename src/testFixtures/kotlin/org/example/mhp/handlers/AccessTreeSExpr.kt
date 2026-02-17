@@ -86,7 +86,12 @@ class SExprSerializer {
     private fun serializeValueSymbol(vs: ValueSymbol): String = when (vs) {
         is ValueSymbol.Value -> vs.symbol.name.asString()
         is ValueSymbol.Receiver -> "<receiver>"
-        is ValueSymbol.Property -> vs.symbol.name.asString()
+        is ValueSymbol.Property -> {
+            val rootStr = vs.root?.let { serializeValueSymbol(it) + "." } ?: ""
+            rootStr + vs.symbol.name.asString()
+        }
+        is ValueSymbol.ClassRef -> vs.symbol.classId.shortClassName.asString()
+        is ValueSymbol.ClassThis -> "this@${vs.symbol.classId.shortClassName.asString()}"
     }
 
     private fun serializeScope(scope: CoroutineScope): String = when (scope) {

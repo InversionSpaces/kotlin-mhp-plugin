@@ -1,0 +1,13 @@
+(meta obj
+  (scope scope-0
+    (meta obj
+      (meta obj
+        (launch scope-0
+          (meta obj.data
+            (access obj.data)
+          )
+        )
+      )
+    )
+  )
+)

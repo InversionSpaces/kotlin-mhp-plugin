@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirLoop
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
+import org.jetbrains.kotlin.fir.expressions.FirResolvedQualifier
 import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
 import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
@@ -32,7 +33,10 @@ import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.expressions.unwrapExpression
 import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
+import org.jetbrains.kotlin.fir.containingClassLookupTag
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
@@ -42,8 +46,7 @@ class UsageBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
 ) : FirVisitor<AccessTree?, Unit>() {
-    private fun FirElement.toLambdaCallTree(): AccessTree? =
-        accept(this@UsageBuildingVisitor, Unit)
+    private fun FirElement.toLambdaCallTree(): AccessTree? = accept(this@UsageBuildingVisitor, Unit)
 
     override fun visitElement(
         element: FirElement,
@@ -67,7 +70,7 @@ class UsageBuildingVisitor(
         val block = loop.block.toLambdaCallTree().orEmpty()
 
         val loopLocalProperties = ScopePropertiesCollector.collect(loop.block)
-        val localsSet = loopLocalProperties.map { ValueSymbol.Property(it) }.toSet()
+        val localsSet = loopLocalProperties.map { ValueSymbol.rootProperty(it) }.toSet()
         val localsTree = AccessTree.locals(block, localsSet)
 
         return AccessTree.repeat(localsTree)
@@ -80,7 +83,7 @@ class UsageBuildingVisitor(
             val branchTree = it.result.toLambdaCallTree().orEmpty()
 
             val branchLocalProperties = ScopePropertiesCollector.collect(it.result)
-            val localsSet = branchLocalProperties.map { prop -> ValueSymbol.Property(prop) }.toSet()
+            val localsSet = branchLocalProperties.map { prop -> ValueSymbol.rootProperty(prop) }.toSet()
             AccessTree.locals(branchTree, localsSet)
         }
 
@@ -112,8 +115,7 @@ class UsageBuildingVisitor(
             if (body != null) analyzeFunction(callee, body)
             else {
                 messageCollector.report(
-                    CompilerMessageSeverity.LOGGING,
-                    "Function ${callee.callableId} has no body, synthesizing access"
+                    CompilerMessageSeverity.LOGGING, "Function ${callee.callableId} has no body, synthesizing access"
                 )
                 AccessTreeVariants.pure(synthesizeAccess(call))
             }
@@ -121,8 +123,7 @@ class UsageBuildingVisitor(
 
         if (trees == null) {
             messageCollector.report(
-                CompilerMessageSeverity.LOGGING,
-                "Call to ${callee.callableId} has no tree, skipping"
+                CompilerMessageSeverity.LOGGING, "Call to ${callee.callableId} has no tree, skipping"
             )
 
             return null
@@ -169,16 +170,14 @@ class UsageBuildingVisitor(
                 val arg = it.toArgumentValue()
                 if (arg != null) add(arg)
                 else messageCollector.report(
-                    CompilerMessageSeverity.LOGGING,
-                    "Failed to get argument value for dispatch receiver ${it.render()}"
+                    CompilerMessageSeverity.LOGGING, "Failed to get argument value for dispatch receiver ${it.render()}"
                 )
             }
             call.arguments.forEach {
                 val arg = it.toArgumentValue()
                 if (arg != null) add(arg)
                 else messageCollector.report(
-                    CompilerMessageSeverity.LOGGING,
-                    "Failed to get argument value for argument ${it.render()}"
+                    CompilerMessageSeverity.LOGGING, "Failed to get argument value for argument ${it.render()}"
                 )
             }
         }
@@ -187,6 +186,9 @@ class UsageBuildingVisitor(
     }
 
     private fun FirFunctionCall.getParameterSubstitution(): Substitution {
+        val callee = calleeReference.toResolvedFunctionSymbol()
+        requireNotNull(callee) { "Call has no resolved callee" }
+
         val valueParams = buildMap {
             val mapping = resolvedArgumentMapping
             requireNotNull(mapping) { "Call has no resolved argument mapping" }
@@ -200,8 +202,6 @@ class UsageBuildingVisitor(
         }
 
         val receiverParams = buildMap {
-            val callee = calleeReference.toResolvedFunctionSymbol()
-            requireNotNull(callee) { "Call has no resolved callee" }
             val receiverSymbol = callee.receiverParameterSymbol
 
             extensionReceiver?.let { receiver ->
@@ -217,7 +217,26 @@ class UsageBuildingVisitor(
             }
         }
 
-        return Substitution(valueParams, receiverParams)
+        val classThisParams = buildMap<FirClassLikeSymbol<*>, ArgumentValue> {
+            dispatchReceiver?.let { receiver ->
+                val classTag = callee.containingClassLookupTag()
+                requireNotNull(classTag) {
+                    "Function ${callee.callableId} has dispatch receiver but no containing class"
+                }
+                val classSymbol = classTag.toClassSymbol(context.session)
+                requireNotNull(classSymbol) {
+                    "Could not resolve class symbol for ${callee.callableId}"
+                }
+                val arg = receiver.toArgumentValue()
+                requireNotNull(arg) {
+                    "Failed to get argument value for dispatch receiver ${receiver.render()}"
+                }
+
+                put(classSymbol, arg)
+            }
+        }
+
+        return Substitution(valueParams, receiverParams, classThisParams)
     }
 
     @OptIn(SymbolInternals::class)
@@ -234,6 +253,7 @@ class UsageBuildingVisitor(
         is FirThisReceiverExpression -> {
             val boundSymbol = unwrapped.calleeReference.boundSymbol
             requireNotNull(boundSymbol) { "This receiver expression ${render()} has no bound symbol" }
+
             ArgumentValue.fromSymbol(boundSymbol)
         }
 
@@ -241,10 +261,29 @@ class UsageBuildingVisitor(
             val symbol = unwrapped.toResolvedCallableSymbol()
             requireNotNull(symbol) { "Property access expression ${render()} has no symbol" }
             when (symbol) {
-                is FirPropertySymbol -> ArgumentValue.Reference(ValueSymbol.Property(symbol))
+                is FirPropertySymbol -> {
+                    val receiver = unwrapped.dispatchReceiver
+                    val prop =
+                        if (receiver == null) ValueSymbol.rootProperty(symbol)
+                        else {
+                            val rootArg = receiver.toArgumentValue() ?: return null
+                            val root = (rootArg as? ArgumentValue.Reference)?.symbol ?: return null
+
+                            ValueSymbol.Property(root, symbol)
+                        }
+
+                    ArgumentValue.Reference(prop)
+                }
+
                 is FirValueParameterSymbol -> ArgumentValue.Reference(ValueSymbol.Value(symbol))
                 else -> null
             }
+        }
+
+        is FirResolvedQualifier -> {
+            val classSymbol = unwrapped.symbol ?: return null
+
+            ArgumentValue.Reference(ValueSymbol.ClassRef(classSymbol))
         }
 
         is FirAnonymousFunctionExpression -> {
@@ -266,7 +305,9 @@ class UsageBuildingVisitor(
                 }
             }
 
-            val localsSet = lambdaLocalProperties.map { ValueSymbol.Property(it) }.toSet()
+            val localsSet = lambdaLocalProperties.map {
+                ValueSymbol.rootProperty(it)
+            }.toSet()
             val localsTree = AccessTree.locals(bodyTree, localsSet)
 
             ArgumentValue.Tree(localsTree, args)
@@ -294,8 +335,7 @@ class UsageBuildingVisitor(
     }
 
     fun getAccessTree(
-        symbol: FirFunctionSymbol<*>,
-        body: FirBlock
+        symbol: FirFunctionSymbol<*>, body: FirBlock
     ): AccessTree? = getComputedOr(symbol) {
         analyzeFunction(symbol, body)
     }?.full

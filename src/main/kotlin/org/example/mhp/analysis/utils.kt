@@ -30,6 +30,6 @@ fun ArgumentValue.toMHPAccess(): MHPAccess? {
     val param = this as? ArgumentValue.Reference ?: return null
     return when (param.symbol) {
         is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(param.symbol)
-        is ValueSymbol.Receiver -> null
+        is ValueSymbol.Receiver, is ValueSymbol.ClassRef, is ValueSymbol.ClassThis -> null
     }
 }

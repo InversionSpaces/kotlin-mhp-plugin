@@ -1,0 +1,20 @@
+(seq
+  (meta a
+    (scope scope-0
+      (launch scope-0
+        (meta a.data
+          (access a.data)
+        )
+      )
+    )
+  )
+  (meta b
+    (scope scope-1
+      (launch scope-1
+        (meta b.data
+          (access b.data)
+        )
+      )
+    )
+  )
+)

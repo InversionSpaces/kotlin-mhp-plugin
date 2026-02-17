@@ -117,8 +117,8 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
 
         is AccessTree.Locals -> {
             val child = foldedChildren.single()
-            val newAcs = child.acs.filterNot { it.symbol in node.locals }
-            val newPar = child.par.filterNot { it.symbol in node.locals }
+            val newAcs = child.acs.filterNot { it.symbol.rootSymbol in node.locals }
+            val newPar = child.par.filterNot { it.symbol.rootSymbol in node.locals }
             MHPState(newAcs, newPar, child.mhp)
         }
     }

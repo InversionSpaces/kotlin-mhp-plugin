@@ -1,0 +1,12 @@
+(seq
+  (meta obj
+    (meta obj.data
+      (access obj.data)
+    )
+  )
+  (meta local
+    (meta local.data
+      (access local.data)
+    )
+  )
+)

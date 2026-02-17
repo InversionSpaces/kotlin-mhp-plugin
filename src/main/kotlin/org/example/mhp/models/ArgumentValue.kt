@@ -1,6 +1,7 @@
 package org.example.mhp.models
 
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
@@ -29,16 +30,7 @@ sealed interface ArgumentValue {
     }
 
     companion object {
-        fun fromSymbol(symbol: FirReceiverParameterSymbol): ArgumentValue =
-            Reference(ValueSymbol.Receiver(symbol))
-
-        fun fromSymbol(symbol: FirPropertySymbol): ArgumentValue =
-            Reference(ValueSymbol.Property(symbol))
-
         fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
-            if (symbol is FirReceiverParameterSymbol) fromSymbol(symbol) else null
-
-        fun fromSymbol(symbol: FirCallableSymbol<*>?): ArgumentValue? =
-            if (symbol is FirValueParameterSymbol) Reference(ValueSymbol.Value(symbol)) else null
+            ValueSymbol.fromSymbol(symbol)?.let { Reference(it) }
     }
 }

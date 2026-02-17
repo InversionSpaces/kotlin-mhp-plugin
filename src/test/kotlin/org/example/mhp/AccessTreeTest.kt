@@ -239,4 +239,29 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testBuildStringFunction() {
         runTest("src/test/resources/testData/accessTree/buildStringFunction.kt")
     }
+
+    @Test
+    fun testClassMethodLaunch() {
+        runTest("src/test/resources/testData/accessTree/classMethodLaunch.kt")
+    }
+
+    @Test
+    fun testClassMethodTwoObjects() {
+        runTest("src/test/resources/testData/accessTree/classMethodTwoObjects.kt")
+    }
+
+    @Test
+    fun testClassMethodTwoMethods() {
+        runTest("src/test/resources/testData/accessTree/classMethodTwoMethods.kt")
+    }
+
+    @Test
+    fun testClassMethodLocalObject() {
+        runTest("src/test/resources/testData/accessTree/classMethodLocalObject.kt")
+    }
+
+    @Test
+    fun testClassMethodCallsMethod() {
+        runTest("src/test/resources/testData/accessTree/classMethodCallsMethod.kt")
+    }
 }
