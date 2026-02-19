@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.buildconfig)
     `java-test-fixtures`
     `maven-publish`
@@ -40,7 +39,6 @@ val testArtifacts: Configuration by configurations.creating
 dependencies {
     compileOnly(libs.kotlin.compiler)
     compileOnly(libs.kotlin.stdlib)
-    implementation(libs.kotlinx.serialization.json)
 
     // Test fixtures (shared test infrastructure)
     testFixturesApi(libs.kotlin.compiler)
@@ -53,6 +51,7 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlin.compiler)
     testImplementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.kotlinx.serialization.json)
 
     // Runtime libraries needed by test framework
     testRuntimeOnly(libs.kotlin.reflect)

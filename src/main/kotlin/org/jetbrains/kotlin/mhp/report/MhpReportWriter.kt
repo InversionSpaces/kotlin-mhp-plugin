@@ -1,18 +1,191 @@
 package org.jetbrains.kotlin.mhp.report
 
-import kotlinx.serialization.json.Json
 import java.io.File
 
 object MhpReportWriter {
-    private val json = Json {
-        prettyPrint = true
-        explicitNulls = false
-        encodeDefaults = true
-    }
-
     fun writeReport(file: File, report: MhpReport) {
         file.parentFile?.mkdirs()
-        val content = json.encodeToString(MhpReport.serializer(), report)
-        file.writeText(content)
+        file.writeText(report.toJson())
+    }
+}
+
+private fun MhpReport.toJson(): String = jsonObject { write(this@toJson) }
+
+private fun JsonBuilder.write(report: MhpReport) {
+    "version" string report.version
+    "tool" obj { write(report.tool) }
+    "analysisTimestamp" string report.analysisTimestamp
+    "functions" obj {
+        for ((key, func) in report.functions) {
+            key obj { write(func) }
+        }
+    }
+    "findings" array {
+        for (finding in report.findings) {
+            obj { write(finding) }
+        }
+    }
+    "summary" obj { write(report.summary) }
+}
+
+private fun JsonBuilder.write(tool: ToolInfo) {
+    "name" string tool.name
+    "version" string tool.version
+}
+
+private fun JsonBuilder.write(func: FunctionInfo) {
+    "name" string func.name
+    "fqName" string func.fqName
+    "status" string func.status
+    func.accessTree?.let { "accessTree" string it }
+    func.skipReason?.let { "skipReason" string it }
+    func.error?.let { "error" string it }
+}
+
+private fun JsonBuilder.write(finding: MhpFinding) {
+    "ruleId" string finding.ruleId
+    "severity" string finding.severity
+    "variable" obj { write(finding.variable) }
+    "functionFqName" string finding.functionFqName
+    "first" obj { write(finding.first) }
+    "second" obj { write(finding.second) }
+}
+
+private fun JsonBuilder.write(variable: VariableInfo) {
+    "name" string variable.name
+    "fqName" string variable.fqName
+    "rendered" string variable.rendered
+}
+
+private fun JsonBuilder.write(info: AccessInfo) {
+    "message" string info.message
+    "location" obj { write(info.location) }
+    "trace" array {
+        for (entry in info.trace) {
+            obj { write(entry) }
+        }
+    }
+    "scope" obj { write(info.scope) }
+    "context" obj { write(info.context) }
+}
+
+private fun JsonBuilder.write(location: LocationInfo) {
+    "file" string location.file
+    "startLine" int location.startLine
+    "startColumn" int location.startColumn
+}
+
+private fun JsonBuilder.write(entry: TraceEntry) {
+    "description" string entry.description
+}
+
+private fun JsonBuilder.write(scope: ScopeInfo) {
+    "kind" string scope.kind
+    "rendered" string scope.rendered
+}
+
+private fun JsonBuilder.write(context: ContextInfo) {
+    "kind" string context.kind
+    "rendered" string context.rendered
+}
+
+private fun JsonBuilder.write(summary: MhpSummary) {
+    "totalFindings" int summary.totalFindings
+    "functionsAnalyzed" int summary.functionsAnalyzed
+    "functionsSkipped" int summary.functionsSkipped
+    "functionsFailed" int summary.functionsFailed
+}
+
+private class JsonBuilder(private val sb: StringBuilder, private var indent: Int) {
+    private var needsComma = false
+
+    private fun comma() {
+        if (needsComma) sb.append(",")
+        sb.append("\n")
+        repeat(indent) { sb.append("  ") }
+        needsComma = true
+    }
+
+    infix fun String.string(value: String) {
+        comma()
+        sb.append("\"").append(escapeJson(this)).append("\": \"").append(escapeJson(value)).append("\"")
+    }
+
+    infix fun String.int(value: Int) {
+        comma()
+        sb.append("\"").append(escapeJson(this)).append("\": ").append(value)
+    }
+
+    infix fun String.obj(block: JsonBuilder.() -> Unit) {
+        comma()
+        sb.append("\"").append(escapeJson(this)).append("\": ")
+        writeObject(sb, indent, block)
+    }
+
+    infix fun String.array(block: JsonArrayBuilder.() -> Unit) {
+        comma()
+        sb.append("\"").append(escapeJson(this)).append("\": ")
+        writeArray(sb, indent, block)
+    }
+}
+
+private class JsonArrayBuilder(private val sb: StringBuilder, private var indent: Int) {
+    private var needsComma = false
+
+    private fun comma() {
+        if (needsComma) sb.append(",")
+        sb.append("\n")
+        repeat(indent) { sb.append("  ") }
+        needsComma = true
+    }
+
+    fun obj(block: JsonBuilder.() -> Unit) {
+        comma()
+        writeObject(sb, indent, block)
+    }
+}
+
+private fun writeObject(sb: StringBuilder, parentIndent: Int, block: JsonBuilder.() -> Unit) {
+    sb.append("{")
+    val builder = JsonBuilder(sb, parentIndent + 1)
+    builder.block()
+    sb.append("\n")
+    repeat(parentIndent) { sb.append("  ") }
+    sb.append("}")
+}
+
+private fun writeArray(sb: StringBuilder, parentIndent: Int, block: JsonArrayBuilder.() -> Unit) {
+    sb.append("[")
+    val builder = JsonArrayBuilder(sb, parentIndent + 1)
+    builder.block()
+    sb.append("\n")
+    repeat(parentIndent) { sb.append("  ") }
+    sb.append("]")
+}
+
+private fun jsonObject(block: JsonBuilder.() -> Unit): String {
+    val sb = StringBuilder()
+    writeObject(sb, 0, block)
+    sb.append("\n")
+    return sb.toString()
+}
+
+private fun escapeJson(value: String): String = buildString(value.length) {
+    for (ch in value) {
+        when (ch) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            else -> if (ch.code < 0x20) {
+                append("\\u")
+                append(ch.code.toString(16).padStart(4, '0'))
+            } else {
+                append(ch)
+            }
+        }
     }
 }
