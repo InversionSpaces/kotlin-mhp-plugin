@@ -1,5 +1,6 @@
 package org.example.mhp.checker
 
+import org.example.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.example.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.example.mhp.analysis.mhpAnalyze
 import org.example.mhp.models.CoroutineContext
@@ -21,10 +22,15 @@ class FirMhpFunctionChecker(
         try {
             checkImpl(declaration)
         } catch (e: Exception) {
-            messageCollector.report(
-                CompilerMessageSeverity.WARNING,
-                "MHP analysis failed for ${declaration.symbol.callableId}: ${e.message}",
-            )
+            val source = declaration.source
+            if (source != null) {
+                reporter.reportOn(source, MHP_ANALYSIS_FAILED, e.message ?: "Unknown error")
+            } else {
+                messageCollector.report(
+                    CompilerMessageSeverity.WARNING,
+                    "MHP analysis failed for ${declaration.symbol.callableId}: ${e.message}",
+                )
+            }
         }
     }
 
