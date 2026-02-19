@@ -111,5 +111,6 @@ class SExprSerializer {
         is ArgumentValue.Scope -> scopeName(arg.scope)
         is ArgumentValue.Tree -> serialize(arg.tree)
         is ArgumentValue.Irrelevant -> "*"
+        is ArgumentValue.Unhandled -> "?"
     }
 }

@@ -42,6 +42,7 @@ class Substitution(
             is ArgumentValue.Scope -> CoroutineScope.Defined(subs.scope)
             is ArgumentValue.Tree -> error("Can't substitute coroutine scope with tree")
             ArgumentValue.Irrelevant -> error("Can't substitute coroutine scope with irrelevant argument")
+            ArgumentValue.Unhandled -> error("Can't substitute coroutine scope with unhandled argument")
         }
     }
 
@@ -54,6 +55,7 @@ class Substitution(
             is ArgumentValue.Scope -> error("Can't substitute coroutine context with scope")
             is ArgumentValue.Tree -> error("Can't substitute coroutine context with tree")
             ArgumentValue.Irrelevant -> CoroutineContext.Unknown
+            ArgumentValue.Unhandled -> CoroutineContext.Unknown
         }
     }
 

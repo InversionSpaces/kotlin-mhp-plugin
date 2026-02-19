@@ -160,7 +160,8 @@ class MhpReportWriterTest {
         assertEquals("skipped", func["status"]?.jsonPrimitive?.content)
         assertEquals("no body", func["skipReason"]?.jsonPrimitive?.content)
         assertFalse(func.containsKey("accessTree"), "Null accessTree should be omitted")
-        assertFalse(func.containsKey("error"), "Null error should be omitted")
+        assertFalse(func.containsKey("errorKey"), "Null errorKey should be omitted")
+        assertFalse(func.containsKey("errorDetail"), "Null errorDetail should be omitted")
     }
 
     @Test

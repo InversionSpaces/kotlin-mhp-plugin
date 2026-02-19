@@ -86,4 +86,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testClassPropertyNoRaceScoped() {
         runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceScoped.kt")
     }
+
+    @Test
+    fun testLambdaInvokeRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/lambdaInvokeRace.kt")
+    }
 }

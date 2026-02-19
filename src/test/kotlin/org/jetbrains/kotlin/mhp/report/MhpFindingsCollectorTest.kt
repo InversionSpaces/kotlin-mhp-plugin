@@ -36,7 +36,7 @@ class MhpFindingsCollectorTest {
         assertEquals("analyzed", func.status)
         assertEquals("seq\n|-> access (x)", func.accessTree)
         assertEquals(null, func.skipReason)
-        assertEquals(null, func.error)
+        assertEquals(null, func.errorKey)
     }
 
     @Test
@@ -58,7 +58,7 @@ class MhpFindingsCollectorTest {
     @Test
     fun testAddFunctionFailed() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionFailed("com.example.broken", "broken", "NullPointerException")
+        collector.addFunctionFailed("com.example.broken", "broken", "NO_RESOLVED_CALLEE", "com.example.broken.foo")
         val report = collector.buildReport()
 
         assertEquals(0, report.summary.functionsAnalyzed)
@@ -68,7 +68,8 @@ class MhpFindingsCollectorTest {
         val func = report.functions["com.example.broken"]
         requireNotNull(func)
         assertEquals("failed", func.status)
-        assertEquals("NullPointerException", func.error)
+        assertEquals("NO_RESOLVED_CALLEE", func.errorKey)
+        assertEquals("com.example.broken.foo", func.errorDetail)
         assertEquals(null, func.accessTree)
     }
 
@@ -93,7 +94,7 @@ class MhpFindingsCollectorTest {
         collector.addFunctionAnalyzed("com.example.a", "a", "seq")
         collector.addFunctionAnalyzed("com.example.b", "b", "branch")
         collector.addFunctionSkipped("com.example.c", "c", "no body")
-        collector.addFunctionFailed("com.example.d", "d", "error")
+        collector.addFunctionFailed("com.example.d", "d", "RECURSIVE_FUNCTION", "com.example.d")
         val report = collector.buildReport()
 
         assertEquals(2, report.summary.functionsAnalyzed)

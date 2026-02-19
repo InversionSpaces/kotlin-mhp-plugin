@@ -20,7 +20,8 @@ data class FunctionInfo(
     val status: String,
     val accessTree: String? = null,
     val skipReason: String? = null,
-    val error: String? = null,
+    val errorKey: String? = null,
+    val errorDetail: String? = null,
 )
 
 data class MhpFinding(

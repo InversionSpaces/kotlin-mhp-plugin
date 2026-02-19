@@ -15,6 +15,9 @@ sealed interface ArgumentValue {
         val args: List<ValueSymbol>,
     ) : ArgumentValue
     object Irrelevant : ArgumentValue
+    object Unhandled : ArgumentValue
+
+    fun isUnknown(): Boolean = this is Irrelevant || this is Unhandled
 
     fun prependScopeLocation(loc: Location): ArgumentValue =
         when (this) {
@@ -27,6 +30,7 @@ sealed interface ArgumentValue {
         is Scope -> scope.render()
         is Tree -> tree.render()
         Irrelevant -> "(*)"
+        Unhandled -> "(?)"
     }
 
     companion object {

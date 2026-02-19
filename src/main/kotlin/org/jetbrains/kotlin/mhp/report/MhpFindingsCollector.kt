@@ -48,7 +48,7 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addFunctionFailed(fqName: String, name: String, errorMessage: String) {
+    fun addFunctionFailed(fqName: String, name: String, errorKey: String, errorDetail: String) {
         functionsFailed++
         functions.putIfAbsent(
             fqName,
@@ -56,7 +56,8 @@ class MhpFindingsCollector {
                 name = name,
                 fqName = fqName,
                 status = "failed",
-                error = errorMessage,
+                errorKey = errorKey,
+                errorDetail = errorDetail,
             ),
         )
     }

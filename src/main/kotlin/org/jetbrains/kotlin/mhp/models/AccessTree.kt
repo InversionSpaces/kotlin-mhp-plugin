@@ -156,7 +156,9 @@ sealed class AccessTree(
                         }
 
                         is ArgumentValue.Scope -> error("Can't substitute access to scope")
-                        is ArgumentValue.Irrelevant -> error("Can't substitute access to irrelevant argument")
+                        is ArgumentValue.Irrelevant ->
+                            error("Can't substitute access to irrelevant argument")
+                        is ArgumentValue.Unhandled -> access(argSubs)
 
                         null -> invoke(node.symbol, argSubs)
                     }
@@ -182,7 +184,8 @@ sealed class AccessTree(
                                 is ArgumentValue.Reference -> put(result.symbol, source)
                                 is ArgumentValue.Tree,
                                 is ArgumentValue.Scope,
-                                is ArgumentValue.Irrelevant -> {}
+                                is ArgumentValue.Irrelevant,
+                                is ArgumentValue.Unhandled -> {}
                             }
                         }
                     }
@@ -242,7 +245,7 @@ sealed class AccessTree(
 
     companion object {
         fun access(vars: List<ArgumentValue>): AccessTree {
-            val filtered = vars.filterNot { it is ArgumentValue.Irrelevant }
+            val filtered = vars.filterNot { it.isUnknown() }
             return if (filtered.isEmpty()) Empty else Access(filtered)
         }
 

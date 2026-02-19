@@ -39,7 +39,8 @@ private fun JsonBuilder.write(func: FunctionInfo) {
     "status" string func.status
     func.accessTree?.let { "accessTree" string it }
     func.skipReason?.let { "skipReason" string it }
-    func.error?.let { "error" string it }
+    func.errorKey?.let { "errorKey" string it }
+    func.errorDetail?.let { "errorDetail" string it }
 }
 
 private fun JsonBuilder.write(finding: MhpFinding) {

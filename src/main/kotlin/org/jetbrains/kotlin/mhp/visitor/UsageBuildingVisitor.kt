@@ -1,5 +1,7 @@
 package org.jetbrains.kotlin.mhp.visitor
 
+import org.jetbrains.kotlin.mhp.mhpError
+import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessTreeVariants
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
@@ -95,11 +97,13 @@ class UsageBuildingVisitor(
         if (call !is FirFunctionCall) return null
 
         if (call is FirImplicitInvokeCall) {
-            val symbol = call.dispatchReceiver?.toResolvedCallableSymbol(context.session)
-            requireNotNull(symbol) { "ImplicitInvokeCall dispatch receiver has no symbol" }
+            val symbol = mhpRequireNotNull(
+                call.dispatchReceiver?.toResolvedCallableSymbol(context.session),
+                "IMPLICIT_INVOKE_NO_SYMBOL",
+            )
 
             val args = call.arguments.map {
-                it.toArgumentValue() ?: error("ImplicitInvokeCall argument ${it.render()} has no value")
+                it.toArgumentValue() ?: mhpError("IMPLICIT_INVOKE_NO_ARGUMENT_VALUE", it.render())
             }
 
             val invoke = AccessTree.invoke(symbol, args)
@@ -107,8 +111,10 @@ class UsageBuildingVisitor(
             return AccessTree.meta(invoke, sources)
         }
 
-        val callee = call.calleeReference.toResolvedFunctionSymbol()
-        requireNotNull(callee) { "Call has no resolved callee" }
+        val callee = mhpRequireNotNull(
+            call.calleeReference.toResolvedFunctionSymbol(),
+            "NO_RESOLVED_CALLEE",
+        )
 
         val trees = getComputedOr(callee) {
             val body = callee.fir.body
@@ -186,32 +192,33 @@ class UsageBuildingVisitor(
     }
 
     private fun FirFunctionCall.getParameterSubstitution(): Substitution {
-        val callee = calleeReference.toResolvedFunctionSymbol()
-        requireNotNull(callee) { "Call has no resolved callee" }
+        val callee = mhpRequireNotNull(
+            calleeReference.toResolvedFunctionSymbol(),
+            "NO_RESOLVED_CALLEE",
+        )
 
         val valueParams = buildMap {
-            val mapping = resolvedArgumentMapping
-            requireNotNull(mapping) { "Call has no resolved argument mapping" }
+            val mapping = mhpRequireNotNull(resolvedArgumentMapping, "NO_RESOLVED_ARGUMENT_MAPPING")
 
             mapping.forEach { (arg, param) ->
-                val argValue = arg.toArgumentValue()
-                requireNotNull(argValue) { "Failed to get argument value for ${arg.render()}" }
+                val argValue = mhpRequireNotNull(arg.toArgumentValue(), "NO_ARGUMENT_VALUE") {
+                    arg.render()
+                }
 
                 put(param.symbol, argValue)
             }
         }
 
         val receiverParams = buildMap {
-            val receiverSymbol = callee.receiverParameterSymbol
-
             extensionReceiver?.let { receiver ->
-                requireNotNull(receiverSymbol) {
-                    "Function ${callee.callableId} has no receiver parameter"
-                }
-                val arg = receiver.toArgumentValue()
-                requireNotNull(arg) {
-                    "Failed to get argument value for extension receiver ${receiver.render()}"
-                }
+                val receiverSymbol = mhpRequireNotNull(
+                    callee.receiverParameterSymbol,
+                    "NO_RECEIVER_PARAMETER",
+                ) { callee.callableId.toString() }
+                val arg = mhpRequireNotNull(
+                    receiver.toArgumentValue(),
+                    "NO_EXTENSION_RECEIVER_VALUE",
+                ) { receiver.render() }
 
                 put(receiverSymbol, arg)
             }
@@ -219,18 +226,18 @@ class UsageBuildingVisitor(
 
         val classThisParams = buildMap<FirClassLikeSymbol<*>, ArgumentValue> {
             dispatchReceiver?.let { receiver ->
-                val classTag = callee.containingClassLookupTag()
-                requireNotNull(classTag) {
-                    "Function ${callee.callableId} has dispatch receiver but no containing class"
-                }
-                val classSymbol = classTag.toClassSymbol(context.session)
-                requireNotNull(classSymbol) {
-                    "Could not resolve class symbol for ${callee.callableId}"
-                }
-                val arg = receiver.toArgumentValue()
-                requireNotNull(arg) {
-                    "Failed to get argument value for dispatch receiver ${receiver.render()}"
-                }
+                val classTag = mhpRequireNotNull(
+                    callee.containingClassLookupTag(),
+                    "NO_CONTAINING_CLASS",
+                ) { callee.callableId.toString() }
+                val classSymbol = mhpRequireNotNull(
+                    classTag.toClassSymbol(context.session),
+                    "UNRESOLVED_CLASS_SYMBOL",
+                ) { callee.callableId.toString() }
+                val arg = mhpRequireNotNull(
+                    receiver.toArgumentValue(),
+                    "NO_DISPATCH_RECEIVER_VALUE",
+                ) { receiver.render() }
 
                 put(classSymbol, arg)
             }
@@ -241,8 +248,8 @@ class UsageBuildingVisitor(
 
     @OptIn(SymbolInternals::class)
     private fun FirFunctionCall.getCallSiteLocation(): Location {
-        val source = requireNotNull(source) { "Call has no source" }
-        val fileSymbol = requireNotNull(context.containingFileSymbol) { "No containing file" }
+        val source = mhpRequireNotNull(source, "CALL_NO_SOURCE")
+        val fileSymbol = mhpRequireNotNull(context.containingFileSymbol, "NO_CONTAINING_FILE")
         val fileName = fileSymbol.sourceFile?.name ?: "<unknown>"
         val linesMapping = fileSymbol.fir.sourceFileLinesMapping
         val (line, column) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
@@ -251,15 +258,19 @@ class UsageBuildingVisitor(
 
     private fun FirExpression.toArgumentValue(): ArgumentValue? = when (val unwrapped = unwrapExpression()) {
         is FirThisReceiverExpression -> {
-            val boundSymbol = unwrapped.calleeReference.boundSymbol
-            requireNotNull(boundSymbol) { "This receiver expression ${render()} has no bound symbol" }
+            val boundSymbol = mhpRequireNotNull(
+                unwrapped.calleeReference.boundSymbol,
+                "NO_BOUND_SYMBOL",
+            ) { render() }
 
             ArgumentValue.fromSymbol(boundSymbol)
         }
 
         is FirPropertyAccessExpression -> {
-            val symbol = unwrapped.toResolvedCallableSymbol()
-            requireNotNull(symbol) { "Property access expression ${render()} has no symbol" }
+            val symbol = mhpRequireNotNull(
+                unwrapped.toResolvedCallableSymbol(),
+                "NO_PROPERTY_SYMBOL",
+            ) { render() }
             when (symbol) {
                 is FirPropertySymbol -> {
                     val receiver = unwrapped.dispatchReceiver
@@ -288,13 +299,15 @@ class UsageBuildingVisitor(
 
         is FirAnonymousFunctionExpression -> {
             val lambda = unwrapped.anonymousFunction
-            val lambdaBody = lambda.body
-            requireNotNull(lambdaBody) { "Lambda ${lambda.symbol} has no body" }
+            val lambdaBody = mhpRequireNotNull(lambda.body, "LAMBDA_NO_BODY") {
+                lambda.symbol.toString()
+            }
 
             val lambdaLocalProperties = ScopePropertiesCollector.collect(lambdaBody)
 
-            val bodyTree = lambdaBody.toLambdaCallTree()
-            requireNotNull(bodyTree) { "Lambda ${lambda.symbol} has no tree" }
+            val bodyTree = mhpRequireNotNull(lambdaBody.toLambdaCallTree(), "LAMBDA_NO_TREE") {
+                lambda.symbol.toString()
+            }
 
             val args = buildList {
                 lambda.receiverParameter?.let {
@@ -343,7 +356,7 @@ class UsageBuildingVisitor(
 
         return when (val result = storage.get(symbol)) {
             is AccessTreeResult.Found -> result.trees
-            is AccessTreeResult.Failed -> error(result.reason)
+            is AccessTreeResult.Failed -> throw result.exception
             is AccessTreeResult.NotFound -> otherwise()
         }
     }

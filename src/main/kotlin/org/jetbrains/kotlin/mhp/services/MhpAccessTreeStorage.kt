@@ -1,6 +1,7 @@
 package org.jetbrains.kotlin.mhp.services
 
 import org.jetbrains.kotlin.mhp.FunctionNames
+import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessTreeVariants
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
@@ -29,13 +30,13 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 variants
             } else {
                 states[symbol] = AccessTreeState.Failed(
-                    "Function ${symbol.callableId} body produced no access tree",
+                    MhpAnalysisException("NO_ACCESS_TREE", symbol.callableId.toString()),
                 )
                 null
             }
         } catch (e: Exception) {
             states[symbol] = AccessTreeState.Failed(
-                "Analysis failed for ${symbol.callableId}: ${e.message}",
+                e as? MhpAnalysisException ?: MhpAnalysisException("ANALYSIS_FAILED", "${e::class.simpleName}: ${e.message}"),
             )
             throw e
         }
@@ -44,9 +45,11 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
     fun get(symbol: FirFunctionSymbol<*>): AccessTreeResult {
         return when (val state = states[symbol]) {
             is AccessTreeState.Computing ->
-                AccessTreeResult.Failed("Recursive function detected: ${symbol.callableId}")
+                AccessTreeResult.Failed(
+                    MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString()),
+                )
             is AccessTreeState.Computed -> AccessTreeResult.Found(state.trees)
-            is AccessTreeState.Failed -> AccessTreeResult.Failed(state.reason)
+            is AccessTreeState.Failed -> AccessTreeResult.Failed(state.exception)
             null -> getHardcodedTree(symbol)
                 ?.let { AccessTreeResult.Found(it) }
                 ?: AccessTreeResult.NotFound
@@ -152,68 +155,68 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 AccessTree.invoke(blockParam, args = emptyList())
             }
 
-            // repeat(times) { action(index) } — index is irrelevant
+            // repeat(times) { action(index) } — index is unhandled
             FunctionNames.repeat -> {
                 val actionParam = symbol.valueParameterSymbols.last()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Irrelevant)))
+                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
-            // Iterable/Map/Iterator.forEach { action(element) } — element is irrelevant
+            // Iterable/Map/Iterator.forEach { action(element) } — element is unhandled
             FunctionNames.forEach -> {
                 val actionParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Irrelevant)))
+                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
-            // Iterable/Map.map { transform(element) } — element is irrelevant
+            // Iterable/Map.map { transform(element) } — element is unhandled
             FunctionNames.map -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Irrelevant)))
+                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
-            // Iterable/Map.filter { predicate(element) } — element is irrelevant
+            // Iterable/Map.filter { predicate(element) } — element is unhandled
             FunctionNames.filter -> {
                 val predicateParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(predicateParam, args = listOf(ArgumentValue.Irrelevant)))
+                    listOf(AccessTree.invoke(predicateParam, args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
-            // Iterable/Map.flatMap { transform(element) } — element is irrelevant
+            // Iterable/Map.flatMap { transform(element) } — element is unhandled
             FunctionNames.flatMap -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Irrelevant)))
+                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
-            // buildList { builderAction(this) } — builder is irrelevant
+            // buildList { builderAction(this) } — builder is unhandled
             FunctionNames.buildList -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
             }
 
-            // buildSet { builderAction(this) } — builder is irrelevant
+            // buildSet { builderAction(this) } — builder is unhandled
             FunctionNames.buildSet -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
             }
 
-            // buildMap { builderAction(this) } — builder is irrelevant
+            // buildMap { builderAction(this) } — builder is unhandled
             FunctionNames.buildMap -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
             }
 
-            // buildString { builderAction(this) } — builder is irrelevant
+            // buildString { builderAction(this) } — builder is unhandled
             FunctionNames.buildString -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Irrelevant))
+                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
             }
 
             else -> null
@@ -224,13 +227,13 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
     private sealed interface AccessTreeState {
         data object Computing : AccessTreeState
         data class Computed(val trees: AccessTreeVariants) : AccessTreeState
-        data class Failed(val reason: String) : AccessTreeState
+        data class Failed(val exception: MhpAnalysisException) : AccessTreeState
     }
 
     sealed interface AccessTreeResult {
         data class Found(val trees: AccessTreeVariants) : AccessTreeResult
         data object NotFound : AccessTreeResult
-        data class Failed(val reason: String) : AccessTreeResult
+        data class Failed(val exception: MhpAnalysisException) : AccessTreeResult
     }
 }
 

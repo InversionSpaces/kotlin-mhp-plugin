@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.checker
 
+import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
@@ -36,11 +37,11 @@ class FirMhpFunctionChecker(
         val name = declaration.symbol.callableId.callableName.asString()
         try {
             checkImpl(declaration, fqName, name)
-        } catch (e: Exception) {
-            collector?.addFunctionFailed(fqName, name, e.message ?: "Unknown error")
+        } catch (e: MhpAnalysisException) {
+            collector?.addFunctionFailed(fqName, name, e.key, e.detail)
             val source = declaration.source
             if (source != null) {
-                reporter.reportOn(source, MHP_ANALYSIS_FAILED, e.message ?: "Unknown error")
+                reporter.reportOn(source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
             } else {
                 messageCollector.report(
                     CompilerMessageSeverity.WARNING,
