@@ -1,0 +1,303 @@
+package org.jetbrains.kotlin.mhp.models
+
+import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
+import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+
+sealed class AccessTree(
+    val children: List<AccessTree>,
+) {
+    data object Empty : AccessTree(emptyList())
+
+    class Invoke(
+        val symbol: FirCallableSymbol<*>,
+        val args: List<ArgumentValue>,
+    ) : AccessTree(emptyList())
+
+    class Access(
+        val vars: List<ArgumentValue>
+    ) : AccessTree(emptyList())
+
+    class Seq(children: List<AccessTree>) : AccessTree(children)
+    class Branch(branches: List<AccessTree>) : AccessTree(branches)
+    class Repeat(children: List<AccessTree>) : AccessTree(children)
+    class Scope(
+        val scope: ScopeId,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
+    class Launch(
+        val scope: CoroutineScope,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
+    class Context(
+        val context: CoroutineContext,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
+    class Meta(
+        val sources: Map<ValueSymbol, KtSourceElement>,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
+    class Locals(
+        val locals: Set<ValueSymbol>,
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
+
+    fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
+        val foldedChildren = children.map { it.fold(combine) }
+        return combine(this, foldedChildren)
+    }
+
+    fun updateChildren(newChildren: List<AccessTree>): AccessTree = when (this) {
+        is Empty -> this.also {
+            require(newChildren.isEmpty()) { "Empty node cannot have children" }
+        }
+
+        is Access -> this.also {
+            require(newChildren.isEmpty()) { "Access node cannot have children" }
+        }
+
+        is Invoke -> this.also {
+            require(newChildren.isEmpty()) { "Invoke node cannot have children" }
+        }
+
+        is Seq -> seq(newChildren)
+        is Branch -> branch(newChildren)
+        is Repeat -> repeat(newChildren)
+        is Scope -> scope(newChildren.single(), scope)
+        is Launch -> launch(newChildren.single(), scope)
+        is Context -> context(newChildren.single(), context)
+        is Meta -> meta(newChildren.single(), sources)
+        is Locals -> locals(newChildren.single(), locals)
+    }
+
+    fun render(): String {
+        val lines: List<String> = fold { node, foldedChildren ->
+            val marker = when (node) {
+                is Empty -> "empty"
+
+                is Access -> {
+                    val vars = node.vars.joinToString(", ") { it.render() }
+                    "access ($vars)"
+                }
+
+                is Invoke -> {
+                    val args = node.args.joinToString(", ") { it.render() }
+                    "call ${node.symbol.callableId}($args)"
+                }
+
+                is Branch -> "branch"
+                is Launch -> "launch on ${node.scope.render()}"
+                is Repeat -> "repeat"
+                is Scope -> "scope ${node.scope.render()}"
+                is Seq -> "seq"
+                is Context -> "context ${node.context.render()}"
+                is Meta -> {
+                    val entries = node.sources.entries.joinToString(", ") {
+                        "${it.key.render()} -> ${it.value}"
+                    }
+                    "meta [$entries]"
+                }
+                is Locals -> {
+                    val symbols = node.locals.joinToString(", ") { it.render() }
+                    "locals [$symbols]"
+                }
+            }
+
+            val children = foldedChildren.flatMap {
+                it.mapIndexed { index, child ->
+                    if (index == 0) "|-> $child" else "|   $child"
+                }
+            }
+
+            listOf(marker) + children
+        }
+
+        return lines.joinToString("\n")
+    }
+
+    fun substituteParameters(sub: Substitution): AccessTree =
+        fold { node, foldedChildren ->
+            when (node) {
+                is Empty -> Empty
+
+                is Access -> access(node.vars.map { sub.substitute(it) })
+
+                is Invoke -> {
+                    val argSubs = node.args.map {
+                        sub.substitute(it)
+                    }
+
+                    when (val result = sub.get(node.symbol)) {
+                        is ArgumentValue.Tree -> {
+                            require(result.args.size == argSubs.size) {
+                                "Expected ${argSubs.size} arguments, got ${result.args.size}"
+                            }
+
+                            val newSub = sub.update {
+                                result.args.zip(argSubs).forEach { (ps, av) ->
+                                    put(ps, av)
+                                }
+                            }
+
+                            result.tree.substituteParameters(newSub)
+                        }
+
+                        is ArgumentValue.Reference -> {
+                            require(result.symbol is ValueSymbol.Value) {
+                                "Can't handle access to receiver parameter"
+                            }
+                            val symbol = result.symbol.symbol
+
+                            invoke(symbol, argSubs)
+                        }
+
+                        is ArgumentValue.Scope -> error("Can't substitute access to scope")
+                        is ArgumentValue.Irrelevant -> error("Can't substitute access to irrelevant argument")
+
+                        null -> invoke(node.symbol, argSubs)
+                    }
+                }
+
+                is Launch -> {
+                    val newScope = sub.substituteOrNull(node.scope)
+
+                    Launch(newScope ?: node.scope, foldedChildren.single())
+                }
+
+                is Context -> {
+                    val newContext = sub.substituteOrNull(node.context)
+
+                    Context(newContext ?: node.context, foldedChildren.single())
+                }
+
+                is Meta -> {
+                    val substitutedSources = buildMap {
+                        node.sources.forEach { (symbol, source) ->
+                            when (val result = sub.get(symbol)) {
+                                null -> put(symbol, source)
+                                is ArgumentValue.Reference -> put(result.symbol, source)
+                                is ArgumentValue.Tree,
+                                is ArgumentValue.Scope,
+                                is ArgumentValue.Irrelevant -> {}
+                            }
+                        }
+                    }
+                    meta(foldedChildren.single(), substitutedSources)
+                }
+
+                else -> node.updateChildren(foldedChildren)
+            }
+        }
+
+    fun prependScopeLocation(loc: Location): AccessTree =
+        fold { node, foldedChildren ->
+            when (node) {
+                is Empty -> Empty
+
+                is Scope -> Scope(
+                    node.scope.prepend(loc),
+                    foldedChildren.single()
+                )
+
+                is Launch -> Launch(
+                    node.scope.prependScopeLocation(loc),
+                    foldedChildren.single()
+                )
+
+                is Invoke -> invoke(
+                    node.symbol,
+                    node.args.map { it.prependScopeLocation(loc) }
+                )
+
+                is Meta -> meta(foldedChildren.single(), node.sources)
+
+                else -> node.updateChildren(foldedChildren)
+            }
+        }
+
+    fun pruneLocalProperties(): AccessTree {
+        fun ArgumentValue.isLocalProperty(): Boolean =
+            this is ArgumentValue.Reference && this.symbol.isLocalProperty()
+
+        return fold { node, foldedChildren ->
+            when (node) {
+                is Access -> access(node.vars.filterNot { it.isLocalProperty() })
+                is Invoke -> invoke(node.symbol, node.args.map { if (it.isLocalProperty()) ArgumentValue.Irrelevant else it })
+                is Meta -> {
+                    val filtered = node.sources.filterKeys { !it.isLocalProperty() }
+                    meta(foldedChildren.single(), filtered)
+                }
+                is Locals -> {
+                    val filtered = node.locals.filterNot { it.isLocalProperty() }.toSet()
+                    locals(foldedChildren.single(), filtered)
+                }
+                else -> node.updateChildren(foldedChildren)
+            }
+        }
+    }
+
+    companion object {
+        fun access(vars: List<ArgumentValue>): AccessTree {
+            val filtered = vars.filterNot { it is ArgumentValue.Irrelevant }
+            return if (filtered.isEmpty()) Empty else Access(filtered)
+        }
+
+        fun invoke(symbol: FirCallableSymbol<*>, args: List<ArgumentValue>): AccessTree =
+            Invoke(symbol, args)
+
+        private fun filterChildren(children: List<AccessTree>): List<AccessTree> =
+            children.filter { it !is Empty }
+
+        private fun wrapOnlyMultiple(
+            children: List<AccessTree>,
+            wrap: (List<AccessTree>) -> AccessTree,
+        ): AccessTree = filterChildren(children).let {
+            when {
+                it.isEmpty() -> Empty
+                it.size == 1 -> it.single()
+                else -> wrap(it)
+            }
+        }
+
+        private fun wrapNonEmpty(
+            children: List<AccessTree>,
+            wrap: (List<AccessTree>) -> AccessTree,
+        ): AccessTree = filterChildren(children).let {
+            if (it.isEmpty()) Empty else wrap(it)
+        }
+
+        fun branch(children: List<AccessTree>): AccessTree =
+            wrapNonEmpty(children) { Branch(it) }
+
+        fun repeat(vararg children: AccessTree): AccessTree =
+            repeat(children.toList())
+
+        fun repeat(children: List<AccessTree>): AccessTree =
+            wrapNonEmpty(children) { Repeat(it) }
+
+        fun seq(vararg children: AccessTree): AccessTree =
+            seq(children.toList())
+
+        fun seq(children: List<AccessTree>): AccessTree =
+            wrapOnlyMultiple(children) { Seq(it) }
+
+        fun scope(child: AccessTree, scope: ScopeId): AccessTree =
+            if (child is Empty) Empty else Scope(scope, child)
+
+        fun launch(child: AccessTree, scope: CoroutineScope): AccessTree =
+            if (child is Empty) Empty else Launch(scope, child)
+
+        fun context(child: AccessTree, context: CoroutineContext): AccessTree =
+            if (child is Empty) Empty else Context(context, child)
+
+        fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>): AccessTree =
+            if (sources.isEmpty() || child is Empty) child else Meta(sources, child)
+
+        fun locals(child: AccessTree, locals: Set<ValueSymbol>): AccessTree =
+            if (locals.isEmpty() || child is Empty) child else Locals(locals, child)
+    }
+}

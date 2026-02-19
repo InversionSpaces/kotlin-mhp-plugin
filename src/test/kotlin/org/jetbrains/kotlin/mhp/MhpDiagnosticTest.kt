@@ -1,0 +1,89 @@
+package org.jetbrains.kotlin.mhp
+
+import org.jetbrains.kotlin.mhp.runners.AbstractMhpDiagnosticTest
+import org.junit.jupiter.api.Test
+
+class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
+
+    @Test
+    fun testMultipleLaunches() {
+        runTest("src/test/resources/testData/mhpDiagnostic/multipleLaunches.kt")
+    }
+
+    @Test
+    fun testHelperLaunch() {
+        runTest("src/test/resources/testData/mhpDiagnostic/helperLaunch.kt")
+    }
+
+    @Test
+    fun testNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/noRace.kt")
+    }
+
+    @Test
+    fun testContextRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/contextRace.kt")
+    }
+
+    @Test
+    fun testLambdaLocalRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/lambdaLocalRace.kt")
+    }
+
+    @Test
+    fun testNestedLambdaLocalRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedLambdaLocalRace.kt")
+    }
+
+    @Test
+    fun testLoopLocalNonRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/loopLocalNonRace.kt")
+    }
+
+    // class property tests
+
+    @Test
+    fun testClassPropertyRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRace.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceInside() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceInside.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceMixed() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceMixed.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceNestedProperty() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceNestedProperty.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceTwoMethods() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceTwoMethods.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceCrossClass() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceCrossClass.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceDifferentObjects() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceDifferentObjects.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceDifferentProperties() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceDifferentProperties.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceScoped() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceScoped.kt")
+    }
+}

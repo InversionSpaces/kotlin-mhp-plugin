@@ -7,7 +7,7 @@ plugins {
     `maven-publish`
 }
 
-group = "org.example"
+group = "org.jetbrains.kotlin.mhp"
 version = "1.0-SNAPSHOT"
 
 publishing {

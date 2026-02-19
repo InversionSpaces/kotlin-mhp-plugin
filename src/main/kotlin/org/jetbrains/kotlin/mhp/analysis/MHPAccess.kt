@@ -1,0 +1,55 @@
+package org.jetbrains.kotlin.mhp.analysis
+
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.KtSourceElement
+
+data class MHPAccess(
+    val symbol: ValueSymbol,
+    val scope: CoroutineScope,
+    val context: CoroutineContext = CoroutineContext.Current,
+    val trace: List<KtSourceElement> = emptyList(),
+) {
+    fun render(): String {
+        val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
+        if (trace.isEmpty()) return base
+        val traceStr = trace.joinToString(" <- ") { it.toString() }
+        return "$base [$traceStr]"
+    }
+
+    fun isInScope(id: ScopeId) = when (scope) {
+        is CoroutineScope.Defined -> scope.id == id
+        else -> false
+    }
+
+    fun replaceCurrentScope(target: CoroutineScope): MHPAccess =
+        if (scope == CoroutineScope.Current) copy(scope = target) else this
+
+    fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
+        if (context == CoroutineContext.Current) copy(context = target) else this
+
+    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPAccess {
+        var current: ValueSymbol = symbol
+        while (true) {
+            val source = sources[current]
+            if (source != null) return copy(trace = listOf(source) + trace)
+            if (current is ValueSymbol.Property && current.root != null) {
+                current = current.root
+            } else {
+                return this
+            }
+        }
+    }
+
+    fun reportingSource(): KtSourceElement {
+        require(trace.isNotEmpty()) { "MHPAccess trace is empty for ${symbol.render()}" }
+        return trace.first()
+    }
+
+    companion object {
+        fun current(symbol: ValueSymbol) =
+            MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)
+    }
+}

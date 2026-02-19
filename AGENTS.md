@@ -4,7 +4,7 @@
 
 A **Kotlin K2 compiler plugin** for static analysis of coroutine usage patterns. Builds access trees to track coroutine scopes at compile-time, enabling "May Happen in Parallel" (MHP) analysis to detect potential data races.
 
-- **Language**: Kotlin 2.2.20, **JVM**: Java 21, **Build**: Gradle 8.14 (Kotlin DSL)
+- **Language**: Kotlin 2.3.0, **JVM**: Java 21, **Build**: Gradle 8.14 (Kotlin DSL)
 - **Version catalog**: `gradle/libs.versions.toml`
 - **Test Framework**: Kotlin compiler internal test framework + JUnit 5
 
@@ -17,8 +17,8 @@ A **Kotlin K2 compiler plugin** for static analysis of coroutine usage patterns.
 ./gradlew publishToMavenLocal      # Publish to local Maven repo
 
 # Single test class / method / pattern
-./gradlew test --tests "org.example.mhp.AccessTreeTest"
-./gradlew test --tests "org.example.mhp.AccessTreeTest.testSimple"
+./gradlew test --tests "org.jetbrains.kotlin.mhp.AccessTreeTest"
+./gradlew test --tests "org.jetbrains.kotlin.mhp.AccessTreeTest.testSimple"
 ./gradlew test --tests "*AccessTree*"
 ```
 
@@ -207,7 +207,7 @@ If the `.txt` doesn't exist, it's auto-created on first run. Review for correctn
 ## Code Style Guidelines
 
 ### Imports
-- **Internal first** (`org.example.mhp.*`), then external (`org.jetbrains.kotlin.*`)
+- **Internal first** (`org.jetbrains.kotlin.mhp.*`), then external (`org.jetbrains.kotlin.*`)
 - Alphabetically sorted within each group; one per line; no wildcards
 
 ### Naming Conventions
