@@ -97,18 +97,19 @@ class UsageBuildingVisitor(
         if (call !is FirFunctionCall) return null
 
         if (call is FirImplicitInvokeCall) {
-            val symbol = mhpRequireNotNull(
-                call.dispatchReceiver?.toResolvedCallableSymbol(context.session),
-                "IMPLICIT_INVOKE_NO_SYMBOL",
-            )
-
             val args = call.arguments.map {
                 it.toArgumentValue() ?: mhpError("IMPLICIT_INVOKE_NO_ARGUMENT_VALUE", it.render())
             }
 
-            val invoke = AccessTree.invoke(symbol, args)
+            val symbol = call.dispatchReceiver?.toValueSymbol()
             val sources = call.buildInliningSources()
-            return AccessTree.meta(invoke, sources)
+
+            return if (symbol != null) {
+                val invoke = AccessTree.invoke(symbol, args)
+                AccessTree.meta(invoke, sources)
+            } else {
+                AccessTree.meta(AccessTree.access(args), sources)
+            }
         }
 
         val callee = mhpRequireNotNull(
@@ -255,6 +256,9 @@ class UsageBuildingVisitor(
         val (line, column) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
         return Location.Source(fileName, line + 1, column + 1)
     }
+
+    private fun FirExpression.toValueSymbol(): ValueSymbol? =
+        (toArgumentValue() as? ArgumentValue.Reference)?.symbol
 
     private fun FirExpression.toArgumentValue(): ArgumentValue? = when (val unwrapped = unwrapExpression()) {
         is FirThisReceiverExpression -> {

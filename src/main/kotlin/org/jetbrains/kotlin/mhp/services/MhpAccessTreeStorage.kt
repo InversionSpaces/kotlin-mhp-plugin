@@ -64,7 +64,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val arg = ArgumentValue.Scope(scope)
                 AccessTree.Scope(
                     scope, AccessTree.invoke(
-                        blockParam,
+                        ValueSymbol.Value(blockParam),
                         args = listOf(arg)
                     )
                 )
@@ -81,7 +81,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val arg = ArgumentValue.Reference(scopeSymbol)
                 AccessTree.Launch(
                     scope, AccessTree.invoke(
-                        blockParam,
+                        ValueSymbol.Value(blockParam),
                         args = listOf(arg)
                     )
                 )
@@ -95,7 +95,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val arg = ArgumentValue.Reference(contextSymbol)
                 AccessTree.Context(
                     context, AccessTree.invoke(
-                        blockParam,
+                        ValueSymbol.Value(blockParam),
                         args = listOf(arg)
                     )
                 )
@@ -107,7 +107,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
             }
 
             // T.also { block(this) } — receiver flows as regular parameter
@@ -116,7 +116,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
             }
 
             // T.run { this.block() } — receiver flows as lambda receiver
@@ -126,9 +126,9 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val receiverSymbol = symbol.receiverParameterSymbol
                 if (receiverSymbol != null) {
                     val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                    AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                    AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
                 } else {
-                    AccessTree.invoke(blockParam, args = emptyList())
+                    AccessTree.invoke(ValueSymbol.Value(blockParam), args = emptyList())
                 }
             }
 
@@ -138,7 +138,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
             }
 
             // with(receiver) { receiver.block() } — first param flows as lambda receiver
@@ -146,20 +146,20 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
                 val receiverParam = symbol.valueParameterSymbols.first()
                 val blockParam = symbol.valueParameterSymbols.last()
                 val receiverRef = ArgumentValue.Reference(ValueSymbol.Value(receiverParam))
-                AccessTree.invoke(blockParam, args = listOf(receiverRef))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
             }
 
             // synchronized(lock) { block() } — lock not passed to block
             FunctionNames.synchronized -> {
                 val blockParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(blockParam, args = emptyList())
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = emptyList())
             }
 
             // repeat(times) { action(index) } — index is unhandled
             FunctionNames.repeat -> {
                 val actionParam = symbol.valueParameterSymbols.last()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Unhandled)))
+                    listOf(AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
@@ -167,7 +167,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
             FunctionNames.forEach -> {
                 val actionParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(actionParam, args = listOf(ArgumentValue.Unhandled)))
+                    listOf(AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
@@ -175,7 +175,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
             FunctionNames.map -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Unhandled)))
+                    listOf(AccessTree.invoke(ValueSymbol.Value(transformParam), args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
@@ -183,7 +183,7 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
             FunctionNames.filter -> {
                 val predicateParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(predicateParam, args = listOf(ArgumentValue.Unhandled)))
+                    listOf(AccessTree.invoke(ValueSymbol.Value(predicateParam), args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
@@ -191,32 +191,32 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
             FunctionNames.flatMap -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.Repeat(
-                    listOf(AccessTree.invoke(transformParam, args = listOf(ArgumentValue.Unhandled)))
+                    listOf(AccessTree.invoke(ValueSymbol.Value(transformParam), args = listOf(ArgumentValue.Unhandled)))
                 )
             }
 
             // buildList { builderAction(this) } — builder is unhandled
             FunctionNames.buildList -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
             }
 
             // buildSet { builderAction(this) } — builder is unhandled
             FunctionNames.buildSet -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
             }
 
             // buildMap { builderAction(this) } — builder is unhandled
             FunctionNames.buildMap -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
             }
 
             // buildString { builderAction(this) } — builder is unhandled
             FunctionNames.buildString -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam, args = listOf(ArgumentValue.Unhandled))
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
             }
 
             else -> null

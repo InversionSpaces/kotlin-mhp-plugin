@@ -300,4 +300,9 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testClassMethodNestedClass() {
         runTest("src/test/resources/testData/accessTree/classMethod/classMethodNestedClass.kt")
     }
+
+    @Test
+    fun testClassMethodLambdaProperty() {
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodLambdaProperty.kt")
+    }
 }

@@ -10,7 +10,7 @@ sealed class AccessTree(
     data object Empty : AccessTree(emptyList())
 
     class Invoke(
-        val symbol: FirCallableSymbol<*>,
+        val symbol: ValueSymbol,
         val args: List<ArgumentValue>,
     ) : AccessTree(emptyList())
 
@@ -86,7 +86,7 @@ sealed class AccessTree(
 
                 is Invoke -> {
                     val args = node.args.joinToString(", ") { it.render() }
-                    "call ${node.symbol.callableId}($args)"
+                    "call ${node.symbol.render()}($args)"
                 }
 
                 is Branch -> "branch"
@@ -101,6 +101,7 @@ sealed class AccessTree(
                     }
                     "meta [$entries]"
                 }
+
                 is Locals -> {
                     val symbols = node.locals.joinToString(", ") { it.render() }
                     "locals [$symbols]"
@@ -146,19 +147,11 @@ sealed class AccessTree(
                             result.tree.substituteParameters(newSub)
                         }
 
-                        is ArgumentValue.Reference -> {
-                            require(result.symbol is ValueSymbol.Value) {
-                                "Can't handle access to receiver parameter"
-                            }
-                            val symbol = result.symbol.symbol
-
-                            invoke(symbol, argSubs)
-                        }
-
+                        is ArgumentValue.Reference -> invoke(result.symbol, argSubs)
+                        is ArgumentValue.Unhandled -> access(argSubs)
                         is ArgumentValue.Scope -> error("Can't substitute access to scope")
                         is ArgumentValue.Irrelevant ->
                             error("Can't substitute access to irrelevant argument")
-                        is ArgumentValue.Unhandled -> access(argSubs)
 
                         null -> invoke(node.symbol, argSubs)
                     }
@@ -185,7 +178,8 @@ sealed class AccessTree(
                                 is ArgumentValue.Tree,
                                 is ArgumentValue.Scope,
                                 is ArgumentValue.Irrelevant,
-                                is ArgumentValue.Unhandled -> {}
+                                is ArgumentValue.Unhandled -> {
+                                }
                             }
                         }
                     }
@@ -229,15 +223,20 @@ sealed class AccessTree(
         return fold { node, foldedChildren ->
             when (node) {
                 is Access -> access(node.vars.filterNot { it.isLocalProperty() })
-                is Invoke -> invoke(node.symbol, node.args.map { if (it.isLocalProperty()) ArgumentValue.Irrelevant else it })
+                is Invoke -> invoke(
+                    node.symbol,
+                    node.args.map { if (it.isLocalProperty()) ArgumentValue.Irrelevant else it })
+
                 is Meta -> {
                     val filtered = node.sources.filterKeys { !it.isLocalProperty() }
                     meta(foldedChildren.single(), filtered)
                 }
+
                 is Locals -> {
                     val filtered = node.locals.filterNot { it.isLocalProperty() }.toSet()
                     locals(foldedChildren.single(), filtered)
                 }
+
                 else -> node.updateChildren(foldedChildren)
             }
         }
@@ -249,7 +248,7 @@ sealed class AccessTree(
             return if (filtered.isEmpty()) Empty else Access(filtered)
         }
 
-        fun invoke(symbol: FirCallableSymbol<*>, args: List<ArgumentValue>): AccessTree =
+        fun invoke(symbol: ValueSymbol, args: List<ArgumentValue>): AccessTree =
             Invoke(symbol, args)
 
         private fun filterChildren(children: List<AccessTree>): List<AccessTree> =

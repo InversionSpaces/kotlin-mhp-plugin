@@ -90,9 +90,11 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
             it.toMHPAccess()
         }.let { MHPState(acs = it) }
 
-        is AccessTree.Invoke -> node.args.mapNotNull {
-            it.toMHPAccess()
-        }.let { MHPState(acs = it) }
+        is AccessTree.Invoke -> {
+            val symbolAccess = listOfNotNull(node.symbol.toMHPAccess())
+            val argAccesses = node.args.mapNotNull { it.toMHPAccess() }
+            MHPState(acs = symbolAccess + argAccesses)
+        }
 
         is AccessTree.Seq ->
             foldedChildren.foldM(MHPState::seq)

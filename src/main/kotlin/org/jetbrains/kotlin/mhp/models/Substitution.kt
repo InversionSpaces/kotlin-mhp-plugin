@@ -25,11 +25,6 @@ class Substitution(
         is ValueSymbol.ClassThis -> classThisParams[symbol.symbol]
     }
 
-    fun get(symbol: FirCallableSymbol<*>): ArgumentValue? = when (symbol) {
-        is FirValueParameterSymbol -> valueParams[symbol]
-        else -> null
-    }
-
     fun substitute(arg: ArgumentValue): ArgumentValue =
         (arg as? ArgumentValue.Reference)?.let { get(it.symbol) } ?: arg
 

@@ -1,0 +1,5 @@
+(meta list obj
+  (meta list obj.action
+    (call obj.action list)
+  )
+)

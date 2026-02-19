@@ -6,7 +6,6 @@ import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ScopeId
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 
 fun AccessTree.toSExpr(): String = SExprSerializer().serialize(this)
 
@@ -28,7 +27,7 @@ class SExprSerializer {
             }
 
             is AccessTree.Invoke -> {
-                val name = symbolName(tree.symbol)
+                val name = serializeValueSymbol(tree.symbol)
                 val args = tree.args.joinToString(" ") { serializeArg(it) }
                 if (args.isEmpty()) "$prefix(call $name)" else "$prefix(call $name $args)"
             }
@@ -79,9 +78,6 @@ class SExprSerializer {
 
     private fun scopeName(id: ScopeId): String =
         scopeNames.getOrPut(id) { "scope-${scopeCounter++}" }
-
-    private fun symbolName(symbol: FirCallableSymbol<*>): String =
-        symbol.callableId?.callableName?.asString() ?: symbol.name.asString()
 
     private fun serializeValueSymbol(vs: ValueSymbol): String = when (vs) {
         is ValueSymbol.Value -> vs.symbol.name.asString()
