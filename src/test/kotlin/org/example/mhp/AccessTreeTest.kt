@@ -280,4 +280,24 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testClassMethodCallsMethod() {
         runTest("src/test/resources/testData/accessTree/classMethod/classMethodCallsMethod.kt")
     }
+
+    @Test
+    fun testClassMethodNestedProperty() {
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodNestedProperty.kt")
+    }
+
+    @Test
+    fun testClassMethodWithParameter() {
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodWithParameter.kt")
+    }
+
+    @Test
+    fun testClassMethodDeepCallChain() {
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodDeepCallChain.kt")
+    }
+
+    @Test
+    fun testClassMethodNestedClass() {
+        runTest("src/test/resources/testData/accessTree/classMethod/classMethodNestedClass.kt")
+    }
 }

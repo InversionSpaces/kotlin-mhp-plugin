@@ -1,0 +1,7 @@
+(meta w
+  (meta w.container
+    (meta w.container.items
+      (access w.container.items)
+    )
+  )
+)

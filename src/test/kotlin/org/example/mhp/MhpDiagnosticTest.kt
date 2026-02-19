@@ -39,4 +39,51 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testLoopLocalNonRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/loopLocalNonRace.kt")
     }
+
+    // class property tests
+
+    @Test
+    fun testClassPropertyRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRace.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceInside() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceInside.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceMixed() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceMixed.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceNestedProperty() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceNestedProperty.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceTwoMethods() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceTwoMethods.kt")
+    }
+
+    @Test
+    fun testClassPropertyRaceCrossClass() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyRaceCrossClass.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceDifferentObjects() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceDifferentObjects.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceDifferentProperties() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceDifferentProperties.kt")
+    }
+
+    @Test
+    fun testClassPropertyNoRaceScoped() {
+        runTest("src/test/resources/testData/mhpDiagnostic/classPropertyNoRaceScoped.kt")
+    }
 }

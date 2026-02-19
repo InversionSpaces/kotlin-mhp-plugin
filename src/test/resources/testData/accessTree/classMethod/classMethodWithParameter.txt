@@ -1,0 +1,10 @@
+(meta list obj
+  (seq
+    (meta obj.own
+      (access obj.own)
+    )
+    (meta list
+      (access list)
+    )
+  )
+)
