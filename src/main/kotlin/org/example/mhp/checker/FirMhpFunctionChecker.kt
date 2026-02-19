@@ -18,6 +18,18 @@ class FirMhpFunctionChecker(
 ) : FirSimpleFunctionChecker(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirSimpleFunction) {
+        try {
+            checkImpl(declaration)
+        } catch (e: Exception) {
+            messageCollector.report(
+                CompilerMessageSeverity.WARNING,
+                "MHP analysis failed for ${declaration.symbol.callableId}: ${e.message}",
+            )
+        }
+    }
+
+    context(context: CheckerContext, reporter: DiagnosticReporter)
+    private fun checkImpl(declaration: FirSimpleFunction) {
         val visitor = UsageBuildingVisitor(context, messageCollector)
 
         val body = declaration.body ?: return messageCollector.report(

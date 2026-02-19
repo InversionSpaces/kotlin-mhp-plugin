@@ -324,13 +324,8 @@ class UsageBuildingVisitor(
     ): AccessTreeVariants? {
         val storage = context.session.mhpAccessTreeStorage
 
-        storage.startComputing(symbol)
-        val tree = body.toLambdaCallTree()
-        if (tree != null) {
-            return storage.finishComputing(symbol, tree)
-        } else {
-            storage.markFailed(symbol, "Function ${symbol.callableId} body produced no access tree")
-            return null
+        return storage.computing(symbol) {
+            body.toLambdaCallTree()
         }
     }
 

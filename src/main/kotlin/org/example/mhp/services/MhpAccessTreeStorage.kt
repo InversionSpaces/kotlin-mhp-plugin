@@ -16,18 +16,29 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(session) {
     private val states = mutableMapOf<FirFunctionSymbol<*>, AccessTreeState>()
 
-    fun startComputing(symbol: FirFunctionSymbol<*>) {
+    fun computing(
+        symbol: FirFunctionSymbol<*>,
+        block: () -> AccessTree?,
+    ): AccessTreeVariants? {
         states[symbol] = AccessTreeState.Computing
-    }
-
-    fun finishComputing(symbol: FirFunctionSymbol<*>, tree: AccessTree): AccessTreeVariants {
-        val variants = AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
-        states[symbol] = AccessTreeState.Computed(variants)
-        return variants
-    }
-
-    fun markFailed(symbol: FirFunctionSymbol<*>, reason: String) {
-        states[symbol] = AccessTreeState.Failed(reason)
+        return try {
+            val tree = block()
+            if (tree != null) {
+                val variants = AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
+                states[symbol] = AccessTreeState.Computed(variants)
+                variants
+            } else {
+                states[symbol] = AccessTreeState.Failed(
+                    "Function ${symbol.callableId} body produced no access tree",
+                )
+                null
+            }
+        } catch (e: Exception) {
+            states[symbol] = AccessTreeState.Failed(
+                "Analysis failed for ${symbol.callableId}: ${e.message}",
+            )
+            throw e
+        }
     }
 
     fun get(symbol: FirFunctionSymbol<*>): AccessTreeResult {
