@@ -3,12 +3,19 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.buildconfig)
     `java-test-fixtures`
     `maven-publish`
 }
 
 group = "org.jetbrains.kotlin.mhp"
-version = "1.0-SNAPSHOT"
+version = property("mhpVersion") as String
+
+buildConfig {
+    packageName("org.jetbrains.kotlin.mhp")
+    buildConfigField("String", "MHP_PLUGIN_VERSION", "\"${project.version}\"")
+}
 
 publishing {
     publications {
@@ -33,6 +40,7 @@ val testArtifacts: Configuration by configurations.creating
 dependencies {
     compileOnly(libs.kotlin.compiler)
     compileOnly(libs.kotlin.stdlib)
+    implementation(libs.kotlinx.serialization.json)
 
     // Test fixtures (shared test infrastructure)
     testFixturesApi(libs.kotlin.compiler)
