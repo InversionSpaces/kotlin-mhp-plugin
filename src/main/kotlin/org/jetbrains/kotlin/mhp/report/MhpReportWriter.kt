@@ -25,6 +25,11 @@ private fun JsonBuilder.write(report: MhpReport) {
             obj { write(finding) }
         }
     }
+    "warnings" array {
+        for (warning in report.warnings) {
+            obj { write(warning) }
+        }
+    }
     "summary" obj { write(report.summary) }
 }
 
@@ -90,8 +95,15 @@ private fun JsonBuilder.write(context: ContextInfo) {
     "rendered" string context.rendered
 }
 
+private fun JsonBuilder.write(warning: MhpWarning) {
+    "key" string warning.key
+    "detail" string warning.detail
+    "functionFqName" string warning.functionFqName
+}
+
 private fun JsonBuilder.write(summary: MhpSummary) {
     "totalFindings" int summary.totalFindings
+    "totalWarnings" int summary.totalWarnings
     "functionsAnalyzed" int summary.functionsAnalyzed
     "functionsSkipped" int summary.functionsSkipped
     "functionsFailed" int summary.functionsFailed

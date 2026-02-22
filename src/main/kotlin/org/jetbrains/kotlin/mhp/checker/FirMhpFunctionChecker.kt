@@ -54,7 +54,7 @@ class FirMhpFunctionChecker(
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkImpl(declaration: FirSimpleFunction, fqName: String, name: String) {
         val collector = context.session.mhpFindingsCollector
-        val visitor = UsageBuildingVisitor(context, messageCollector)
+        val visitor = UsageBuildingVisitor(context, messageCollector, fqName)
 
         val body = declaration.body
         if (body == null) {

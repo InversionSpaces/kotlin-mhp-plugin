@@ -45,8 +45,10 @@ def main():
     total_skipped = 0
     total_failed = 0
     total_findings = 0
+    total_warnings = 0
     findings_by_rule: dict[str, int] = {}
     failures_by_key: dict[str, int] = {}
+    warnings_by_key: dict[str, list[str]] = {}
     no_arg_details: dict[str, list[str]] = {}
 
     reports_loaded = 0
@@ -63,10 +65,18 @@ def main():
         total_skipped += summary.get("functionsSkipped", 0)
         total_failed += summary.get("functionsFailed", 0)
         total_findings += summary.get("totalFindings", 0)
+        total_warnings += summary.get("totalWarnings", 0)
 
         for finding in data.get("findings", []):
             rule = finding.get("ruleId", "UNKNOWN")
             findings_by_rule[rule] = findings_by_rule.get(rule, 0) + 1
+
+        for warning in data.get("warnings", []):
+            key = warning.get("key", "UNKNOWN")
+            fq = warning.get("functionFqName", "")
+            detail = warning.get("detail", "")
+            label = f"{detail} in {fq}" if fq else detail
+            warnings_by_key.setdefault(key, []).append(label)
 
         for fq_name, info in data.get("functions", {}).items():
             if info.get("status") == "failed":
@@ -90,6 +100,7 @@ def main():
     print(f"  Functions skipped:   {total_skipped}")
     print(f"  Functions failed:    {total_failed}")
     print(f"  Total findings:      {total_findings}")
+    print(f"  Total warnings:      {total_warnings}")
 
     if findings_by_rule:
         print()
@@ -104,6 +115,16 @@ def main():
         print("-" * 40)
         for key, count in sorted(failures_by_key.items(), key=lambda x: -x[1]):
             print(f"  {key}: {count}")
+
+    if warnings_by_key:
+        print()
+        print("Warnings by key")
+        print("-" * 40)
+        for key, details in sorted(warnings_by_key.items(), key=lambda x: -len(x[1])):
+            print(f"  {key} ({len(details)}):")
+            top = sorted(set(details))[:100]
+            for d in top:
+                print(f"    {d}")
 
     if no_arg_details:
         print()

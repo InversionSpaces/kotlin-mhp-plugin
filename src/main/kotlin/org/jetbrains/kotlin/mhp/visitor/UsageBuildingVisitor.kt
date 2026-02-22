@@ -1,6 +1,5 @@
 package org.jetbrains.kotlin.mhp.visitor
 
-import org.jetbrains.kotlin.mhp.mhpError
 import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessTreeVariants
@@ -11,6 +10,7 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.orEmpty
 import org.jetbrains.kotlin.mhp.services.MhpAccessTreeStorage.AccessTreeResult
 import org.jetbrains.kotlin.mhp.services.mhpAccessTreeStorage
+import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -47,7 +47,10 @@ import org.jetbrains.kotlin.fir.visitors.FirVisitor
 class UsageBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
+    functionFqName: String,
 ) : FirVisitor<AccessTree?, Unit>() {
+    private var currentFunctionFqName: String = functionFqName
+
     private fun FirElement.toLambdaCallTree(): AccessTree? = accept(this@UsageBuildingVisitor, Unit)
 
     override fun visitElement(
@@ -98,7 +101,7 @@ class UsageBuildingVisitor(
 
         if (call is FirImplicitInvokeCall) {
             val args = call.arguments.map {
-                it.toArgumentValue() ?: mhpError("IMPLICIT_INVOKE_NO_ARGUMENT_VALUE", it.render())
+                it.toArgumentValue()
             }
 
             val symbol = call.dispatchReceiver?.toValueSymbol()
@@ -152,7 +155,7 @@ class UsageBuildingVisitor(
 
     private fun FirFunctionCall.buildInliningSources(): Map<ValueSymbol, KtSourceElement> = buildMap {
         fun addSource(argExpr: FirExpression) {
-            val argValue = argExpr.toArgumentValue() ?: return
+            val argValue = argExpr.toArgumentValue()
             if (argValue !is ArgumentValue.Reference) return
             val source = argExpr.source ?: return
             put(argValue.symbol, source)
@@ -165,28 +168,9 @@ class UsageBuildingVisitor(
 
     private fun synthesizeAccess(call: FirFunctionCall): AccessTree {
         val args = buildList {
-            call.extensionReceiver?.let {
-                val arg = it.toArgumentValue()
-                if (arg != null) add(arg)
-                else messageCollector.report(
-                    CompilerMessageSeverity.LOGGING,
-                    "Failed to get argument value for extension receiver ${it.render()}"
-                )
-            }
-            call.dispatchReceiver?.let {
-                val arg = it.toArgumentValue()
-                if (arg != null) add(arg)
-                else messageCollector.report(
-                    CompilerMessageSeverity.LOGGING, "Failed to get argument value for dispatch receiver ${it.render()}"
-                )
-            }
-            call.arguments.forEach {
-                val arg = it.toArgumentValue()
-                if (arg != null) add(arg)
-                else messageCollector.report(
-                    CompilerMessageSeverity.LOGGING, "Failed to get argument value for argument ${it.render()}"
-                )
-            }
+            call.extensionReceiver?.let { add(it.toArgumentValue()) }
+            call.dispatchReceiver?.let { add(it.toArgumentValue()) }
+            call.arguments.forEach { add(it.toArgumentValue()) }
         }
 
         return AccessTree.access(args)
@@ -202,11 +186,7 @@ class UsageBuildingVisitor(
             val mapping = mhpRequireNotNull(resolvedArgumentMapping, "NO_RESOLVED_ARGUMENT_MAPPING")
 
             mapping.forEach { (arg, param) ->
-                val argValue = mhpRequireNotNull(arg.toArgumentValue(), "NO_ARGUMENT_VALUE") {
-                    arg.render()
-                }
-
-                put(param.symbol, argValue)
+                put(param.symbol, arg.toArgumentValue())
             }
         }
 
@@ -216,12 +196,7 @@ class UsageBuildingVisitor(
                     callee.receiverParameterSymbol,
                     "NO_RECEIVER_PARAMETER",
                 ) { callee.callableId.toString() }
-                val arg = mhpRequireNotNull(
-                    receiver.toArgumentValue(),
-                    "NO_EXTENSION_RECEIVER_VALUE",
-                ) { receiver.render() }
-
-                put(receiverSymbol, arg)
+                put(receiverSymbol, receiver.toArgumentValue())
             }
         }
 
@@ -235,12 +210,7 @@ class UsageBuildingVisitor(
                     classTag.toClassSymbol(context.session),
                     "UNRESOLVED_CLASS_SYMBOL",
                 ) { callee.callableId.toString() }
-                val arg = mhpRequireNotNull(
-                    receiver.toArgumentValue(),
-                    "NO_DISPATCH_RECEIVER_VALUE",
-                ) { receiver.render() }
-
-                put(classSymbol, arg)
+                put(classSymbol, receiver.toArgumentValue())
             }
         }
 
@@ -260,14 +230,14 @@ class UsageBuildingVisitor(
     private fun FirExpression.toValueSymbol(): ValueSymbol? =
         (toArgumentValue() as? ArgumentValue.Reference)?.symbol
 
-    private fun FirExpression.toArgumentValue(): ArgumentValue? = when (val unwrapped = unwrapExpression()) {
+    private fun FirExpression.toArgumentValue(): ArgumentValue = when (val unwrapped = unwrapExpression()) {
         is FirThisReceiverExpression -> {
             val boundSymbol = mhpRequireNotNull(
                 unwrapped.calleeReference.boundSymbol,
                 "NO_BOUND_SYMBOL",
             ) { render() }
 
-            ArgumentValue.fromSymbol(boundSymbol)
+            ArgumentValue.fromSymbol(boundSymbol) ?: logUnhandled("this receiver", render())
         }
 
         is FirPropertyAccessExpression -> {
@@ -281,8 +251,10 @@ class UsageBuildingVisitor(
                     val prop =
                         if (receiver == null) ValueSymbol.rootProperty(symbol)
                         else {
-                            val rootArg = receiver.toArgumentValue() ?: return null
-                            val root = (rootArg as? ArgumentValue.Reference)?.symbol ?: return null
+                            val rootArg = receiver.toArgumentValue()
+                            if (rootArg is ArgumentValue.Unhandled) return rootArg
+                            val root = (rootArg as? ArgumentValue.Reference)?.symbol
+                                ?: return logUnhandled("property receiver", render())
 
                             ValueSymbol.Property(root, symbol)
                         }
@@ -291,12 +263,12 @@ class UsageBuildingVisitor(
                 }
 
                 is FirValueParameterSymbol -> ArgumentValue.Reference(ValueSymbol.Value(symbol))
-                else -> null
+                else -> logUnhandled("property access", render())
             }
         }
 
         is FirResolvedQualifier -> {
-            val classSymbol = unwrapped.symbol ?: return null
+            val classSymbol = unwrapped.symbol ?: return logUnhandled("resolved qualifier", render())
 
             ArgumentValue.Reference(ValueSymbol.ClassRef(classSymbol))
         }
@@ -332,7 +304,21 @@ class UsageBuildingVisitor(
 
         is FirLiteralExpression -> ArgumentValue.Irrelevant
 
-        else -> null
+        else -> logUnhandled("expression", render())
+    }
+
+    private fun logUnhandled(kind: String, rendered: String): ArgumentValue.Unhandled {
+        messageCollector.report(
+            CompilerMessageSeverity.WARNING,
+            "Unhandled $kind: $rendered",
+        )
+        context.session.mhpFindingsCollector.addWarning(
+            functionFqName = currentFunctionFqName,
+            key = "UNHANDLED_ARGUMENT_VALUE",
+            detail = "$kind: $rendered",
+        )
+
+        return ArgumentValue.Unhandled
     }
 
     private fun analyzeFunction(
@@ -340,9 +326,14 @@ class UsageBuildingVisitor(
         body: FirBlock,
     ): AccessTreeVariants? {
         val storage = context.session.mhpAccessTreeStorage
-
-        return storage.computing(symbol) {
-            body.toLambdaCallTree()
+        val previousFqName = currentFunctionFqName
+        currentFunctionFqName = symbol.callableId.toString()
+        try {
+            return storage.computing(symbol) {
+                body.toLambdaCallTree()
+            }
+        } finally {
+            currentFunctionFqName = previousFqName
         }
     }
 

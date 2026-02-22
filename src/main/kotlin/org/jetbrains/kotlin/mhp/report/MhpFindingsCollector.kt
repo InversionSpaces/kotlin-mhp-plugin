@@ -9,6 +9,7 @@ class MhpFindingsCollector {
     private val pluginVersion: String = BuildConfig.MHP_PLUGIN_VERSION
 
     private val findings = mutableListOf<MhpFinding>()
+    private val warnings = mutableListOf<MhpWarning>()
     private val functions = mutableMapOf<String, FunctionInfo>()
     private var functionsAnalyzed = 0
     private var functionsSkipped = 0
@@ -17,6 +18,11 @@ class MhpFindingsCollector {
     @Synchronized
     fun addFinding(finding: MhpFinding) {
         findings.add(finding)
+    }
+
+    @Synchronized
+    fun addWarning(functionFqName: String, key: String, detail: String) {
+        warnings.add(MhpWarning(key = key, detail = detail, functionFqName = functionFqName))
     }
 
     @Synchronized
@@ -70,8 +76,10 @@ class MhpFindingsCollector {
             analysisTimestamp = timestamp,
             functions = functions.toMap(),
             findings = findings.toList(),
+            warnings = warnings.toList(),
             summary = MhpSummary(
                 totalFindings = findings.size,
+                totalWarnings = warnings.size,
                 functionsAnalyzed = functionsAnalyzed,
                 functionsSkipped = functionsSkipped,
                 functionsFailed = functionsFailed,

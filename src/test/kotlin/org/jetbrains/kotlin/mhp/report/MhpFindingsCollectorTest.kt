@@ -12,11 +12,13 @@ class MhpFindingsCollectorTest {
         assertEquals("1.0", report.version)
         assertEquals("kotlin-mhp-plugin", report.tool.name)
         assertEquals(0, report.summary.totalFindings)
+        assertEquals(0, report.summary.totalWarnings)
         assertEquals(0, report.summary.functionsAnalyzed)
         assertEquals(0, report.summary.functionsSkipped)
         assertEquals(0, report.summary.functionsFailed)
         assertEquals(emptyMap(), report.functions)
         assertEquals(emptyList(), report.findings)
+        assertEquals(emptyList(), report.warnings)
     }
 
     @Test
@@ -125,6 +127,20 @@ class MhpFindingsCollectorTest {
 
         assertEquals(3, report.summary.totalFindings)
         assertEquals(3, report.findings.size)
+    }
+
+    @Test
+    fun testAddWarning() {
+        val collector = MhpFindingsCollector()
+        collector.addWarning("com.example.test", "UNHANDLED_ARGUMENT_VALUE", "expression: foo()")
+        collector.addWarning("com.example.test", "UNHANDLED_ARGUMENT_VALUE", "property access: bar")
+        val report = collector.buildReport()
+
+        assertEquals(2, report.summary.totalWarnings)
+        assertEquals(2, report.warnings.size)
+        assertEquals("UNHANDLED_ARGUMENT_VALUE", report.warnings[0].key)
+        assertEquals("expression: foo()", report.warnings[0].detail)
+        assertEquals("com.example.test", report.warnings[0].functionFqName)
     }
 
     private fun createTestFinding(variableName: String, functionFqName: String): MhpFinding =

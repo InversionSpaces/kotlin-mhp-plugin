@@ -6,6 +6,7 @@ data class MhpReport(
     val analysisTimestamp: String,
     val functions: Map<String, FunctionInfo>,
     val findings: List<MhpFinding>,
+    val warnings: List<MhpWarning>,
     val summary: MhpSummary,
 )
 
@@ -67,8 +68,15 @@ data class ContextInfo(
     val rendered: String,
 )
 
+data class MhpWarning(
+    val key: String,
+    val detail: String,
+    val functionFqName: String,
+)
+
 data class MhpSummary(
     val totalFindings: Int,
+    val totalWarnings: Int,
     val functionsAnalyzed: Int,
     val functionsSkipped: Int,
     val functionsFailed: Int,

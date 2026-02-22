@@ -22,8 +22,10 @@ class MhpReportWriterTest {
             analysisTimestamp = "2026-02-19T12:00:00Z",
             functions = emptyMap(),
             findings = emptyList(),
+            warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
+                totalWarnings = 0,
                 functionsAnalyzed = 0,
                 functionsSkipped = 0,
                 functionsFailed = 0,
@@ -85,8 +87,10 @@ class MhpReportWriterTest {
                     ),
                 ),
             ),
+            warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 1,
+                totalWarnings = 0,
                 functionsAnalyzed = 1,
                 functionsSkipped = 0,
                 functionsFailed = 0,
@@ -142,8 +146,10 @@ class MhpReportWriterTest {
                 ),
             ),
             findings = emptyList(),
+            warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
+                totalWarnings = 0,
                 functionsAnalyzed = 0,
                 functionsSkipped = 1,
                 functionsFailed = 0,
@@ -177,8 +183,10 @@ class MhpReportWriterTest {
             analysisTimestamp = "2026-02-19T12:00:00Z",
             functions = emptyMap(),
             findings = emptyList(),
+            warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
+                totalWarnings = 0,
                 functionsAnalyzed = 0,
                 functionsSkipped = 0,
                 functionsFailed = 0,
