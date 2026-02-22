@@ -24,18 +24,14 @@ class MhpCompilerPluginRegistrar : CompilerPluginRegistrar() {
             CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE
         )
 
+        val collector = MhpFindingsCollector()
+
         val reportFilePath = configuration.get(MhpConfigurationKeys.REPORT_FILE)
-        val collector = if (reportFilePath != null)
-            MhpFindingsCollector().also {
-                IrGenerationExtension.registerExtension(
-                    MhpReportFlusher(
-                        it,
-                        File(reportFilePath),
-                        messageCollector
-                    )
-                )
-            }
-        else null
+        if (reportFilePath != null) {
+            IrGenerationExtension.registerExtension(
+                MhpReportFlusher(collector, File(reportFilePath), messageCollector)
+            )
+        }
 
         FirExtensionRegistrarAdapter.registerExtension(
             FirMhpExtensionRegistrar(messageCollector, collector)

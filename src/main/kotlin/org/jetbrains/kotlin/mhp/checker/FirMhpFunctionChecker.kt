@@ -11,10 +11,10 @@ import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.ContextInfo
 import org.jetbrains.kotlin.mhp.report.LocationInfo
 import org.jetbrains.kotlin.mhp.report.MhpFinding
-import org.jetbrains.kotlin.mhp.report.MhpFindingsCollector
 import org.jetbrains.kotlin.mhp.report.ScopeInfo
 import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
+import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.UsageBuildingVisitor
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -29,16 +29,16 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 
 class FirMhpFunctionChecker(
     private val messageCollector: MessageCollector,
-    private val collector: MhpFindingsCollector?,
 ) : FirSimpleFunctionChecker(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirSimpleFunction) {
+        val collector = context.session.mhpFindingsCollector
         val fqName = declaration.symbol.callableId.toString()
         val name = declaration.symbol.callableId.callableName.asString()
         try {
             checkImpl(declaration, fqName, name)
         } catch (e: MhpAnalysisException) {
-            collector?.addFunctionFailed(fqName, name, e.key, e.detail)
+            collector.addFunctionFailed(fqName, name, e.key, e.detail)
             val source = declaration.source
             if (source != null) {
                 reporter.reportOn(source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
@@ -53,11 +53,12 @@ class FirMhpFunctionChecker(
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkImpl(declaration: FirSimpleFunction, fqName: String, name: String) {
+        val collector = context.session.mhpFindingsCollector
         val visitor = UsageBuildingVisitor(context, messageCollector)
 
         val body = declaration.body
         if (body == null) {
-            collector?.addFunctionSkipped(fqName, name, "no body")
+            collector.addFunctionSkipped(fqName, name, "no body")
             messageCollector.report(
                 CompilerMessageSeverity.LOGGING,
                 "Function ${declaration.symbol.callableId} has no body, skipping"
@@ -68,13 +69,13 @@ class FirMhpFunctionChecker(
         val tree = visitor.getAccessTree(declaration.symbol, body)
 
         if (tree == null) {
-            collector?.addFunctionSkipped(fqName, name, "access tree construction returned null")
+            collector.addFunctionSkipped(fqName, name, "access tree construction returned null")
             return
         }
 
         val mhp = tree.mhpAnalyze()
 
-        collector?.addFunctionAnalyzed(fqName, name, tree.render())
+        collector.addFunctionAnalyzed(fqName, name, tree.render())
 
         val results = mhp.mhp.filter { (left, right) ->
             left.scope == right.scope &&
@@ -96,9 +97,7 @@ class FirMhpFunctionChecker(
                 right.context.describe()
             )
 
-            if (collector != null) {
-                collectFinding(fqName, left, right)
-            }
+            collectFinding(fqName, left, right)
         }
     }
 
@@ -117,7 +116,7 @@ class FirMhpFunctionChecker(
             first = buildAccessInfo(left),
             second = buildAccessInfo(right),
         )
-        collector?.addFinding(finding)
+        context.session.mhpFindingsCollector.addFinding(finding)
     }
 
     @OptIn(SymbolInternals::class)
