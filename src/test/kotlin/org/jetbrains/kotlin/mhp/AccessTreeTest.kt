@@ -195,6 +195,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/call/callableRefUnbound.kt")
     }
 
+    @Test
+    fun testCallableRefImplicitThis() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefImplicitThis.kt")
+    }
+
     // local
 
     @Test

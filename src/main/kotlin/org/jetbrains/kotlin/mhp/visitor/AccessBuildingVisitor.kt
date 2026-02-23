@@ -497,7 +497,14 @@ class AccessBuildingVisitor(
             return VisitResult.unhandled(receiverTree)
         }
 
-        val dispatchValue = dispatchResult?.second?.value
+        val dispatchValue = dispatchResult?.second?.value ?: run {
+            // ::method inside a class - no explicit receiver means implicit this
+            if (callableReferenceAccess.explicitReceiver == null) {
+                val classTag = calleeSymbol.containingClassLookupTag()
+                val classSymbol = classTag?.toClassLikeSymbol(context.session)
+                classSymbol?.let { ArgumentValue.Reference(ValueSymbol.ClassThis(it)) }
+            } else null
+        }
         val extensionValue = extensionResult?.second?.value
 
         val trees = getComputedOr(calleeSymbol) {
