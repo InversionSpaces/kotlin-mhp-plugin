@@ -369,6 +369,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testVarAssignmentProperty() {
+        runTest("src/test/resources/testData/accessTree/expression/varAssignmentProperty.kt")
+    }
+
+    @Test
     fun testCallAsArgument() {
         runTest("src/test/resources/testData/accessTree/expression/callAsArgument.kt")
     }

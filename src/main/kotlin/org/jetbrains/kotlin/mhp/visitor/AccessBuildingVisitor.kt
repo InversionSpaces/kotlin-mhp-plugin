@@ -212,7 +212,12 @@ class AccessBuildingVisitor(
     override fun visitVariableAssignment(
         variableAssignment: FirVariableAssignment,
         data: Unit,
-    ): VisitResult = VisitResult.statement(variableAssignment.rValue.toVisitResult().tree)
+    ): VisitResult {
+        val lValueResult = variableAssignment.lValue.toExpressionResult()
+        val rValueResult = variableAssignment.rValue.toVisitResult()
+        val writeTree = AccessTree.access(listOf(lValueResult.value))
+        return VisitResult.statement(AccessTree.seq(listOf(lValueResult.tree, rValueResult.tree, writeTree)))
+    }
 
     // endregion
 

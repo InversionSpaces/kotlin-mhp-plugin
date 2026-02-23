@@ -1,0 +1,5 @@
+(scope scope-0
+  (launch scope-0
+    (access obj.value)
+  )
+)
