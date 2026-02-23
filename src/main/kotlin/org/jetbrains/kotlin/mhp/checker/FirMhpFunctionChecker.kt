@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.mhp.report.ScopeInfo
 import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
-import org.jetbrains.kotlin.mhp.visitor.UsageBuildingVisitor
+import org.jetbrains.kotlin.mhp.visitor.AccessBuildingVisitor
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -54,7 +54,7 @@ class FirMhpFunctionChecker(
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkImpl(declaration: FirSimpleFunction, fqName: String, name: String) {
         val collector = context.session.mhpFindingsCollector
-        val visitor = UsageBuildingVisitor(context, messageCollector, fqName)
+        val visitor = AccessBuildingVisitor(context, messageCollector, fqName)
 
         val body = declaration.body
         if (body == null) {
@@ -151,6 +151,7 @@ class FirMhpFunctionChecker(
             is CoroutineScope.Current -> "current"
             is CoroutineScope.Defined -> "defined"
             is CoroutineScope.Reference -> "reference"
+            is CoroutineScope.Unknown -> "unknown"
         }
         return ScopeInfo(kind = kind, rendered = scope.render())
     }

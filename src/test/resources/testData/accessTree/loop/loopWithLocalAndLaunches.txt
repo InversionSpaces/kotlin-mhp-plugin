@@ -2,14 +2,19 @@
   (repeat
     (locals i list
       (seq
-        (launch scope-0
-          (meta list
-            (access list)
-          )
+        (meta <iterator>
+          (access <iterator>)
         )
-        (launch scope-0
-          (meta list
-            (access list)
+        (seq
+          (launch scope-0
+            (meta list
+              (access list)
+            )
+          )
+          (launch scope-0
+            (meta list
+              (access list)
+            )
           )
         )
       )

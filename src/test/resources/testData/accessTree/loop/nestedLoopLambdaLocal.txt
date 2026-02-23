@@ -2,9 +2,14 @@
   (locals shared
     (repeat
       (locals i
-        (launch scope-0
-          (meta shared
-            (access shared)
+        (seq
+          (meta <iterator>
+            (access <iterator>)
+          )
+          (launch scope-0
+            (meta shared
+              (access shared)
+            )
           )
         )
       )

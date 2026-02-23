@@ -94,6 +94,7 @@ class SExprSerializer {
         is CoroutineScope.Current -> "current"
         is CoroutineScope.Defined -> scopeName(scope.id)
         is CoroutineScope.Reference -> "param:${serializeValueSymbol(scope.symbol)}"
+        is CoroutineScope.Unknown -> "unknown-scope"
     }
 
     private fun serializeContext(ctx: CoroutineContext): String = when (ctx) {

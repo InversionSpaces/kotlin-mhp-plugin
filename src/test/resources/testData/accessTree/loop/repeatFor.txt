@@ -1,7 +1,12 @@
 (repeat
   (locals i
-    (meta list
-      (access list)
+    (seq
+      (meta <iterator>
+        (access <iterator>)
+      )
+      (meta list
+        (access list)
+      )
     )
   )
 )

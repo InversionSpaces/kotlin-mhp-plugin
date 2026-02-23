@@ -305,4 +305,26 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     fun testClassMethodLambdaProperty() {
         runTest("src/test/resources/testData/accessTree/classMethod/classMethodLambdaProperty.kt")
     }
+
+    // expression
+
+    @Test
+    fun testVarInitializer() {
+        runTest("src/test/resources/testData/accessTree/expression/varInitializer.kt")
+    }
+
+    @Test
+    fun testVarAssignment() {
+        runTest("src/test/resources/testData/accessTree/expression/varAssignment.kt")
+    }
+
+    @Test
+    fun testCallAsArgument() {
+        runTest("src/test/resources/testData/accessTree/expression/callAsArgument.kt")
+    }
+
+    @Test
+    fun testTryCatchLaunch() {
+        runTest("src/test/resources/testData/accessTree/expression/tryCatchLaunch.kt")
+    }
 }
