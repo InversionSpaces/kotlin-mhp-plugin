@@ -200,6 +200,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/call/callableRefImplicitThis.kt")
     }
 
+    @Test
+    fun testCallableRefConstructor() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefConstructor.kt")
+    }
+
     // local
 
     @Test
@@ -376,6 +381,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     @Test
     fun testVarAssignmentProperty() {
         runTest("src/test/resources/testData/accessTree/expression/varAssignmentProperty.kt")
+    }
+
+    @Test
+    fun testConstructorCall() {
+        runTest("src/test/resources/testData/accessTree/expression/constructorCall.kt")
     }
 
     @Test

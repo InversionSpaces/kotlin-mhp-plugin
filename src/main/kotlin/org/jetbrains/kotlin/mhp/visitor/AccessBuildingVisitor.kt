@@ -66,6 +66,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
@@ -249,6 +250,10 @@ class AccessBuildingVisitor(
             functionCall.calleeReference.toResolvedFunctionSymbol(),
             "NO_RESOLVED_CALLEE",
         )
+
+        if (callee is FirConstructorSymbol) {
+            return VisitResult.unhandled(AccessTree.seq(callArgs.allArgTrees))
+        }
 
         val trees = getComputedOr(callee) {
             val body = callee.fir.body
@@ -493,7 +498,7 @@ class AccessBuildingVisitor(
 
         val calleeSymbol = callableReferenceAccess.toResolvedCallableSymbol()
 
-        if (calleeSymbol !is FirFunctionSymbol<*>) {
+        if (calleeSymbol !is FirFunctionSymbol<*> || calleeSymbol is FirConstructorSymbol) {
             return VisitResult.unhandled(receiverTree)
         }
 
