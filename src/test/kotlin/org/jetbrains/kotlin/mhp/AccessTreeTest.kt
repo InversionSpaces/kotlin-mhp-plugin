@@ -156,6 +156,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testChainedCall() {
+        runTest("src/test/resources/testData/accessTree/call/chainedCall.kt")
+    }
+
+    @Test
     fun testCallableRefInvokerBound() {
         runTest("src/test/resources/testData/accessTree/call/callableRefInvokerBound.kt")
     }

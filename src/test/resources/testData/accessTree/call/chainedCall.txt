@@ -1,0 +1,17 @@
+(seq
+  (meta a b
+    (seq
+      (meta a
+        (access a)
+      )
+      (meta b
+        (access b)
+      )
+    )
+  )
+  (meta extra
+    (meta extra
+      (access extra)
+    )
+  )
+)

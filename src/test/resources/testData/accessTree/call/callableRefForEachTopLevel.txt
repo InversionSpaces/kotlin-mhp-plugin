@@ -1,1 +1,3 @@
-(empty)
+(meta list
+  (access list)
+)

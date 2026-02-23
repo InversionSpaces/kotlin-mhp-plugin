@@ -228,7 +228,7 @@ class AccessBuildingVisitor(
             AccessTree.invoke(it, callArgs.argValues)
         } ?: AccessTree.access(callArgs.argValues)
         val meta = AccessTree.meta(child, callArgs.inliningSources)
-        val result = AccessTree.seq(callArgs.argTrees + listOf(meta))
+        val result = AccessTree.seq(callArgs.allArgTrees + listOf(meta))
 
         return VisitResult.unhandled(result)
     }
@@ -274,7 +274,7 @@ class AccessBuildingVisitor(
 
         val calleeTree = AccessTree.meta(locationTree, callArgs.inliningSources)
 
-        val resultTree = AccessTree.seq(callArgs.argTrees + listOf(calleeTree))
+        val resultTree = AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
 
         return VisitResult.unhandled(resultTree)
     }
@@ -608,8 +608,12 @@ class AccessBuildingVisitor(
             argResults.map { it.second.value }
         }
 
-        val argTrees: List<AccessTree> by lazy {
-            argResults.map { it.second.tree }
+        val allArgTrees: List<AccessTree> by lazy {
+            buildList {
+                extensionResult?.let { add(it.second.tree) }
+                dispatchResult?.let { add(it.second.tree) }
+                argResults.forEach { add(it.second.tree) }
+            }
         }
 
         val extensionValue: ArgumentValue? by lazy {
