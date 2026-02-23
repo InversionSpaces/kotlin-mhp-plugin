@@ -1,0 +1,3 @@
+(meta obj.data
+  (access obj.data)
+)

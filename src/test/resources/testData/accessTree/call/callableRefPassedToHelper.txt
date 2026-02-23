@@ -1,0 +1,18 @@
+(meta list
+  (seq
+    (meta list
+      (meta list
+        (meta list
+          (access list)
+        )
+      )
+    )
+    (meta list
+      (meta list
+        (meta list
+          (access list)
+        )
+      )
+    )
+  )
+)

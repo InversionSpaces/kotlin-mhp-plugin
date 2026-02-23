@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
+import org.jetbrains.kotlin.fir.expressions.FirAnonymousObjectExpression
 import org.jetbrains.kotlin.fir.expressions.FirBlock
 import org.jetbrains.kotlin.fir.expressions.FirBooleanOperatorExpression
 import org.jetbrains.kotlin.fir.expressions.FirCallableReferenceAccess
@@ -32,6 +33,7 @@ import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
 import org.jetbrains.kotlin.fir.expressions.FirIncrementDecrementExpression
+import org.jetbrains.kotlin.fir.expressions.FirIntegerLiteralOperatorCall
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirLoop
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
@@ -40,11 +42,13 @@ import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
 import org.jetbrains.kotlin.fir.expressions.FirSafeCallExpression
 import org.jetbrains.kotlin.fir.expressions.FirSamConversionExpression
 import org.jetbrains.kotlin.fir.expressions.FirSmartCastExpression
+import org.jetbrains.kotlin.fir.expressions.FirSpreadArgumentExpression
 import org.jetbrains.kotlin.fir.expressions.FirStringConcatenationCall
 import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
 import org.jetbrains.kotlin.fir.expressions.FirThrowExpression
 import org.jetbrains.kotlin.fir.expressions.FirTryExpression
 import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
+import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.expressions.FirVariableAssignment
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhileLoop
@@ -75,20 +79,27 @@ class AccessBuildingVisitor(
 
     private fun FirElement.toVisitResult(): VisitResult = accept(this@AccessBuildingVisitor, Unit)
 
-    private fun FirExpression.toExpressionResult(): ExpressionResult =
-        toVisitResult() as ExpressionResult
+    private fun FirExpression.toExpressionResult(): ExpressionResult {
+        val res = toVisitResult()
+        return res as ExpressionResult
+    }
 
     // region Fallback
 
     override fun visitElement(
         element: FirElement,
         data: Unit,
-    ): VisitResult = VisitResult.empty
+    ): VisitResult = when (element) {
+        is FirExpression -> visitExpression(element, data)
+        else -> VisitResult.empty
+    }
 
     override fun visitExpression(
         expression: FirExpression,
         data: Unit,
-    ): VisitResult = VisitResult.expression(logUnhandled("expression", expression.render()))
+    ): VisitResult = VisitResult.expression(
+        logUnhandled("expression", expression.render())
+    )
 
     // endregion
 
@@ -114,6 +125,11 @@ class AccessBuildingVisitor(
         data: Unit,
     ): VisitResult = desugaredAssignmentValueReferenceExpression.expressionRef.value.toVisitResult()
 
+    override fun visitSpreadArgumentExpression(
+        spreadArgumentExpression: FirSpreadArgumentExpression,
+        data: Unit,
+    ): VisitResult = spreadArgumentExpression.expression.toVisitResult()
+
     // endregion
 
     // region Statement-level overrides
@@ -124,7 +140,7 @@ class AccessBuildingVisitor(
     ): VisitResult {
         val children = block.statements.map { it.toVisitResult().tree }
 
-        return VisitResult.statement(AccessTree.seq(children))
+        return VisitResult.unhandled(AccessTree.seq(children))
     }
 
     override fun visitWhileLoop(
@@ -160,7 +176,7 @@ class AccessBuildingVisitor(
             AccessTree.locals(branchTree, localsSet)
         }
 
-        return VisitResult.statement(AccessTree.branch(branches))
+        return VisitResult.unhandled(AccessTree.branch(branches))
     }
 
     override fun visitReturnExpression(
@@ -253,7 +269,7 @@ class AccessBuildingVisitor(
         val parameterSubstitution = getParameterSubstitution(functionCall, callArgs)
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
 
-        val loc = functionCall.getCallSiteLocation()
+        val loc = functionCall.getSourceLocation()
         val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
         val calleeTree = AccessTree.meta(locationTree, callArgs.inliningSources)
@@ -362,8 +378,19 @@ class AccessBuildingVisitor(
         return VisitResult.expression(ArgumentValue.Tree(localsTree, args))
     }
 
+    // TODO: handle anonymous object init blocks and property initializers
+    override fun visitAnonymousObjectExpression(
+        anonymousObjectExpression: FirAnonymousObjectExpression,
+        data: Unit,
+    ): VisitResult = VisitResult.unhandled()
+
     override fun visitLiteralExpression(
         literalExpression: FirLiteralExpression,
+        data: Unit,
+    ): VisitResult = VisitResult.irrelevant()
+
+    override fun visitIntegerLiteralOperatorCall(
+        integerLiteralOperatorCall: FirIntegerLiteralOperatorCall,
         data: Unit,
     ): VisitResult = VisitResult.irrelevant()
 
@@ -442,10 +469,86 @@ class AccessBuildingVisitor(
         return VisitResult.irrelevant(tree)
     }
 
+    @OptIn(SymbolInternals::class)
     override fun visitCallableReferenceAccess(
         callableReferenceAccess: FirCallableReferenceAccess,
         data: Unit,
-    ): VisitResult = VisitResult.irrelevant()
+    ): VisitResult {
+        val dispatchResult = callableReferenceAccess.dispatchReceiver?.let {
+            it to it.toExpressionResult()
+        }
+        val extensionResult = callableReferenceAccess.extensionReceiver?.let {
+            it to it.toExpressionResult()
+        }
+        val receiverTrees = listOfNotNull(
+            dispatchResult?.second?.tree,
+            extensionResult?.second?.tree,
+        )
+        val receiverTree = AccessTree.seq(receiverTrees)
+
+        val calleeSymbol = callableReferenceAccess.toResolvedCallableSymbol()
+
+        if (calleeSymbol !is FirFunctionSymbol<*>) {
+            return VisitResult.unhandled(receiverTree)
+        }
+
+        val dispatchValue = dispatchResult?.second?.value
+        val extensionValue = extensionResult?.second?.value
+
+        val trees = getComputedOr(calleeSymbol) {
+            val body = calleeSymbol.fir.body
+            if (body != null) analyzeFunction(calleeSymbol, body)
+            else {
+                messageCollector.report(
+                    CompilerMessageSeverity.LOGGING,
+                    "Callable reference ${calleeSymbol.callableId} has no body, synthesizing access",
+                )
+                val allValues = buildList {
+                    extensionValue?.let { add(it) }
+                    dispatchValue?.let { add(it) }
+                    calleeSymbol.valueParameterSymbols.forEach {
+                        add(ArgumentValue.Reference(ValueSymbol.Value(it)))
+                    }
+                }
+                AccessTreeVariants.pure(AccessTree.access(allValues))
+            }
+        }
+
+        if (trees == null) {
+            messageCollector.report(
+                CompilerMessageSeverity.LOGGING,
+                "Callable reference to ${calleeSymbol.callableId} has no tree, skipping",
+            )
+            return VisitResult.unhandled(receiverTree)
+        }
+
+        val sub = buildReceiverSubstitution(calleeSymbol, dispatchValue, extensionValue)
+        val substitutedTree = trees.pruned.substituteParameters(sub)
+
+        val loc = callableReferenceAccess.getSourceLocation()
+        val locationTree = substitutedTree.prependScopeLocation(loc)
+
+        val unboundParams = buildList {
+            if (dispatchValue == null) {
+                val classTag = calleeSymbol.containingClassLookupTag()
+                val classSymbol = classTag?.toClassLikeSymbol(context.session)
+                classSymbol?.let { add(ValueSymbol.ClassThis(it)) }
+            }
+            if (extensionValue == null) {
+                calleeSymbol.receiverParameterSymbol?.let {
+                    add(ValueSymbol.Receiver(it))
+                }
+            }
+            calleeSymbol.valueParameterSymbols.forEach {
+                add(ValueSymbol.Value(it))
+            }
+        }
+
+        return VisitResult.expression(
+            receiverTree,
+            ArgumentValue.Tree(locationTree, unboundParams),
+        )
+    }
 
     override fun visitGetClassCall(
         getClassCall: FirGetClassCall,
@@ -472,6 +575,15 @@ class AccessBuildingVisitor(
         val exceptionResult = throwExpression.exception.toVisitResult()
 
         return VisitResult.irrelevant(exceptionResult.tree)
+    }
+
+    override fun visitVarargArgumentsExpression(
+        varargArgumentsExpression: FirVarargArgumentsExpression,
+        data: Unit,
+    ): VisitResult {
+        val trees = varargArgumentsExpression.arguments.map { it.toVisitResult().tree }
+
+        return VisitResult.irrelevant(AccessTree.seq(trees))
     }
 
     override fun visitSamConversionExpression(
@@ -557,20 +669,6 @@ class AccessBuildingVisitor(
         return CallArguments(argResults, extensionResult, dispatchResult)
     }
 
-    private fun synthesizeAccess(
-        argResults: List<Pair<FirExpression, ExpressionResult>>,
-        extensionResult: ExpressionResult?,
-        dispatchResult: ExpressionResult?,
-    ): AccessTree {
-        val args = buildList {
-            extensionResult?.let { add(it.value) }
-            dispatchResult?.let { add(it.value) }
-            argResults.forEach { add(it.second.value) }
-        }
-
-        return AccessTree.access(args)
-    }
-
     private fun getParameterSubstitution(
         call: FirFunctionCall,
         callArgs: CallArguments,
@@ -579,6 +677,8 @@ class AccessBuildingVisitor(
             call.calleeReference.toResolvedFunctionSymbol(),
             "NO_RESOLVED_CALLEE",
         )
+
+        val base = buildReceiverSubstitution(callee, callArgs.dispatchValue, callArgs.extensionValue)
 
         val valueParams = buildMap {
             val mapping = mhpRequireNotNull(
@@ -592,8 +692,16 @@ class AccessBuildingVisitor(
             }
         }
 
+        return Substitution(valueParams, base.receiverParams, base.classThisParams)
+    }
+
+    private fun buildReceiverSubstitution(
+        callee: FirFunctionSymbol<*>,
+        dispatchValue: ArgumentValue?,
+        extensionValue: ArgumentValue?,
+    ): Substitution {
         val receiverParams = buildMap {
-            callArgs.extensionValue?.let {
+            extensionValue?.let {
                 val receiverSymbol = mhpRequireNotNull(
                     callee.receiverParameterSymbol,
                     "NO_RECEIVER_PARAMETER",
@@ -603,7 +711,7 @@ class AccessBuildingVisitor(
         }
 
         val classThisParams = buildMap {
-            callArgs.dispatchValue?.let {
+            dispatchValue?.let {
                 val classTag = mhpRequireNotNull(
                     callee.containingClassLookupTag(),
                     "NO_CONTAINING_CLASS",
@@ -616,12 +724,12 @@ class AccessBuildingVisitor(
             }
         }
 
-        return Substitution(valueParams, receiverParams, classThisParams)
+        return Substitution(emptyMap(), receiverParams, classThisParams)
     }
 
     @OptIn(SymbolInternals::class)
-    private fun FirFunctionCall.getCallSiteLocation(): Location {
-        val source = mhpRequireNotNull(source, "CALL_NO_SOURCE")
+    private fun FirElement.getSourceLocation(): Location {
+        val source = mhpRequireNotNull(source, "NO_SOURCE")
         val fileSymbol = mhpRequireNotNull(context.containingFileSymbol, "NO_CONTAINING_FILE")
         val fileName = fileSymbol.sourceFile?.name ?: "<unknown>"
         val linesMapping = fileSymbol.fir.sourceFileLinesMapping

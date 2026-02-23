@@ -145,6 +145,51 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/call/receiverScopeLaunch.kt")
     }
 
+    @Test
+    fun testCallVararg() {
+        runTest("src/test/resources/testData/accessTree/call/callVararg.kt")
+    }
+
+    @Test
+    fun testCallVarargSpread() {
+        runTest("src/test/resources/testData/accessTree/call/callVarargSpread.kt")
+    }
+
+    @Test
+    fun testCallableRefInvokerBound() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefInvokerBound.kt")
+    }
+
+    @Test
+    fun testCallableRefInvokerTopLevel() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefInvokerTopLevel.kt")
+    }
+
+    @Test
+    fun testCallableRefPassedToHelper() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefPassedToHelper.kt")
+    }
+
+    @Test
+    fun testCallableRefForEachBound() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefForEachBound.kt")
+    }
+
+    @Test
+    fun testCallableRefForEachTopLevel() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefForEachTopLevel.kt")
+    }
+
+    @Test
+    fun testCallableRefAbstract() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefAbstract.kt")
+    }
+
+    @Test
+    fun testCallableRefUnbound() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefUnbound.kt")
+    }
+
     // local
 
     @Test
