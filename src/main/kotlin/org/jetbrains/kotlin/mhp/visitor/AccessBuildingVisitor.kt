@@ -90,17 +90,16 @@ class AccessBuildingVisitor(
     override fun visitElement(
         element: FirElement,
         data: Unit,
-    ): VisitResult = when (element) {
-        is FirExpression -> visitExpression(element, data)
-        else -> VisitResult.empty
+    ): VisitResult {
+        val className = element::class.simpleName ?: "unknown"
+        return if (element is FirExpression) {
+            val arg = logUnhandled("UNHANDLED_EXPRESSION", "expression", className)
+            VisitResult.expression(arg)
+        } else {
+            logUnhandled("UNHANDLED_STATEMENT", "statement", className)
+            VisitResult.empty
+        }
     }
-
-    override fun visitExpression(
-        expression: FirExpression,
-        data: Unit,
-    ): VisitResult = VisitResult.expression(
-        logUnhandled("expression", expression.render())
-    )
 
     // endregion
 
@@ -199,7 +198,8 @@ class AccessBuildingVisitor(
                 add(it.toVisitResult().tree)
             }
         }
-        return VisitResult.statement(AccessTree.seq(trees))
+
+        return VisitResult.unhandled(AccessTree.seq(trees))
     }
 
     override fun visitProperty(
@@ -303,7 +303,7 @@ class AccessBuildingVisitor(
         ) { thisReceiverExpression.render() }
 
         val value = ArgumentValue.fromSymbol(boundSymbol)
-            ?: logUnhandled("this receiver", thisReceiverExpression.render())
+            ?: logUnhandled("UNHANDLED_ARGUMENT_VALUE", "this receiver", thisReceiverExpression.render())
         return VisitResult.expression(value)
     }
 
@@ -332,15 +332,16 @@ class AccessBuildingVisitor(
                         }
 
                         else -> logUnhandled(
+                            "UNHANDLED_ARGUMENT_VALUE",
                             "property receiver",
-                            propertyAccessExpression.render()
+                            propertyAccessExpression.render(),
                         )
                     }
                 }
             }
 
             is FirValueParameterSymbol -> VisitResult.reference(ValueSymbol.Value(symbol))
-            else -> VisitResult.expression(logUnhandled("property access", propertyAccessExpression.render()))
+            else -> VisitResult.expression(logUnhandled("UNHANDLED_ARGUMENT_VALUE", "property access", propertyAccessExpression.render()))
         }
     }
 
@@ -350,7 +351,7 @@ class AccessBuildingVisitor(
     ): VisitResult {
         val classSymbol = resolvedQualifier.symbol
         val value = if (classSymbol == null) {
-            logUnhandled("resolved qualifier", resolvedQualifier.render())
+            logUnhandled("UNHANDLED_ARGUMENT_VALUE", "resolved qualifier", resolvedQualifier.render())
         } else {
             ArgumentValue.Reference(ValueSymbol.ClassRef(classSymbol))
         }
@@ -762,15 +763,15 @@ class AccessBuildingVisitor(
 
     // region Logging
 
-    private fun logUnhandled(kind: String, rendered: String): ArgumentValue.Unhandled {
+    private fun logUnhandled(key: String, kind: String, detail: String): ArgumentValue.Unhandled {
         messageCollector.report(
             CompilerMessageSeverity.WARNING,
-            "Unhandled $kind: $rendered",
+            "Unhandled $kind: $detail",
         )
         context.session.mhpFindingsCollector.addWarning(
             functionFqName = currentFunctionFqName,
-            key = "UNHANDLED_ARGUMENT_VALUE",
-            detail = "$kind: $rendered",
+            key = key,
+            detail = "$kind: $detail",
         )
 
         return ArgumentValue.Unhandled

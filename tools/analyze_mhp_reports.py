@@ -2,6 +2,7 @@
 """Aggregate basic statistics from MHP plugin JSON reports."""
 
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -46,10 +47,13 @@ def main():
     total_failed = 0
     total_findings = 0
     total_warnings = 0
+    total_warnings_test = 0
+    total_warnings_nontest = 0
     findings_by_rule: dict[str, int] = {}
     failures_by_key: dict[str, int] = {}
-    warnings_by_key: dict[str, list[str]] = {}
-    no_arg_details: dict[str, list[str]] = {}
+    warnings_by_key: dict[str, list[tuple[str, str]]] = {}
+    unhandled_expression_classes: dict[str, int] = {}
+    unhandled_statement_classes: dict[str, int] = {}
 
     reports_loaded = 0
     for path in paths:
@@ -76,15 +80,23 @@ def main():
             fq = warning.get("functionFqName", "")
             detail = warning.get("detail", "")
             label = f"{detail} in {fq}" if fq else detail
-            warnings_by_key.setdefault(key, []).append(label)
+            warnings_by_key.setdefault(key, []).append((fq, label))
+            if "test" in fq.lower():
+                total_warnings_test += 1
+            else:
+                total_warnings_nontest += 1
+
+            if key == "UNHANDLED_EXPRESSION":
+                cls = detail.removeprefix("expression: ") if detail.startswith("expression: ") else detail
+                unhandled_expression_classes[cls] = unhandled_expression_classes.get(cls, 0) + 1
+            elif key == "UNHANDLED_STATEMENT":
+                cls = detail.removeprefix("statement: ") if detail.startswith("statement: ") else detail
+                unhandled_statement_classes[cls] = unhandled_statement_classes.get(cls, 0) + 1
 
         for fq_name, info in data.get("functions", {}).items():
             if info.get("status") == "failed":
                 key = info.get("errorKey", "unknown")
                 failures_by_key[key] = failures_by_key.get(key, 0) + 1
-                if key == "NO_ARGUMENT_VALUE":
-                    detail = info.get("errorDetail") or ""
-                    no_arg_details.setdefault(detail, []).append(fq_name)
 
     if reports_loaded == 0:
         print(f"No valid MHP reports found under {root}")
@@ -101,6 +113,8 @@ def main():
     print(f"  Functions failed:    {total_failed}")
     print(f"  Total findings:      {total_findings}")
     print(f"  Total warnings:      {total_warnings}")
+    print(f"    (test functions):  {total_warnings_test}")
+    print(f"    (non-test):        {total_warnings_nontest}")
 
     if findings_by_rule:
         print()
@@ -120,22 +134,27 @@ def main():
         print()
         print("Warnings by key")
         print("-" * 40)
-        for key, details in sorted(warnings_by_key.items(), key=lambda x: -len(x[1])):
-            print(f"  {key} ({len(details)}):")
-            top = sorted(set(details))[:100]
+        for key, entries in sorted(warnings_by_key.items(), key=lambda x: -len(x[1])):
+            print(f"  {key} ({len(entries)}):")
+            non_test = [label for fq, label in entries if "test" not in fq.lower()]
+            unique = list(set(non_test))
+            top = random.sample(unique, min(10, len(unique)))
             for d in top:
                 print(f"    {d}")
 
-    if no_arg_details:
+    if unhandled_expression_classes:
         print()
-        print("NO_ARGUMENT_VALUE details")
+        print("Unhandled expressions by class")
         print("-" * 40)
-        top = sorted(no_arg_details.items(), key=lambda x: -len(x[1]))[:100]
-        for detail, fq_names in top:
-            print(f"  {detail} ({len(fq_names)}):")
-            for fq in sorted(fq_names):
-                print(f"    {fq}")
+        for cls, count in sorted(unhandled_expression_classes.items(), key=lambda x: -x[1]):
+            print(f"  {cls}: {count}")
 
+    if unhandled_statement_classes:
+        print()
+        print("Unhandled statements by class")
+        print("-" * 40)
+        for cls, count in sorted(unhandled_statement_classes.items(), key=lambda x: -x[1]):
+            print(f"  {cls}: {count}")
 
 if __name__ == "__main__":
     main()
