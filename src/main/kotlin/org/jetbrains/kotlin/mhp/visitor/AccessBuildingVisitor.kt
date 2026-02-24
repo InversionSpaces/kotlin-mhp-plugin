@@ -64,6 +64,9 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.declarations.FirProperty
+import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
+import org.jetbrains.kotlin.fir.expressions.FirComponentCall
+import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
@@ -91,6 +94,10 @@ class AccessBuildingVisitor(
         element: FirElement,
         data: Unit,
     ): VisitResult {
+        when (element) {
+            is FirUnitExpression -> return VisitResult.empty
+        }
+
         val className = element::class.simpleName ?: "unknown"
         return if (element is FirExpression) {
             val arg = logUnhandled("UNHANDLED_EXPRESSION", "expression", className)
@@ -292,6 +299,14 @@ class AccessBuildingVisitor(
     // endregion
 
     // region Expression overrides
+
+    override fun visitComponentCall(
+        componentCall: FirComponentCall,
+        data: Unit,
+    ): VisitResult {
+        val receiverResult = componentCall.explicitReceiver.toExpressionResult()
+        return receiverResult.mapValue { ArgumentValue.Unhandled }
+    }
 
     override fun visitThisReceiverExpression(
         thisReceiverExpression: FirThisReceiverExpression,
