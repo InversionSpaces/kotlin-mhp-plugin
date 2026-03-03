@@ -1,78 +1,29 @@
 package org.jetbrains.kotlin.mhp.visitor
 
-import org.jetbrains.kotlin.mhp.mhpRequireNotNull
-import org.jetbrains.kotlin.mhp.models.AccessTree
-import org.jetbrains.kotlin.mhp.models.AccessTreeVariants
-import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.Substitution
-import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.services.MhpAccessTreeStorage.AccessTreeResult
-import org.jetbrains.kotlin.mhp.services.mhpAccessTreeStorage
-import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
-import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
-import org.jetbrains.kotlin.fir.expressions.FirAnonymousObjectExpression
-import org.jetbrains.kotlin.fir.expressions.FirBlock
-import org.jetbrains.kotlin.fir.expressions.FirBooleanOperatorExpression
-import org.jetbrains.kotlin.fir.expressions.FirCallableReferenceAccess
-import org.jetbrains.kotlin.fir.expressions.FirCheckNotNullCall
-import org.jetbrains.kotlin.fir.expressions.FirCheckedSafeCallSubject
-import org.jetbrains.kotlin.fir.expressions.FirComparisonExpression
-import org.jetbrains.kotlin.fir.expressions.FirDesugaredAssignmentValueReferenceExpression
-import org.jetbrains.kotlin.fir.expressions.FirDoWhileLoop
-import org.jetbrains.kotlin.fir.expressions.FirElvisExpression
-import org.jetbrains.kotlin.fir.expressions.FirEqualityOperatorCall
-import org.jetbrains.kotlin.fir.expressions.FirExpression
-import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
-import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
-import org.jetbrains.kotlin.fir.expressions.FirImplicitInvokeCall
-import org.jetbrains.kotlin.fir.expressions.FirIncrementDecrementExpression
-import org.jetbrains.kotlin.fir.expressions.FirIntegerLiteralOperatorCall
-import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
-import org.jetbrains.kotlin.fir.expressions.FirLoop
-import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
-import org.jetbrains.kotlin.fir.expressions.FirResolvedQualifier
-import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
-import org.jetbrains.kotlin.fir.expressions.FirSafeCallExpression
-import org.jetbrains.kotlin.fir.expressions.FirSamConversionExpression
-import org.jetbrains.kotlin.fir.expressions.FirSmartCastExpression
-import org.jetbrains.kotlin.fir.expressions.FirSpreadArgumentExpression
-import org.jetbrains.kotlin.fir.expressions.FirStringConcatenationCall
-import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
-import org.jetbrains.kotlin.fir.expressions.FirThrowExpression
-import org.jetbrains.kotlin.fir.expressions.FirTryExpression
-import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
-import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
-import org.jetbrains.kotlin.fir.expressions.FirVariableAssignment
-import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
-import org.jetbrains.kotlin.fir.expressions.FirWhileLoop
-import org.jetbrains.kotlin.fir.expressions.argument
-import org.jetbrains.kotlin.fir.expressions.arguments
-import org.jetbrains.kotlin.fir.expressions.resolvedArgumentMapping
-import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
+import org.jetbrains.kotlin.fir.containingClassLookupTag
+import org.jetbrains.kotlin.fir.declarations.FirProperty
+import org.jetbrains.kotlin.fir.expressions.*
+import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
-import org.jetbrains.kotlin.fir.containingClassLookupTag
-import org.jetbrains.kotlin.fir.resolve.toClassSymbol
-import org.jetbrains.kotlin.fir.symbols.SymbolInternals
-import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.fir.declarations.FirProperty
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
-import org.jetbrains.kotlin.fir.expressions.FirComponentCall
-import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
+import org.jetbrains.kotlin.mhp.mhpRequireNotNull
+import org.jetbrains.kotlin.mhp.models.*
+import org.jetbrains.kotlin.mhp.services.MhpAccessTreeStorage.AccessTreeResult
+import org.jetbrains.kotlin.mhp.services.mhpAccessTreeStorage
+import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
+import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
 
 class AccessBuildingVisitor(
     private val context: CheckerContext,
@@ -764,14 +715,9 @@ class AccessBuildingVisitor(
         return Substitution(emptyMap(), receiverParams, classThisParams)
     }
 
-    @OptIn(SymbolInternals::class)
     private fun FirElement.getSourceLocation(): Location {
         val source = mhpRequireNotNull(source, "NO_SOURCE")
-        val fileSymbol = mhpRequireNotNull(context.containingFileSymbol, "NO_CONTAINING_FILE")
-        val fileName = fileSymbol.sourceFile?.name ?: "<unknown>"
-        val linesMapping = fileSymbol.fir.sourceFileLinesMapping
-        val (line, column) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
-        return Location.Source(fileName, line + 1, column + 1)
+        return Location.Source(source)
     }
 
     // endregion

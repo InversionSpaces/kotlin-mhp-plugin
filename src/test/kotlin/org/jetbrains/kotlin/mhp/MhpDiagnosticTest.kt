@@ -16,6 +16,16 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testHelperLaunchCrossFile() {
+        runTest("src/test/resources/testData/mhpDiagnostic/helperLaunchCrossFile.kt")
+    }
+
+    @Test
+    fun testHelperLaunchCrossModule() {
+        runTest("src/test/resources/testData/mhpDiagnostic/helperLaunchCrossModule.kt")
+    }
+
+    @Test
     fun testNoRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/noRace.kt")
     }

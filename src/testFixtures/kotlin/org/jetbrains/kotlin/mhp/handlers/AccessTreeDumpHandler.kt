@@ -24,10 +24,9 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
             .flatMap { it.declarations }
             .filterIsInstance<FirSimpleFunction>()
             .find { it.name == Name.identifier("test") }
-            ?: error("No function named 'test' found in test file")
+            ?: return
 
-        val result = storage.get(testFunction.symbol)
-        val tree = when (result) {
+        val tree = when (val result = storage.get(testFunction.symbol)) {
             is AccessTreeResult.Found -> result.trees.full
             is AccessTreeResult.Failed -> assertions.fail { "Access tree computation failed: ${result.exception.message}" }
             is AccessTreeResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }

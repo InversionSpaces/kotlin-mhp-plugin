@@ -1,12 +1,11 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.text
+
 sealed class Location {
-    data class Source(
-        val fileName: String,
-        val line: Int,
-        val column: Int
-    ) : Location() {
-        override fun toString(): String = "$fileName:$line:$column"
+    data class Source(val source: KtSourceElement) : Location() {
+        override fun toString(): String = "source(${source.startOffset}..${source.endOffset})"
     }
     data class Special(val name: String) : Location() {
         override fun toString(): String = name

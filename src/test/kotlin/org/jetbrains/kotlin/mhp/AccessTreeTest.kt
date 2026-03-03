@@ -205,6 +205,16 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/call/callableRefConstructor.kt")
     }
 
+    @Test
+    fun testCallHelperCrossFile() {
+        runTest("src/test/resources/testData/accessTree/call/callHelperCrossFile.kt")
+    }
+
+    @Test
+    fun testCallHelperCrossModule() {
+        runTest("src/test/resources/testData/accessTree/call/callHelperCrossModule.kt")
+    }
+
     // local
 
     @Test
