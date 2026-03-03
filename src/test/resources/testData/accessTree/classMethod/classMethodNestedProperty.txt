@@ -1,8 +1,12 @@
 (meta obj
-  (scope scope-0
-    (launch scope-0
-      (meta obj.inner.items
-        (access obj.inner.items)
+  (meta
+    (scope scope-0
+      (meta
+        (launch scope-0
+          (meta obj.inner.items
+            (access obj.inner.items)
+          )
+        )
       )
     )
   )

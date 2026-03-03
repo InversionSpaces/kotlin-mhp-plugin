@@ -30,7 +30,7 @@ data class MHPAccess(
     fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
         if (context == CoroutineContext.Current) copy(context = target) else this
 
-    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPAccess {
+    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): MHPAccess {
         var current: ValueSymbol = symbol
         while (true) {
             val source = sources[current]
@@ -38,6 +38,10 @@ data class MHPAccess(
             if (current is ValueSymbol.Property && current.root != null) {
                 current = current.root
             } else {
+                // Only use defaultSource if no specific source has been recorded yet
+                if (trace.isEmpty()) {
+                    return copy(trace = listOf(defaultSource))
+                }
                 return this
             }
         }

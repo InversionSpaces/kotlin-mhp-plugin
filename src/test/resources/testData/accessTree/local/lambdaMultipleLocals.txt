@@ -1,14 +1,20 @@
-(scope scope-0
-  (locals a b
-    (seq
-      (launch scope-0
-        (meta a
-          (access a)
+(meta
+  (scope scope-0
+    (locals a b
+      (seq
+        (meta
+          (launch scope-0
+            (meta a
+              (access a)
+            )
+          )
         )
-      )
-      (launch scope-0
-        (meta b
-          (access b)
+        (meta
+          (launch scope-0
+            (meta b
+              (access b)
+            )
+          )
         )
       )
     )

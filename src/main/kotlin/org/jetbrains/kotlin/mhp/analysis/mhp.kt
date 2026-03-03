@@ -67,10 +67,10 @@ class MHPState(
         return MHPState(newAcs, newPar, newMhp)
     }
 
-    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>): MHPState {
-        val newAcs = acs.map { it.withInliningSources(sources) }
-        val newPar = par.map { it.withInliningSources(sources) }
-        val newMhp = mhp.map { it.withInliningSources(sources) }
+    fun withInliningSources(sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): MHPState {
+        val newAcs = acs.map { it.withInliningSources(sources, defaultSource) }
+        val newPar = par.map { it.withInliningSources(sources, defaultSource) }
+        val newMhp = mhp.map { it.withInliningSources(sources, defaultSource) }
 
         return MHPState(newAcs, newPar, newMhp)
     }
@@ -115,7 +115,7 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
             foldedChildren.single().contexted(node.context)
 
         is AccessTree.Meta ->
-            foldedChildren.single().withInliningSources(node.sources)
+            foldedChildren.single().withInliningSources(node.sources, node.defaultSource)
 
         is AccessTree.Locals -> {
             val child = foldedChildren.single()

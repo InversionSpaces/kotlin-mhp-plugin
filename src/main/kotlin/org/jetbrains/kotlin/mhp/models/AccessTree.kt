@@ -1,8 +1,7 @@
 package org.jetbrains.kotlin.mhp.models
 
-import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
 import org.jetbrains.kotlin.KtSourceElement
-import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
 
 sealed class AccessTree(
     val children: List<AccessTree>,
@@ -38,6 +37,7 @@ sealed class AccessTree(
 
     class Meta(
         val sources: Map<ValueSymbol, KtSourceElement>,
+        val defaultSource: KtSourceElement,
         child: AccessTree,
     ) : AccessTree(listOf(child))
 
@@ -70,7 +70,7 @@ sealed class AccessTree(
         is Scope -> scope(newChildren.single(), scope)
         is Launch -> launch(newChildren.single(), scope)
         is Context -> context(newChildren.single(), context)
-        is Meta -> meta(newChildren.single(), sources)
+        is Meta -> meta(newChildren.single(), sources, defaultSource)
         is Locals -> locals(newChildren.single(), locals)
     }
 
@@ -99,7 +99,7 @@ sealed class AccessTree(
                     val entries = node.sources.entries.joinToString(", ") {
                         "${it.key.render()} -> ${it.value}"
                     }
-                    "meta [$entries]"
+                    "meta [$entries] @ ${node.defaultSource}"
                 }
 
                 is Locals -> {
@@ -183,7 +183,7 @@ sealed class AccessTree(
                             }
                         }
                     }
-                    meta(foldedChildren.single(), substitutedSources)
+                    meta(foldedChildren.single(), substitutedSources, node.defaultSource)
                 }
 
                 else -> node.updateChildren(foldedChildren)
@@ -210,7 +210,7 @@ sealed class AccessTree(
                     node.args.map { it.prependScopeLocation(loc) }
                 )
 
-                is Meta -> meta(foldedChildren.single(), node.sources)
+                is Meta -> meta(foldedChildren.single(), node.sources, node.defaultSource)
 
                 else -> node.updateChildren(foldedChildren)
             }
@@ -229,7 +229,7 @@ sealed class AccessTree(
 
                 is Meta -> {
                     val filtered = node.sources.filterKeys { !it.isLocalProperty() }
-                    meta(foldedChildren.single(), filtered)
+                    meta(foldedChildren.single(), filtered, node.defaultSource)
                 }
 
                 is Locals -> {
@@ -244,8 +244,14 @@ sealed class AccessTree(
 
     companion object {
         fun access(vars: List<ArgumentValue>): AccessTree {
-            val filtered = vars.filterNot { it.isUnknown() }
-            return if (filtered.isEmpty()) Empty else Access(filtered)
+            // Scope arguments are intentionally skipped.
+            val refs = vars.filterIsInstance<ArgumentValue.Reference>()
+            val trees = vars.filterIsInstance<ArgumentValue.Tree>()
+
+            val accessNode = if (refs.isEmpty()) Empty else Access(refs)
+            val treeBodies = trees.map { it.substituteUnhandled() }
+
+            return seq(listOf(accessNode) + treeBodies)
         }
 
         fun invoke(symbol: ValueSymbol, args: List<ArgumentValue>): AccessTree =
@@ -296,8 +302,8 @@ sealed class AccessTree(
         fun context(child: AccessTree, context: CoroutineContext): AccessTree =
             if (child is Empty) Empty else Context(context, child)
 
-        fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>): AccessTree =
-            if (sources.isEmpty() || child is Empty) child else Meta(sources, child)
+        fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): AccessTree =
+            child as? Empty ?: Meta(sources, defaultSource, child)
 
         fun locals(child: AccessTree, locals: Set<ValueSymbol>): AccessTree =
             if (locals.isEmpty() || child is Empty) child else Locals(locals, child)

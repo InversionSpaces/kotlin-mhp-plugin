@@ -215,6 +215,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/call/callHelperCrossModule.kt")
     }
 
+    @Test
+    fun testSynthesizedAccessLambda() {
+        runTest("src/test/resources/testData/accessTree/call/synthesizedAccessLambda.kt")
+    }
+
     // local
 
     @Test

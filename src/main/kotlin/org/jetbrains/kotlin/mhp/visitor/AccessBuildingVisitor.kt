@@ -191,7 +191,8 @@ class AccessBuildingVisitor(
         val child = callArgs.dispatchSymbol?.let {
             AccessTree.invoke(it, callArgs.argValues)
         } ?: AccessTree.access(callArgs.argValues)
-        val meta = AccessTree.meta(child, callArgs.inliningSources)
+        val source = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
+        val meta = AccessTree.meta(child, callArgs.inliningSources, source)
         val result = AccessTree.seq(callArgs.allArgTrees + listOf(meta))
 
         return VisitResult.unhandled(result)
@@ -240,7 +241,8 @@ class AccessBuildingVisitor(
         val loc = functionCall.getSourceLocation()
         val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
-        val calleeTree = AccessTree.meta(locationTree, callArgs.inliningSources)
+        val callSource = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
+        val calleeTree = AccessTree.meta(locationTree, callArgs.inliningSources, callSource)
 
         val resultTree = AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
 

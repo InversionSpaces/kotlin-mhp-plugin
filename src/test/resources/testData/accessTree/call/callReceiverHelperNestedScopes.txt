@@ -1,17 +1,25 @@
-(scope scope-0
-  (seq
-    (meta list
-      (launch scope-0
-        (meta list
-          (access list)
+(meta
+  (scope scope-0
+    (seq
+      (meta list
+        (meta
+          (launch scope-0
+            (meta list
+              (access list)
+            )
+          )
         )
       )
-    )
-    (scope scope-1
-      (meta list
-        (launch scope-1
+      (meta
+        (scope scope-1
           (meta list
-            (access list)
+            (meta
+              (launch scope-1
+                (meta list
+                  (access list)
+                )
+              )
+            )
           )
         )
       )

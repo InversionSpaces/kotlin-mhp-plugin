@@ -1,14 +1,18 @@
-(scope scope-0
-  (branch
-    (launch scope-0
-      (meta x
-        (access x)
+(meta
+  (scope scope-0
+    (branch
+      (meta
+        (launch scope-0
+          (meta x
+            (access x)
+          )
+        )
       )
-    )
-    (meta Dispatchers.Default
-      (context Dispatchers.Default
-        (meta y
-          (access y)
+      (meta Dispatchers.Default
+        (context Dispatchers.Default
+          (meta y
+            (access y)
+          )
         )
       )
     )

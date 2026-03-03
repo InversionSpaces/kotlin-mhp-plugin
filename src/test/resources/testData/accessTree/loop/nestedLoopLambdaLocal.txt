@@ -1,14 +1,18 @@
-(scope scope-0
-  (locals shared
-    (repeat
-      (locals i
-        (seq
-          (meta <iterator>
-            (access <iterator>)
-          )
-          (launch scope-0
-            (meta shared
-              (access shared)
+(meta
+  (scope scope-0
+    (locals shared
+      (repeat
+        (locals i
+          (seq
+            (meta <iterator>
+              (access <iterator>)
+            )
+            (meta
+              (launch scope-0
+                (meta shared
+                  (access shared)
+                )
+              )
             )
           )
         )

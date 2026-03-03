@@ -18,9 +18,10 @@ fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(
     first.replaceCurrentContext(target) to second.replaceCurrentContext(target)
 
 fun Pair<MHPAccess, MHPAccess>.withInliningSources(
-    sources: Map<ValueSymbol, KtSourceElement>
+    sources: Map<ValueSymbol, KtSourceElement>,
+    defaultSource: KtSourceElement,
 ): Pair<MHPAccess, MHPAccess> =
-    first.withInliningSources(sources) to second.withInliningSources(sources)
+    first.withInliningSources(sources, defaultSource) to second.withInliningSources(sources, defaultSource)
 
 fun Iterable<MHPState>.foldM(
     combine: (MHPState, MHPState) -> MHPState,

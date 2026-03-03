@@ -1,11 +1,6 @@
 package org.jetbrains.kotlin.mhp.models
 
-import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 
 sealed interface ArgumentValue {
     class Reference(val symbol: ValueSymbol) : ArgumentValue
@@ -13,7 +8,17 @@ sealed interface ArgumentValue {
     class Tree(
         val tree: AccessTree,
         val args: List<ValueSymbol>,
-    ) : ArgumentValue
+    ) : ArgumentValue {
+        fun substituteUnhandled(): AccessTree {
+            val sub = Substitution(
+                valueParams = args.filterIsInstance<ValueSymbol.Value>()
+                    .associate { it.symbol to Unhandled },
+                receiverParams = args.filterIsInstance<ValueSymbol.Receiver>()
+                    .associate { it.symbol to Unhandled },
+            )
+            return tree.substituteParameters(sub)
+        }
+    }
     object Irrelevant : ArgumentValue
     object Unhandled : ArgumentValue
 

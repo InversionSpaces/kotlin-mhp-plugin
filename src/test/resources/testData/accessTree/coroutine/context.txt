@@ -1,8 +1,10 @@
-(scope scope-0
-  (meta Dispatchers.Default
-    (context Dispatchers.Default
-      (meta list
-        (access list)
+(meta
+  (scope scope-0
+    (meta Dispatchers.Default
+      (context Dispatchers.Default
+        (meta list
+          (access list)
+        )
       )
     )
   )

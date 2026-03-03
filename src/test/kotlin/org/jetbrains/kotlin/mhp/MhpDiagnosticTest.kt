@@ -106,4 +106,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testClassLambdaPropertyRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/classLambdaPropertyRace.kt")
     }
+
+    @Test
+    fun testSynthesizedAccessRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/synthesizedAccessRace.kt")
+    }
 }

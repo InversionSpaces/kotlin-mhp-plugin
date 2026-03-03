@@ -1,11 +1,15 @@
-(scope scope-0
-  (seq
-    (meta list
-      (access list)
-    )
-    (scope scope-1
+(meta
+  (scope scope-0
+    (seq
       (meta list
         (access list)
+      )
+      (meta
+        (scope scope-1
+          (meta list
+            (access list)
+          )
+        )
       )
     )
   )
