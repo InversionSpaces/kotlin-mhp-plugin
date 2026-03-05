@@ -192,7 +192,7 @@ class AccessBuildingVisitor(
             AccessTree.invoke(it, callArgs.argValues)
         } ?: AccessTree.access(callArgs.argValues)
         val source = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
-        val meta = AccessTree.meta(child, callArgs.inliningSources, source)
+        val meta = AccessTree.sources(child, callArgs.inliningSources, source)
         val result = AccessTree.seq(callArgs.allArgTrees + listOf(meta))
 
         return VisitResult.unhandled(result)
@@ -242,7 +242,7 @@ class AccessBuildingVisitor(
         val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
         val callSource = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
-        val calleeTree = AccessTree.meta(locationTree, callArgs.inliningSources, callSource)
+        val calleeTree = AccessTree.sources(locationTree, callArgs.inliningSources, callSource)
 
         val resultTree = AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
 
@@ -337,8 +337,15 @@ class AccessBuildingVisitor(
         }
 
         val lambdaLocalProperties = ScopePropertiesCollector.collect(lambdaBody)
+        val localsSet = lambdaLocalProperties.map {
+            ValueSymbol.rootProperty(it)
+        }.toSet()
 
-        val bodyTree = lambdaBody.toVisitResult().tree
+        val storage = context.session.mhpAccessTreeStorage
+        val variants = storage.computing(lambda.symbol) {
+            val tree = lambdaBody.toVisitResult().tree
+            AccessTreeVariants(full = tree, pruned = tree.pruneProperties(localsSet))
+        }
 
         val args = buildList {
             lambda.receiverParameter?.let {
@@ -349,12 +356,10 @@ class AccessBuildingVisitor(
             }
         }
 
-        val localsSet = lambdaLocalProperties.map {
-            ValueSymbol.rootProperty(it)
-        }.toSet()
-        val localsTree = AccessTree.locals(bodyTree, localsSet)
+        val prunedTree = variants?.pruned ?: AccessTree.Empty
+        val inlinedTree = AccessTree.inlined(prunedTree)
 
-        return VisitResult.expression(ArgumentValue.Tree(localsTree, args))
+        return VisitResult.expression(ArgumentValue.Tree(inlinedTree, args))
     }
 
     // TODO: handle anonymous object init blocks and property initializers
@@ -753,7 +758,8 @@ class AccessBuildingVisitor(
         currentFunctionFqName = symbol.callableId.toString()
         try {
             return storage.computing(symbol) {
-                body.toVisitResult().tree
+                val tree = body.toVisitResult().tree
+                AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
             }
         } finally {
             currentFunctionFqName = previousFqName

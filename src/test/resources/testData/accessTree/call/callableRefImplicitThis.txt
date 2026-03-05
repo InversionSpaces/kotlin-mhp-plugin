@@ -1,7 +1,7 @@
-(meta obj
-  (meta obj
-    (meta
-      (meta obj.data
+(meta sources obj
+  (meta sources obj
+    (meta sources
+      (meta sources obj.data
         (access obj.data)
       )
     )

@@ -1,11 +1,31 @@
-(meta
+(meta sources
   (scope scope-0
-    (meta Dispatchers.Default
-      (context Dispatchers.Default
-        (meta list
-          (access list)
+    (meta inlined
+      (meta sources Dispatchers.Default
+        (context Dispatchers.Default
+          (meta inlined
+            (meta sources list
+              (access list)
+            )
+          )
         )
       )
     )
   )
+)
+
+-- lambda#0 --
+(meta sources Dispatchers.Default
+  (context Dispatchers.Default
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources list
+  (access list)
 )

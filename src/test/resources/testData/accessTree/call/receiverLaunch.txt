@@ -1,7 +1,14 @@
-(meta <receiver>
+(meta sources <receiver>
   (launch param:<receiver>
-    (meta list
-      (access list)
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
     )
   )
+)
+
+-- lambda#0 --
+(meta sources list
+  (access list)
 )

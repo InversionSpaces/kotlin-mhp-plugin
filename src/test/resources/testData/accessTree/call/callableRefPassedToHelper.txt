@@ -1,15 +1,15 @@
-(meta list
+(meta sources list
   (seq
-    (meta list
-      (meta list
-        (meta list
+    (meta sources list
+      (meta sources list
+        (meta sources list
           (access list)
         )
       )
     )
-    (meta list
-      (meta list
-        (meta list
+    (meta sources list
+      (meta sources list
+        (meta sources list
           (access list)
         )
       )

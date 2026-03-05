@@ -1,14 +1,19 @@
-(meta
-  (meta
-    (locals local
-      (seq
-        (meta list
-          (access list)
-        )
-        (meta local
-          (access local)
-        )
+(meta sources
+  (meta sources
+    (meta inlined
+      (meta sources list
+        (access list)
       )
     )
+  )
+)
+
+-- lambda#0 --
+(seq
+  (meta sources list
+    (access list)
+  )
+  (meta sources local
+    (access local)
   )
 )

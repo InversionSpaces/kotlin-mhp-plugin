@@ -1,10 +1,10 @@
 (repeat
-  (locals i
+  (meta locals i
     (seq
-      (meta <iterator>
+      (meta sources <iterator>
         (access <iterator>)
       )
-      (meta list
+      (meta sources list
         (access list)
       )
     )

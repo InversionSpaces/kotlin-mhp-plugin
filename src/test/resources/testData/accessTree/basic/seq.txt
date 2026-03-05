@@ -1,8 +1,8 @@
 (seq
-  (meta x
+  (meta sources x
     (access x)
   )
-  (meta y
+  (meta sources y
     (access y)
   )
 )

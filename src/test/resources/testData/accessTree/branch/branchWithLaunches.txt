@@ -1,20 +1,58 @@
-(meta
+(meta sources
   (scope scope-0
-    (branch
-      (meta
-        (launch scope-0
-          (meta x
-            (access x)
+    (meta inlined
+      (branch
+        (meta sources
+          (launch scope-0
+            (meta inlined
+              (meta sources x
+                (access x)
+              )
+            )
           )
         )
-      )
-      (meta Dispatchers.Default
-        (context Dispatchers.Default
-          (meta y
-            (access y)
+        (meta sources Dispatchers.Default
+          (context Dispatchers.Default
+            (meta inlined
+              (meta sources y
+                (access y)
+              )
+            )
           )
         )
       )
     )
   )
+)
+
+-- lambda#0 --
+(branch
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources x
+          (access x)
+        )
+      )
+    )
+  )
+  (meta sources Dispatchers.Default
+    (context Dispatchers.Default
+      (meta inlined
+        (meta sources y
+          (access y)
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources x
+  (access x)
+)
+
+-- lambda#2 --
+(meta sources y
+  (access y)
 )

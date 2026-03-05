@@ -19,13 +19,12 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
 
     fun computing(
         symbol: FirFunctionSymbol<*>,
-        block: () -> AccessTree?,
+        block: () -> AccessTreeVariants?,
     ): AccessTreeVariants? {
         states[symbol] = AccessTreeState.Computing
         return try {
-            val tree = block()
-            if (tree != null) {
-                val variants = AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
+            val variants = block()
+            if (variants != null) {
                 states[symbol] = AccessTreeState.Computed(variants)
                 variants
             } else {

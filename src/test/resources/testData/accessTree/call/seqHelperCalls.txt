@@ -1,11 +1,11 @@
 (seq
-  (meta a
-    (meta a
+  (meta sources a
+    (meta sources a
       (access a)
     )
   )
-  (meta b
-    (meta b
+  (meta sources b
+    (meta sources b
       (access b)
     )
   )

@@ -1,14 +1,56 @@
-(meta obj
-  (meta
-    (scope scope-0
-      (meta obj
-        (meta obj
-          (meta
-            (launch scope-0
-              (meta obj.data
-                (access obj.data)
+(meta sources obj
+  (meta inlined
+    (meta sources
+      (scope scope-0
+        (meta inlined
+          (meta sources obj
+            (meta sources obj
+              (meta sources
+                (launch scope-0
+                  (meta inlined
+                    (meta sources obj.data
+                      (access obj.data)
+                    )
+                  )
+                )
               )
             )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(meta sources
+  (scope scope-1
+    (meta inlined
+      (meta sources <receiver>
+        (meta sources <receiver>
+          (meta sources
+            (launch scope-1
+              (meta inlined
+                (meta sources <receiver>.data
+                  (access <receiver>.data)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources <receiver> <receiver>
+  (meta sources <receiver> <receiver>
+    (meta sources <receiver>
+      (launch param:<receiver>
+        (meta inlined
+          (meta sources <receiver>.data
+            (access <receiver>.data)
           )
         )
       )

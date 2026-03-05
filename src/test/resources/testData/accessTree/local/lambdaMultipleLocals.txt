@@ -1,22 +1,33 @@
-(meta
-  (scope scope-0
-    (locals a b
-      (seq
-        (meta
-          (launch scope-0
-            (meta a
-              (access a)
-            )
-          )
-        )
-        (meta
-          (launch scope-0
-            (meta b
-              (access b)
-            )
-          )
+(empty)
+
+-- lambda#0 --
+(seq
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources a
+          (access a)
         )
       )
     )
   )
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources b
+          (access b)
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources a
+  (access a)
+)
+
+-- lambda#2 --
+(meta sources b
+  (access b)
 )

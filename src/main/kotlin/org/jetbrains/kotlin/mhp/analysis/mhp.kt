@@ -114,14 +114,19 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
         is AccessTree.Context ->
             foldedChildren.single().contexted(node.context)
 
-        is AccessTree.Meta ->
+        is AccessTree.Meta.Sources ->
             foldedChildren.single().withInliningSources(node.sources, node.defaultSource)
 
-        is AccessTree.Locals -> {
+        is AccessTree.Meta.Locals -> {
             val child = foldedChildren.single()
             val newAcs = child.acs.filterNot { it.symbol.rootSymbol in node.locals }
             val newPar = child.par.filterNot { it.symbol.rootSymbol in node.locals }
             MHPState(newAcs, newPar, child.mhp)
+        }
+
+        is AccessTree.Meta.Inlined -> {
+            val child = foldedChildren.single()
+            MHPState(child.acs, child.par, emptyList())
         }
     }
 }

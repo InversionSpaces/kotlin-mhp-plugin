@@ -1,6 +1,6 @@
-(meta
+(meta sources
   (repeat
-    (meta obj.data
+    (meta sources obj.data
       (access obj.data)
     )
   )

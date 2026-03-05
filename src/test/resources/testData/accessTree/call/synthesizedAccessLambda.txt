@@ -1,8 +1,15 @@
-(meta runner
+(meta sources runner
   (seq
     (access runner)
-    (meta list
-      (access list)
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
     )
   )
+)
+
+-- lambda#0 --
+(meta sources list
+  (access list)
 )

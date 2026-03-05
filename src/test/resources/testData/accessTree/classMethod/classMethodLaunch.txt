@@ -1,23 +1,89 @@
-(meta obj
-  (meta
-    (scope scope-0
-      (seq
-        (meta obj
-          (meta
-            (launch scope-0
-              (meta obj.data
-                (access obj.data)
+(meta sources obj
+  (meta inlined
+    (meta sources
+      (scope scope-0
+        (meta inlined
+          (seq
+            (meta sources obj
+              (meta sources
+                (launch scope-0
+                  (meta inlined
+                    (meta sources obj.data
+                      (access obj.data)
+                    )
+                  )
+                )
+              )
+            )
+            (meta sources obj
+              (meta sources
+                (launch scope-0
+                  (meta inlined
+                    (meta sources obj.data
+                      (access obj.data)
+                    )
+                  )
+                )
               )
             )
           )
         )
-        (meta obj
-          (meta
-            (launch scope-0
-              (meta obj.data
-                (access obj.data)
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(meta sources
+  (scope scope-1
+    (meta inlined
+      (seq
+        (meta sources <receiver>
+          (meta sources
+            (launch scope-1
+              (meta inlined
+                (meta sources <receiver>.data
+                  (access <receiver>.data)
+                )
               )
             )
+          )
+        )
+        (meta sources <receiver>
+          (meta sources
+            (launch scope-1
+              (meta inlined
+                (meta sources <receiver>.data
+                  (access <receiver>.data)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(seq
+  (meta sources <receiver> <receiver>
+    (meta sources <receiver>
+      (launch param:<receiver>
+        (meta inlined
+          (meta sources <receiver>.data
+            (access <receiver>.data)
+          )
+        )
+      )
+    )
+  )
+  (meta sources <receiver> <receiver>
+    (meta sources <receiver>
+      (launch param:<receiver>
+        (meta inlined
+          (meta sources <receiver>.data
+            (access <receiver>.data)
           )
         )
       )

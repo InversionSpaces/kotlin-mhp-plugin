@@ -16,5 +16,5 @@ class MyClass {
 }
 
 suspend fun test(obj: MyClass) {
-    <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>obj<!>.doWork()
+    obj.doWork()
 }

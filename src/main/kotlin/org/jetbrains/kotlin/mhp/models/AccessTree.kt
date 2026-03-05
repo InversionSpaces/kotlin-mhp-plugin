@@ -35,16 +35,24 @@ sealed class AccessTree(
         child: AccessTree,
     ) : AccessTree(listOf(child))
 
-    class Meta(
-        val sources: Map<ValueSymbol, KtSourceElement>,
-        val defaultSource: KtSourceElement,
+    sealed class Meta(
         child: AccessTree,
-    ) : AccessTree(listOf(child))
+    ) : AccessTree(listOf(child)) {
+        class Sources(
+            val sources: Map<ValueSymbol, KtSourceElement>,
+            val defaultSource: KtSourceElement,
+            child: AccessTree,
+        ) : Meta(child)
 
-    class Locals(
-        val locals: Set<ValueSymbol>,
-        child: AccessTree,
-    ) : AccessTree(listOf(child))
+        class Locals(
+            val locals: Set<ValueSymbol>,
+            child: AccessTree,
+        ) : Meta(child)
+
+        class Inlined(
+            child: AccessTree,
+        ) : Meta(child)
+    }
 
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
@@ -70,8 +78,9 @@ sealed class AccessTree(
         is Scope -> scope(newChildren.single(), scope)
         is Launch -> launch(newChildren.single(), scope)
         is Context -> context(newChildren.single(), context)
-        is Meta -> meta(newChildren.single(), sources, defaultSource)
-        is Locals -> locals(newChildren.single(), locals)
+        is Meta.Sources -> sources(newChildren.single(), sources, defaultSource)
+        is Meta.Locals -> locals(newChildren.single(), locals)
+        is Meta.Inlined -> inlined(newChildren.single())
     }
 
     fun render(): String {
@@ -95,17 +104,19 @@ sealed class AccessTree(
                 is Scope -> "scope ${node.scope.render()}"
                 is Seq -> "seq"
                 is Context -> "context ${node.context.render()}"
-                is Meta -> {
+                is Meta.Sources -> {
                     val entries = node.sources.entries.joinToString(", ") {
                         "${it.key.render()} -> ${it.value}"
                     }
-                    "meta [$entries] @ ${node.defaultSource}"
+                    "meta sources [$entries] @ ${node.defaultSource}"
                 }
 
-                is Locals -> {
+                is Meta.Locals -> {
                     val symbols = node.locals.joinToString(", ") { it.render() }
-                    "locals [$symbols]"
+                    "meta locals [$symbols]"
                 }
+
+                is Meta.Inlined -> "meta inlined"
             }
 
             val children = foldedChildren.flatMap {
@@ -169,7 +180,7 @@ sealed class AccessTree(
                     Context(newContext ?: node.context, foldedChildren.single())
                 }
 
-                is Meta -> {
+                is Meta.Sources -> {
                     val substitutedSources = buildMap {
                         node.sources.forEach { (symbol, source) ->
                             when (val result = sub.get(symbol)) {
@@ -183,7 +194,7 @@ sealed class AccessTree(
                             }
                         }
                     }
-                    meta(foldedChildren.single(), substitutedSources, node.defaultSource)
+                    sources(foldedChildren.single(), substitutedSources, node.defaultSource)
                 }
 
                 else -> node.updateChildren(foldedChildren)
@@ -210,30 +221,36 @@ sealed class AccessTree(
                     node.args.map { it.prependScopeLocation(loc) }
                 )
 
-                is Meta -> meta(foldedChildren.single(), node.sources, node.defaultSource)
+                is Meta.Sources -> sources(foldedChildren.single(), node.sources, node.defaultSource)
 
                 else -> node.updateChildren(foldedChildren)
             }
         }
 
-    fun pruneLocalProperties(): AccessTree {
-        fun ArgumentValue.isLocalProperty(): Boolean =
-            this is ArgumentValue.Reference && this.symbol.isLocalProperty()
+    fun pruneLocalProperties(): AccessTree =
+        pruneProperties { it.isLocalProperty() }
+
+    fun pruneProperties(properties: Set<ValueSymbol>): AccessTree =
+        pruneProperties { it in properties }
+
+    private fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): AccessTree {
+        fun ArgumentValue.shouldPrune(): Boolean =
+            this is ArgumentValue.Reference && shouldPrune(this.symbol)
 
         return fold { node, foldedChildren ->
             when (node) {
-                is Access -> access(node.vars.filterNot { it.isLocalProperty() })
+                is Access -> access(node.vars.filterNot { it.shouldPrune() })
                 is Invoke -> invoke(
                     node.symbol,
-                    node.args.map { if (it.isLocalProperty()) ArgumentValue.Irrelevant else it })
+                    node.args.map { if (it.shouldPrune()) ArgumentValue.Irrelevant else it })
 
-                is Meta -> {
-                    val filtered = node.sources.filterKeys { !it.isLocalProperty() }
-                    meta(foldedChildren.single(), filtered, node.defaultSource)
+                is Meta.Sources -> {
+                    val filtered = node.sources.filterKeys { !shouldPrune(it) }
+                    sources(foldedChildren.single(), filtered, node.defaultSource)
                 }
 
-                is Locals -> {
-                    val filtered = node.locals.filterNot { it.isLocalProperty() }.toSet()
+                is Meta.Locals -> {
+                    val filtered = node.locals.filterNot { shouldPrune(it) }.toSet()
                     locals(foldedChildren.single(), filtered)
                 }
 
@@ -302,10 +319,13 @@ sealed class AccessTree(
         fun context(child: AccessTree, context: CoroutineContext): AccessTree =
             if (child is Empty) Empty else Context(context, child)
 
-        fun meta(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): AccessTree =
-            child as? Empty ?: Meta(sources, defaultSource, child)
+        fun sources(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): AccessTree =
+            child as? Empty ?: Meta.Sources(sources, defaultSource, child)
 
         fun locals(child: AccessTree, locals: Set<ValueSymbol>): AccessTree =
-            if (locals.isEmpty() || child is Empty) child else Locals(locals, child)
+            if (locals.isEmpty() || child is Empty) child else Meta.Locals(locals, child)
+
+        fun inlined(child: AccessTree): AccessTree =
+            if (child is Empty) Empty else Meta.Inlined(child)
     }
 }

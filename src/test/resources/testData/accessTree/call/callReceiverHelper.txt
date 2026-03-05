@@ -1,11 +1,28 @@
-(meta
+(meta sources
   (scope scope-0
-    (meta list
-      (meta
-        (launch scope-0
-          (meta list
-            (access list)
+    (meta inlined
+      (meta sources list
+        (meta sources
+          (launch scope-0
+            (meta inlined
+              (meta sources list
+                (access list)
+              )
+            )
           )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(meta sources list <receiver>
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources list
+          (access list)
         )
       )
     )

@@ -1,22 +1,38 @@
-(meta
+(meta sources
   (scope scope-0
-    (locals shared
+    (meta inlined
       (repeat
-        (locals i
-          (seq
-            (meta <iterator>
-              (access <iterator>)
-            )
-            (meta
-              (launch scope-0
-                (meta shared
-                  (access shared)
-                )
-              )
+        (meta locals i
+          (meta sources <iterator>
+            (access <iterator>)
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(repeat
+  (meta locals i
+    (seq
+      (meta sources <iterator>
+        (access <iterator>)
+      )
+      (meta sources <receiver>
+        (launch param:<receiver>
+          (meta inlined
+            (meta sources shared
+              (access shared)
             )
           )
         )
       )
     )
   )
+)
+
+-- lambda#1 --
+(meta sources shared
+  (access shared)
 )

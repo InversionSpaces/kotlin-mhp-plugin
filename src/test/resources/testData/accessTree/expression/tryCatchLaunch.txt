@@ -1,22 +1,58 @@
-(meta
+(meta sources
   (scope scope-0
-    (locals e
+    (meta inlined
       (seq
-        (meta
+        (meta sources
           (launch scope-0
-            (meta list
-              (access list)
+            (meta inlined
+              (meta sources list
+                (access list)
+              )
             )
           )
         )
-        (meta
+        (meta sources
           (launch scope-0
-            (meta list
-              (access list)
+            (meta inlined
+              (meta sources list
+                (access list)
+              )
             )
           )
         )
       )
     )
   )
+)
+
+-- lambda#0 --
+(seq
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources list
+          (access list)
+        )
+      )
+    )
+  )
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources list
+          (access list)
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources list
+  (access list)
+)
+
+-- lambda#2 --
+(meta sources list
+  (access list)
 )

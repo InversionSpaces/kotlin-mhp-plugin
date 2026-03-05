@@ -1,17 +1,22 @@
 (seq
-  (meta a b
+  (meta sources a b
     (seq
-      (meta a
+      (meta sources a
         (access a)
       )
-      (meta b
+      (meta sources b
         (access b)
       )
     )
   )
-  (meta extra
-    (meta extra
+  (meta sources extra
+    (meta sources extra
       (access extra)
     )
   )
+)
+
+-- lambda#0 --
+(meta sources it
+  (access it)
 )

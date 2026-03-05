@@ -1,11 +1,11 @@
 (seq
-  (meta obj
-    (meta obj.data
+  (meta sources obj
+    (meta sources obj.data
       (access obj.data)
     )
   )
-  (meta local
-    (meta local.data
+  (meta sources local
+    (meta sources local.data
       (access local.data)
     )
   )

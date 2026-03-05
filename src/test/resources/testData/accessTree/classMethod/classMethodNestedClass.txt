@@ -1,6 +1,6 @@
-(meta w
-  (meta w.container
-    (meta w.container.items
+(meta sources w
+  (meta sources w.container
+    (meta sources w.container.items
       (access w.container.items)
     )
   )

@@ -51,15 +51,18 @@ class SExprSerializer {
                 serializeWrapping(tree, "context $ctx", indent)
             }
 
-            is AccessTree.Meta -> {
+            is AccessTree.Meta.Sources -> {
                 val keys = tree.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
-                serializeWrapping(tree, "meta $keys", indent)
+                val suffix = if (keys.isEmpty()) "" else " $keys"
+                serializeWrapping(tree, "meta sources$suffix", indent)
             }
 
-            is AccessTree.Locals -> {
+            is AccessTree.Meta.Locals -> {
                 val symbols = tree.locals.joinToString(" ") { serializeValueSymbol(it) }
-                serializeWrapping(tree, "locals $symbols", indent)
+                serializeWrapping(tree, "meta locals $symbols", indent)
             }
+
+            is AccessTree.Meta.Inlined -> serializeWrapping(tree, "meta inlined", indent)
         }
     }
 

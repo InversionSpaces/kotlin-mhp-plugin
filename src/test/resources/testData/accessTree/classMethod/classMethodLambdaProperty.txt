@@ -1,5 +1,5 @@
-(meta list obj
-  (meta list obj.action
+(meta sources list obj
+  (meta sources list obj.action
     (call obj.action list)
   )
 )

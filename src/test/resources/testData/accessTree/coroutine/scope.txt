@@ -1,7 +1,14 @@
-(meta
+(meta sources
   (scope scope-0
-    (meta list
-      (access list)
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
     )
   )
+)
+
+-- lambda#0 --
+(meta sources list
+  (access list)
 )

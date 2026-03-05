@@ -1,10 +1,14 @@
-(meta obj
-  (meta
+(meta sources obj
+  (meta sources
     (scope scope-0
-      (meta
-        (launch scope-0
-          (meta obj.inner.items
-            (access obj.inner.items)
+      (meta inlined
+        (meta sources
+          (launch scope-0
+            (meta inlined
+              (meta sources obj.inner.items
+                (access obj.inner.items)
+              )
+            )
           )
         )
       )

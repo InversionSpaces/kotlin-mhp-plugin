@@ -1,11 +1,15 @@
 (seq
-  (meta list
-    (meta
+  (meta sources list
+    (meta sources
       (scope scope-0
-        (meta
-          (launch scope-0
-            (meta list
-              (access list)
+        (meta inlined
+          (meta sources
+            (launch scope-0
+              (meta inlined
+                (meta sources list
+                  (access list)
+                )
+              )
             )
           )
         )

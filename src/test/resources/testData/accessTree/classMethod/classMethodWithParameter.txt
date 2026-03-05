@@ -1,9 +1,9 @@
-(meta list obj
+(meta sources list obj
   (seq
-    (meta obj.own
+    (meta sources obj.own
       (access obj.own)
     )
-    (meta list
+    (meta sources list
       (access list)
     )
   )

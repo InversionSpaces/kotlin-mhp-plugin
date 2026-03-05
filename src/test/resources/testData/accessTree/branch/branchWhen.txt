@@ -1,11 +1,11 @@
 (branch
-  (meta x
+  (meta sources x
     (access x)
   )
-  (meta y
+  (meta sources y
     (access y)
   )
-  (meta z
+  (meta sources z
     (access z)
   )
 )

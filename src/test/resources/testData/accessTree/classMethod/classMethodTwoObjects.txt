@@ -1,24 +1,32 @@
 (seq
-  (meta a
-    (meta
+  (meta sources a
+    (meta sources
       (scope scope-0
-        (meta
-          (launch scope-0
-            (meta a.data
-              (access a.data)
+        (meta inlined
+          (meta sources
+            (launch scope-0
+              (meta inlined
+                (meta sources a.data
+                  (access a.data)
+                )
+              )
             )
           )
         )
       )
     )
   )
-  (meta b
-    (meta
+  (meta sources b
+    (meta sources
       (scope scope-1
-        (meta
-          (launch scope-1
-            (meta b.data
-              (access b.data)
+        (meta inlined
+          (meta sources
+            (launch scope-1
+              (meta inlined
+                (meta sources b.data
+                  (access b.data)
+                )
+              )
             )
           )
         )

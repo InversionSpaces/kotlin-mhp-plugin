@@ -1,33 +1,93 @@
-(meta
+(meta sources
   (scope scope-0
-    (branch
-      (locals a
-        (seq
-          (meta
-            (launch scope-0
-              (meta a
-                (access a)
+    (meta inlined
+      (branch
+        (meta locals a
+          (seq
+            (meta sources
+              (launch scope-0
+                (meta inlined
+                  (meta sources a
+                    (access a)
+                  )
+                )
               )
             )
-          )
-          (meta
-            (launch scope-0
-              (meta a
-                (access a)
+            (meta sources
+              (launch scope-0
+                (meta inlined
+                  (meta sources a
+                    (access a)
+                  )
+                )
               )
             )
           )
         )
-      )
-      (locals b
-        (meta
-          (launch scope-0
-            (meta b
-              (access b)
+        (meta locals b
+          (meta sources
+            (launch scope-0
+              (meta inlined
+                (meta sources b
+                  (access b)
+                )
+              )
             )
           )
         )
       )
     )
   )
+)
+
+-- lambda#0 --
+(branch
+  (meta locals a
+    (seq
+      (meta sources <receiver>
+        (launch param:<receiver>
+          (meta inlined
+            (meta sources a
+              (access a)
+            )
+          )
+        )
+      )
+      (meta sources <receiver>
+        (launch param:<receiver>
+          (meta inlined
+            (meta sources a
+              (access a)
+            )
+          )
+        )
+      )
+    )
+  )
+  (meta locals b
+    (meta sources <receiver>
+      (launch param:<receiver>
+        (meta inlined
+          (meta sources b
+            (access b)
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources a
+  (access a)
+)
+
+-- lambda#2 --
+(meta sources a
+  (access a)
+)
+
+-- lambda#3 --
+(meta sources b
+  (access b)
 )

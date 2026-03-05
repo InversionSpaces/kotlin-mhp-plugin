@@ -1,26 +1,79 @@
-(meta
+(meta sources
   (scope scope-0
-    (seq
-      (meta list
-        (meta
-          (launch scope-0
-            (meta list
-              (access list)
-            )
-          )
-        )
-      )
-      (meta
-        (scope scope-1
-          (meta list
-            (meta
-              (launch scope-1
-                (meta list
+    (meta inlined
+      (seq
+        (meta sources list
+          (meta sources
+            (launch scope-0
+              (meta inlined
+                (meta sources list
                   (access list)
                 )
               )
             )
           )
+        )
+        (meta sources
+          (scope scope-1
+            (meta inlined
+              (meta sources list
+                (meta sources
+                  (launch scope-1
+                    (meta inlined
+                      (meta sources list
+                        (access list)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(seq
+  (meta sources list <receiver>
+    (meta sources <receiver>
+      (launch param:<receiver>
+        (meta inlined
+          (meta sources list
+            (access list)
+          )
+        )
+      )
+    )
+  )
+  (meta sources
+    (scope scope-2
+      (meta inlined
+        (meta sources list
+          (meta sources
+            (launch scope-2
+              (meta inlined
+                (meta sources list
+                  (access list)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- lambda#1 --
+(meta sources list <receiver>
+  (meta sources <receiver>
+    (launch param:<receiver>
+      (meta inlined
+        (meta sources list
+          (access list)
         )
       )
     )

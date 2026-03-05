@@ -1,7 +1,14 @@
-(meta list
-  (meta list
-    (meta list
-      (access list)
+(meta sources list
+  (meta sources list
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
     )
   )
+)
+
+-- lambda#0 --
+(meta sources it
+  (access it)
 )
