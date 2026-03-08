@@ -71,7 +71,7 @@ object MhpAnalysisHelper {
         }
 
         try {
-            val visitor = AccessBuildingVisitor(context, messageCollector, fqName)
+            val visitor = AccessBuildingVisitor(context, messageCollector)
             val tree = visitor.getAccessTree(symbol, body)
 
             if (tree == null) {

@@ -21,8 +21,8 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addWarning(functionFqName: String, key: String, detail: String) {
-        warnings.add(MhpWarning(key = key, detail = detail, functionFqName = functionFqName))
+    fun addWarning(key: String, detail: String) {
+        warnings.add(MhpWarning(key = key, detail = detail))
     }
 
     @Synchronized

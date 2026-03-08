@@ -41,7 +41,6 @@ def show_function_info(paths: list[Path], fun_name: str) -> None:
             continue
 
         findings = data.get("findings", [])
-        warnings = data.get("warnings", [])
 
         for fq, info in sorted(matches.items()):
             found = True
@@ -76,12 +75,6 @@ def show_function_info(paths: list[Path], fun_name: str) -> None:
                     first_str = f"{first_loc.get('file', '?')}:{first_loc.get('startLine', '?')}"
                     second_str = f"{second_loc.get('file', '?')}:{second_loc.get('startLine', '?')}"
                     print(f"    {rule}: {var_name} at {first_str} vs {second_str}")
-
-            fn_warnings = [w for w in warnings if w.get("functionFqName") == fq]
-            if fn_warnings:
-                print(f"  Warnings ({len(fn_warnings)}):")
-                for w in fn_warnings:
-                    print(f"    {w.get('key', '?')}: {w.get('detail', '')}")
 
             print()
 
@@ -125,11 +118,9 @@ def show_aggregate_stats(paths: list[Path]) -> None:
     total_failed = 0
     total_findings = 0
     total_warnings = 0
-    total_warnings_test = 0
-    total_warnings_nontest = 0
     findings_by_rule: dict[str, int] = {}
     failures_by_key: dict[str, int] = {}
-    warnings_by_key: dict[str, list[tuple[str, str]]] = {}
+    warnings_by_key: dict[str, list[str]] = {}
     unhandled_expression_classes: dict[str, int] = {}
     unhandled_statement_classes: dict[str, int] = {}
 
@@ -155,14 +146,8 @@ def show_aggregate_stats(paths: list[Path]) -> None:
 
         for warning in data.get("warnings", []):
             key = warning.get("key", "UNKNOWN")
-            fq = warning.get("functionFqName", "")
             detail = warning.get("detail", "")
-            label = f"{detail} in {fq}" if fq else detail
-            warnings_by_key.setdefault(key, []).append((fq, label))
-            if "test" in fq.lower():
-                total_warnings_test += 1
-            else:
-                total_warnings_nontest += 1
+            warnings_by_key.setdefault(key, []).append(detail)
 
             if key == "UNHANDLED_EXPRESSION":
                 cls = detail.removeprefix("expression: ") if detail.startswith("expression: ") else detail
@@ -191,8 +176,6 @@ def show_aggregate_stats(paths: list[Path]) -> None:
     print(f"  Functions failed:    {total_failed}")
     print(f"  Total findings:      {total_findings}")
     print(f"  Total warnings:      {total_warnings}")
-    print(f"    (test functions):  {total_warnings_test}")
-    print(f"    (non-test):        {total_warnings_nontest}")
 
     if findings_by_rule:
         print()
@@ -212,10 +195,9 @@ def show_aggregate_stats(paths: list[Path]) -> None:
         print()
         print("Warnings by key")
         print("-" * 40)
-        for key, entries in sorted(warnings_by_key.items(), key=lambda x: -len(x[1])):
-            print(f"  {key} ({len(entries)}):")
-            non_test = [label for fq, label in entries if "test" not in fq.lower()]
-            unique = list(set(non_test))
+        for key, details in sorted(warnings_by_key.items(), key=lambda x: -len(x[1])):
+            print(f"  {key} ({len(details)}):")
+            unique = list(set(details))
             top = random.sample(unique, min(10, len(unique)))
             for d in top:
                 print(f"    {d}")

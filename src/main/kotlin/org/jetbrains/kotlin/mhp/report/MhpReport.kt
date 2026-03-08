@@ -69,7 +69,6 @@ data class ContextInfo(
 data class MhpWarning(
     val key: String,
     val detail: String,
-    val functionFqName: String,
 )
 
 data class MhpSummary(

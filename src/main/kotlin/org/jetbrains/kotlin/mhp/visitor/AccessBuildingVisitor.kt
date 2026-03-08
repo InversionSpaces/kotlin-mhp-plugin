@@ -28,9 +28,7 @@ import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
 class AccessBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
-    functionFqName: String,
 ) : FirVisitor<VisitResult, Unit>() {
-    private var currentFunctionFqName: String = functionFqName
 
     private fun FirElement.toVisitResult(): VisitResult = accept(this@AccessBuildingVisitor, Unit)
 
@@ -737,7 +735,6 @@ class AccessBuildingVisitor(
             "Unhandled $kind: $detail",
         )
         context.session.mhpFindingsCollector.addWarning(
-            functionFqName = currentFunctionFqName,
             key = key,
             detail = "$kind: $detail",
         )
@@ -754,15 +751,9 @@ class AccessBuildingVisitor(
         body: FirBlock,
     ): AccessTreeVariants? {
         val storage = context.session.mhpAccessTreeStorage
-        val previousFqName = currentFunctionFqName
-        currentFunctionFqName = symbol.callableId.toString()
-        try {
-            return storage.computing(symbol) {
-                val tree = body.toVisitResult().tree
-                AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
-            }
-        } finally {
-            currentFunctionFqName = previousFqName
+        return storage.computing(symbol) {
+            val tree = body.toVisitResult().tree
+            AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
         }
     }
 

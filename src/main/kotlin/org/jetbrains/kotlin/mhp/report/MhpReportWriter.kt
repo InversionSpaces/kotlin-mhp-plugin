@@ -96,7 +96,6 @@ private fun JsonBuilder.write(context: ContextInfo) {
 private fun JsonBuilder.write(warning: MhpWarning) {
     "key" string warning.key
     "detail" string warning.detail
-    "functionFqName" string warning.functionFqName
 }
 
 private fun JsonBuilder.write(summary: MhpSummary) {
