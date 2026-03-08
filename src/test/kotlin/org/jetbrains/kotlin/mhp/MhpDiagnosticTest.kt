@@ -111,4 +111,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testSynthesizedAccessRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/synthesizedAccessRace.kt")
     }
+
+    @Test
+    fun testEventHandlerPattern() {
+        runTest("src/test/resources/testData/mhpDiagnostic/eventHandlerPattern.kt")
+    }
 }

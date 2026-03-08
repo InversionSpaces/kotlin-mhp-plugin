@@ -23,6 +23,9 @@ fun Pair<MHPAccess, MHPAccess>.withInliningSources(
 ): Pair<MHPAccess, MHPAccess> =
     first.withInliningSources(sources, defaultSource) to second.withInliningSources(sources, defaultSource)
 
+fun <A, B> List<A>.crossProduct(other: List<B>): List<Pair<A, B>> =
+    flatMap { a -> other.map { b -> a to b } }
+
 fun Iterable<MHPState>.foldM(
     combine: (MHPState, MHPState) -> MHPState,
 ): MHPState = fold(empty, combine)

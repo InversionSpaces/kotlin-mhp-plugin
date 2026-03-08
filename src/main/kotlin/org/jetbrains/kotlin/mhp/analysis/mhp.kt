@@ -27,7 +27,7 @@ class MHPState(
     fun seq(next: MHPState): MHPState {
         val newAcs = acs + next.acs
         val newPar = par + next.par
-        val newMhp = mhp + next.mhp + next.acs.zip(par)
+        val newMhp = mhp + next.mhp + next.acs.crossProduct(par)
 
         return MHPState(newAcs, newPar, newMhp)
     }
@@ -41,7 +41,7 @@ class MHPState(
     }
 
     fun repeat(): MHPState {
-        val newMhp = mhp + acs.zip(par)
+        val newMhp = mhp + acs.crossProduct(par)
 
         return MHPState(acs, par, newMhp)
     }
