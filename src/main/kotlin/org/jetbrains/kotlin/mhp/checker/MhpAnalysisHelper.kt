@@ -22,21 +22,46 @@ import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
+import org.jetbrains.kotlin.fir.analysis.checkers.closestNonLocal
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.expressions.FirBlock
+import org.jetbrains.kotlin.fir.packageFqName
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.mhp.analysis.MHPState
+import org.jetbrains.kotlin.mhp.report.MhpFindingsCollector
 
 object MhpAnalysisHelper {
-    context(context: CheckerContext, reporter: DiagnosticReporter)
+    context(
+        context: CheckerContext,
+        reporter: DiagnosticReporter,
+        messageCollector: MessageCollector
+    )
     fun checkFunction(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock?,
-        source: KtSourceElement?,
+        fqName: String,
+        name: String
+    ) {
+        val collector = context.session.mhpFindingsCollector
+
+        val tree = getAccessTree(symbol, body, fqName, name) ?: return
+        val mhp = tree.mhpAnalyze()
+
+        reportFindings(mhp, fqName)
+    }
+
+    context(
+        context: CheckerContext,
+        reporter: DiagnosticReporter,
+        messageCollector: MessageCollector
+    )
+    fun getAccessTree(
+        symbol: FirFunctionSymbol<*>,
+        body: FirBlock?,
         fqName: String,
         name: String,
-        messageCollector: MessageCollector,
-    ) {
+    ): AccessTree? {
         val collector = context.session.mhpFindingsCollector
 
         if (body == null) {
@@ -45,7 +70,8 @@ object MhpAnalysisHelper {
                 CompilerMessageSeverity.LOGGING,
                 "Function $fqName has no body, skipping"
             )
-            return
+
+            return null
         }
 
         try {
@@ -54,36 +80,36 @@ object MhpAnalysisHelper {
 
             if (tree == null) {
                 collector.addFunctionSkipped(fqName, name, "access tree construction returned null")
-                return
+            } else {
+                collector.addFunctionAnalyzed(fqName, name, tree.render())
             }
 
-            collector.addFunctionAnalyzed(fqName, name, tree.render())
-
-            analyzeAndReport(tree, fqName)
+            return tree
         } catch (e: MhpAnalysisException) {
             collector.addFunctionFailed(fqName, name, e.key, e.detail)
-            if (source != null) {
-                reporter.reportOn(source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
+
+            if (symbol.source != null) {
+                reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
             } else {
                 messageCollector.report(
                     CompilerMessageSeverity.WARNING,
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
+
+            return null
         }
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    fun analyzeAndReport(
-        tree: AccessTree,
+    fun reportFindings(
+        state: MHPState,
         fqName: String,
     ) {
-        val mhp = tree.mhpAnalyze()
-
-        val results = mhp.mhp.filter { (left, right) ->
+        val results = state.mhp.filter { (left, right) ->
             left.scope == right.scope &&
-                left.symbol == right.symbol &&
-                contextsCanRace(left.context, right.context)
+                    left.symbol == right.symbol &&
+                    contextsCanRace(left.context, right.context)
         }
 
         results.forEach { (left, right) ->

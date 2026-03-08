@@ -12,13 +12,13 @@ class FirMhpFunctionChecker(
 ) : FirSimpleFunctionChecker(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirSimpleFunction) {
-        MhpAnalysisHelper.checkFunction(
-            symbol = declaration.symbol,
-            body = declaration.body,
-            source = declaration.source,
-            fqName = declaration.symbol.callableId.toString(),
-            name = declaration.symbol.callableId.callableName.asString(),
-            messageCollector = messageCollector,
-        )
+        with (messageCollector) {
+            MhpAnalysisHelper.checkFunction(
+                symbol = declaration.symbol,
+                body = declaration.body,
+                fqName = declaration.symbol.callableId.toString(),
+                name = declaration.symbol.callableId.callableName.asString(),
+            )
+        }
     }
 }

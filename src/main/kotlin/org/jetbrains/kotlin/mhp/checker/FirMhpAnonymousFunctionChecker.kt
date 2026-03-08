@@ -12,13 +12,13 @@ class FirMhpAnonymousFunctionChecker(
 ) : FirAnonymousFunctionChecker(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(declaration: FirAnonymousFunction) {
-        MhpAnalysisHelper.checkFunction(
-            symbol = declaration.symbol,
-            body = declaration.body,
-            source = declaration.source,
-            fqName = declaration.symbol.toString(),
-            name = "anonymous",
-            messageCollector = messageCollector,
-        )
+        with (messageCollector) {
+            MhpAnalysisHelper.checkFunction(
+                symbol = declaration.symbol,
+                body = declaration.body,
+                fqName = declaration.symbol.toString(),
+                name = "anonymous",
+            )
+        }
     }
 }
