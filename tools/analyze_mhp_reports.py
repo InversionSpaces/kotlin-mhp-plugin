@@ -32,6 +32,10 @@ def load_report(path: Path) -> dict:
 def load_all_reports(paths: list[Path]) -> list[tuple[Path, dict]]:
     reports = [(path, load_report(path)) for path in paths]
 
+    print("Reports:")
+    for path, _ in reports:
+        print(f"  {path}")
+
     versions = {data.get("tool", {}).get("version", "unknown") for _, data in reports}
     if len(versions) > 1:
         print("error: plugin version mismatch across reports:", file=sys.stderr)
