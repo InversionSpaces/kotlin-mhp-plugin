@@ -13,28 +13,42 @@ TOOL_NAME = "kotlin-mhp-plugin"
 
 def find_reports(root: Path) -> list[Path]:
     return sorted(
-        p for p in root.rglob("report.json")
-        if p.parts[-3:-1] == ("reports", "mhp")
+        p for p in root.rglob("report.json") if p.parts[-3:-1] == ("reports", "mhp")
     )
 
 
-def load_report(path: Path) -> dict | None:
-    try:
-        data = json.loads(path.read_text())
-        if data.get("tool", {}).get("name") == TOOL_NAME:
-            return data
-    except (json.JSONDecodeError, OSError) as e:
-        print(f"  warning: skipping {path}: {e}", file=sys.stderr)
-    return None
+def load_report(path: Path) -> dict:
+    data = json.loads(path.read_text())
+    tool_name = data.get("tool", {}).get("name")
+    if tool_name != TOOL_NAME:
+        print(
+            f"error: {path}: unexpected tool name '{tool_name}', expected '{TOOL_NAME}'",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    return data
 
 
-def show_function_info(paths: list[Path], fun_name: str) -> None:
+def load_all_reports(paths: list[Path]) -> list[tuple[Path, dict]]:
+    reports = [(path, load_report(path)) for path in paths]
+
+    versions = {data.get("tool", {}).get("version", "unknown") for _, data in reports}
+    if len(versions) > 1:
+        print("error: plugin version mismatch across reports:", file=sys.stderr)
+        for path, data in reports:
+            version = data.get("tool", {}).get("version", "unknown")
+            print(f"  {path}: {version}", file=sys.stderr)
+        sys.exit(1)
+
+    version = versions.pop()
+    print(f"Loaded {len(reports)} report(s), plugin version: {version}")
+
+    return reports
+
+
+def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
     found = False
-    for path in paths:
-        data = load_report(path)
-        if data is None:
-            continue
-
+    for path, data in reports:
         functions = data.get("functions", {})
         matches = {fq: info for fq, info in functions.items() if fun_name in fq}
         if not matches:
@@ -83,13 +97,9 @@ def show_function_info(paths: list[Path], fun_name: str) -> None:
         sys.exit(1)
 
 
-def show_races(paths: list[Path]) -> None:
+def show_races(reports: list[tuple[Path, dict]]) -> None:
     total = 0
-    for path in paths:
-        data = load_report(path)
-        if data is None:
-            continue
-
+    for path, data in reports:
         for finding in data.get("findings", []):
             total += 1
             var_name = finding.get("variable", {}).get("name", "?")
@@ -112,7 +122,7 @@ def show_races(paths: list[Path]) -> None:
         print(f"Total: {total} data race(s) found.")
 
 
-def show_aggregate_stats(paths: list[Path]) -> None:
+def show_aggregate_stats(reports: list[tuple[Path, dict]]) -> None:
     total_analyzed = 0
     total_skipped = 0
     total_failed = 0
@@ -124,15 +134,7 @@ def show_aggregate_stats(paths: list[Path]) -> None:
     unhandled_expression_classes: dict[str, int] = {}
     unhandled_statement_classes: dict[str, int] = {}
 
-    reports_loaded = 0
-    for path in paths:
-        print(f"Parsing report {path}...")
-
-        data = load_report(path)
-        if data is None:
-            continue
-        reports_loaded += 1
-
+    for path, data in reports:
         summary = data.get("summary", {})
         total_analyzed += summary.get("functionsAnalyzed", 0)
         total_skipped += summary.get("functionsSkipped", 0)
@@ -150,25 +152,32 @@ def show_aggregate_stats(paths: list[Path]) -> None:
             warnings_by_key.setdefault(key, []).append(detail)
 
             if key == "UNHANDLED_EXPRESSION":
-                cls = detail.removeprefix("expression: ") if detail.startswith("expression: ") else detail
-                unhandled_expression_classes[cls] = unhandled_expression_classes.get(cls, 0) + 1
+                cls = (
+                    detail.removeprefix("expression: ")
+                    if detail.startswith("expression: ")
+                    else detail
+                )
+                unhandled_expression_classes[cls] = (
+                    unhandled_expression_classes.get(cls, 0) + 1
+                )
             elif key == "UNHANDLED_STATEMENT":
-                cls = detail.removeprefix("statement: ") if detail.startswith("statement: ") else detail
-                unhandled_statement_classes[cls] = unhandled_statement_classes.get(cls, 0) + 1
+                cls = (
+                    detail.removeprefix("statement: ")
+                    if detail.startswith("statement: ")
+                    else detail
+                )
+                unhandled_statement_classes[cls] = (
+                    unhandled_statement_classes.get(cls, 0) + 1
+                )
 
         for fq_name, info in data.get("functions", {}).items():
             if info.get("status") == "failed":
                 key = info.get("errorKey", "unknown")
                 failures_by_key[key] = failures_by_key.get(key, 0) + 1
 
-    if reports_loaded == 0:
-        print(f"No valid MHP reports found under {paths[0].parent}")
-        sys.exit(1)
-
+    print()
     print("MHP Report Analysis")
     print("=" * 40)
-    print(f"Reports found: {reports_loaded}")
-    print()
     print("Summary")
     print("-" * 40)
     print(f"  Functions analyzed:  {total_analyzed}")
@@ -206,14 +215,18 @@ def show_aggregate_stats(paths: list[Path]) -> None:
         print()
         print("Unhandled expressions by class")
         print("-" * 40)
-        for cls, count in sorted(unhandled_expression_classes.items(), key=lambda x: -x[1]):
+        for cls, count in sorted(
+            unhandled_expression_classes.items(), key=lambda x: -x[1]
+        ):
             print(f"  {cls}: {count}")
 
     if unhandled_statement_classes:
         print()
         print("Unhandled statements by class")
         print("-" * 40)
-        for cls, count in sorted(unhandled_statement_classes.items(), key=lambda x: -x[1]):
+        for cls, count in sorted(
+            unhandled_statement_classes.items(), key=lambda x: -x[1]
+        ):
             print(f"  {cls}: {count}")
 
 
@@ -223,11 +236,15 @@ def main():
     )
     parser.add_argument("directory", help="Root directory to search for reports")
     parser.add_argument(
-        "-s", "--show-function", metavar="FUN_NAME",
+        "-s",
+        "--show-function",
+        metavar="FUN_NAME",
         help="Show info for functions whose fqName contains FUN_NAME",
     )
     parser.add_argument(
-        "-r", "--races", action="store_true",
+        "-r",
+        "--races",
+        action="store_true",
         help="List all detected data races with source links",
     )
     args = parser.parse_args()
@@ -242,12 +259,14 @@ def main():
         print(f"No MHP reports found under {root}")
         sys.exit(1)
 
+    reports = load_all_reports(paths)
+
     if args.show_function:
-        show_function_info(paths, args.show_function)
+        show_function_info(reports, args.show_function)
     elif args.races:
-        show_races(paths)
+        show_races(reports)
     else:
-        show_aggregate_stats(paths)
+        show_aggregate_stats(reports)
 
 
 if __name__ == "__main__":
