@@ -41,11 +41,8 @@ object MhpAnalysisHelper {
         symbol: FirFunctionSymbol<*>,
         body: FirBlock?,
         fqName: String,
-        name: String
     ) {
-        val collector = context.session.mhpFindingsCollector
-
-        val tree = getAccessTree(symbol, body, fqName, name) ?: return
+        val tree = getAccessTree(symbol, body, fqName) ?: return
         val mhp = tree.mhpAnalyze()
 
         reportFindings(mhp, fqName)
@@ -60,12 +57,11 @@ object MhpAnalysisHelper {
         symbol: FirFunctionSymbol<*>,
         body: FirBlock?,
         fqName: String,
-        name: String,
     ): AccessTree? {
         val collector = context.session.mhpFindingsCollector
 
         if (body == null) {
-            collector.addFunctionSkipped(fqName, name, "no body")
+            collector.addFunctionSkipped(fqName, "no body")
             messageCollector.report(
                 CompilerMessageSeverity.LOGGING,
                 "Function $fqName has no body, skipping"
@@ -79,14 +75,14 @@ object MhpAnalysisHelper {
             val tree = visitor.getAccessTree(symbol, body)
 
             if (tree == null) {
-                collector.addFunctionSkipped(fqName, name, "access tree construction returned null")
+                collector.addFunctionSkipped(fqName, "access tree construction returned null")
             } else {
-                collector.addFunctionAnalyzed(fqName, name, tree.render())
+                collector.addFunctionAnalyzed(fqName, tree.render())
             }
 
             return tree
         } catch (e: MhpAnalysisException) {
-            collector.addFunctionFailed(fqName, name, e.key, e.detail)
+            collector.addFunctionFailed(fqName, e.key, e.detail)
 
             if (symbol.source != null) {
                 reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
@@ -139,7 +135,6 @@ object MhpAnalysisHelper {
             variable = VariableInfo(
                 name = left.symbol.name.asString(),
                 fqName = left.symbol.render(),
-                rendered = left.symbol.render(),
             ),
             functionFqName = functionFqName,
             first = buildAccessInfo(left),

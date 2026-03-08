@@ -17,7 +17,6 @@ class FirMhpAnonymousFunctionChecker(
                 symbol = declaration.symbol,
                 body = declaration.body,
                 fqName = declaration.symbol.toString(),
-                name = "anonymous",
             )
         }
     }

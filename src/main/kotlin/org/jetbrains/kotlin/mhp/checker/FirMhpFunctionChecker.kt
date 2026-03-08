@@ -17,7 +17,6 @@ class FirMhpFunctionChecker(
                 symbol = declaration.symbol,
                 body = declaration.body,
                 fqName = declaration.symbol.callableId.toString(),
-                name = declaration.symbol.callableId.callableName.asString(),
             )
         }
     }

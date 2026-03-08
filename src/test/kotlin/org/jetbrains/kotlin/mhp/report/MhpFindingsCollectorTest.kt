@@ -24,7 +24,7 @@ class MhpFindingsCollectorTest {
     @Test
     fun testAddFunctionAnalyzed() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionAnalyzed("com.example.test", "test", "seq\n|-> access (x)")
+        collector.addFunctionAnalyzed("com.example.test", "seq\n|-> access (x)")
         val report = collector.buildReport()
 
         assertEquals(1, report.summary.functionsAnalyzed)
@@ -33,7 +33,6 @@ class MhpFindingsCollectorTest {
 
         val func = report.functions["com.example.test"]
         requireNotNull(func)
-        assertEquals("test", func.name)
         assertEquals("com.example.test", func.fqName)
         assertEquals("analyzed", func.status)
         assertEquals("seq\n|-> access (x)", func.accessTree)
@@ -44,7 +43,7 @@ class MhpFindingsCollectorTest {
     @Test
     fun testAddFunctionSkipped() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionSkipped("com.example.noBody", "noBody", "no body")
+        collector.addFunctionSkipped("com.example.noBody", "no body")
         val report = collector.buildReport()
 
         assertEquals(0, report.summary.functionsAnalyzed)
@@ -60,7 +59,7 @@ class MhpFindingsCollectorTest {
     @Test
     fun testAddFunctionFailed() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionFailed("com.example.broken", "broken", "NO_RESOLVED_CALLEE", "com.example.broken.foo")
+        collector.addFunctionFailed("com.example.broken", "NO_RESOLVED_CALLEE", "com.example.broken.foo")
         val report = collector.buildReport()
 
         assertEquals(0, report.summary.functionsAnalyzed)
@@ -80,7 +79,7 @@ class MhpFindingsCollectorTest {
         val collector = MhpFindingsCollector()
         val finding = createTestFinding("counter", "com.example.test")
         collector.addFinding(finding)
-        collector.addFunctionAnalyzed("com.example.test", "test", "seq")
+        collector.addFunctionAnalyzed("com.example.test", "seq")
         val report = collector.buildReport()
 
         assertEquals(1, report.summary.totalFindings)
@@ -93,10 +92,10 @@ class MhpFindingsCollectorTest {
     @Test
     fun testMixedFunctionStatuses() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionAnalyzed("com.example.a", "a", "seq")
-        collector.addFunctionAnalyzed("com.example.b", "b", "branch")
-        collector.addFunctionSkipped("com.example.c", "c", "no body")
-        collector.addFunctionFailed("com.example.d", "d", "RECURSIVE_FUNCTION", "com.example.d")
+        collector.addFunctionAnalyzed("com.example.a", "seq")
+        collector.addFunctionAnalyzed("com.example.b", "branch")
+        collector.addFunctionSkipped("com.example.c", "no body")
+        collector.addFunctionFailed("com.example.d", "RECURSIVE_FUNCTION", "com.example.d")
         val report = collector.buildReport()
 
         assertEquals(2, report.summary.functionsAnalyzed)
@@ -108,8 +107,8 @@ class MhpFindingsCollectorTest {
     @Test
     fun testDuplicateFunctionIgnored() {
         val collector = MhpFindingsCollector()
-        collector.addFunctionAnalyzed("com.example.test", "test", "seq")
-        collector.addFunctionAnalyzed("com.example.test", "test", "branch")
+        collector.addFunctionAnalyzed("com.example.test", "seq")
+        collector.addFunctionAnalyzed("com.example.test", "branch")
         val report = collector.buildReport()
 
         assertEquals(2, report.summary.functionsAnalyzed)
@@ -150,7 +149,6 @@ class MhpFindingsCollectorTest {
             variable = VariableInfo(
                 name = variableName,
                 fqName = "$functionFqName.$variableName",
-                rendered = "$functionFqName.$variableName",
             ),
             functionFqName = functionFqName,
             first = AccessInfo(

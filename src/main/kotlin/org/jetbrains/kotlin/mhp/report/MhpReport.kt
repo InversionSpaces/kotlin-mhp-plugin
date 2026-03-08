@@ -16,7 +16,6 @@ data class ToolInfo(
 )
 
 data class FunctionInfo(
-    val name: String,
     val fqName: String,
     val status: String,
     val accessTree: String? = null,
@@ -37,7 +36,6 @@ data class MhpFinding(
 data class VariableInfo(
     val name: String,
     val fqName: String,
-    val rendered: String,
 )
 
 data class AccessInfo(

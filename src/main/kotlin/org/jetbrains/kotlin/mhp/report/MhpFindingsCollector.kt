@@ -26,12 +26,11 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addFunctionAnalyzed(fqName: String, name: String, accessTree: String) {
+    fun addFunctionAnalyzed(fqName: String, accessTree: String) {
         functionsAnalyzed++
         functions.putIfAbsent(
             fqName,
             FunctionInfo(
-                name = name,
                 fqName = fqName,
                 status = "analyzed",
                 accessTree = accessTree,
@@ -40,12 +39,11 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addFunctionSkipped(fqName: String, name: String, reason: String) {
+    fun addFunctionSkipped(fqName: String, reason: String) {
         functionsSkipped++
         functions.putIfAbsent(
             fqName,
             FunctionInfo(
-                name = name,
                 fqName = fqName,
                 status = "skipped",
                 skipReason = reason,
@@ -54,12 +52,11 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addFunctionFailed(fqName: String, name: String, errorKey: String, errorDetail: String) {
+    fun addFunctionFailed(fqName: String, errorKey: String, errorDetail: String) {
         functionsFailed++
         functions.putIfAbsent(
             fqName,
             FunctionInfo(
-                name = name,
                 fqName = fqName,
                 status = "failed",
                 errorKey = errorKey,

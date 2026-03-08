@@ -39,7 +39,6 @@ private fun JsonBuilder.write(tool: ToolInfo) {
 }
 
 private fun JsonBuilder.write(func: FunctionInfo) {
-    "name" string func.name
     "fqName" string func.fqName
     "status" string func.status
     func.accessTree?.let { "accessTree" string it }
@@ -60,7 +59,6 @@ private fun JsonBuilder.write(finding: MhpFinding) {
 private fun JsonBuilder.write(variable: VariableInfo) {
     "name" string variable.name
     "fqName" string variable.fqName
-    "rendered" string variable.rendered
 }
 
 private fun JsonBuilder.write(info: AccessInfo) {

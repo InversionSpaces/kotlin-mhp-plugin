@@ -55,7 +55,6 @@ class MhpReportWriterTest {
             analysisTimestamp = "2026-02-19T12:00:00Z",
             functions = mapOf(
                 "com.example.test" to FunctionInfo(
-                    name = "test",
                     fqName = "com.example.test",
                     status = "analyzed",
                     accessTree = "seq\n|-> launch",
@@ -68,7 +67,6 @@ class MhpReportWriterTest {
                     variable = VariableInfo(
                         name = "counter",
                         fqName = "com.example.counter",
-                        rendered = "com.example.counter",
                     ),
                     functionFqName = "com.example.test",
                     first = AccessInfo(
@@ -139,7 +137,6 @@ class MhpReportWriterTest {
             analysisTimestamp = "2026-02-19T12:00:00Z",
             functions = mapOf(
                 "com.example.skipped" to FunctionInfo(
-                    name = "skipped",
                     fqName = "com.example.skipped",
                     status = "skipped",
                     skipReason = "no body",
