@@ -57,8 +57,8 @@ private fun JsonBuilder.write(finding: MhpFinding) {
 }
 
 private fun JsonBuilder.write(variable: VariableInfo) {
-    "name" string variable.name
-    "fqName" string variable.fqName
+    "accessPath" string variable.accessPath
+    "fqNames" stringArray variable.fqNames
 }
 
 private fun JsonBuilder.write(info: AccessInfo) {
@@ -136,6 +136,20 @@ private class JsonBuilder(private val sb: StringBuilder, private var indent: Int
         comma()
         sb.append("\"").append(escapeJson(this)).append("\": ")
         writeArray(sb, indent, block)
+    }
+
+    infix fun String.stringArray(values: List<String>) {
+        comma()
+        sb.append("\"").append(escapeJson(this)).append("\": [")
+        values.forEachIndexed { index, value ->
+            if (index > 0) sb.append(",")
+            sb.append("\n")
+            repeat(indent + 1) { sb.append("  ") }
+            sb.append("\"").append(escapeJson(value)).append("\"")
+        }
+        sb.append("\n")
+        repeat(indent) { sb.append("  ") }
+        sb.append("]")
     }
 }
 

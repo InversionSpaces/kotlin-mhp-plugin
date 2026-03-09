@@ -65,8 +65,8 @@ class MhpReportWriterTest {
                     ruleId = "POSSIBLE_DATA_RACE",
                     severity = "warning",
                     variable = VariableInfo(
-                        name = "counter",
-                        fqName = "com.example.counter",
+                        accessPath = "counter",
+                        fqNames = listOf("com.example.counter"),
                     ),
                     functionFqName = "com.example.test",
                     first = AccessInfo(
@@ -107,7 +107,8 @@ class MhpReportWriterTest {
         val finding = findings[0].jsonObject
         assertEquals("POSSIBLE_DATA_RACE", finding["ruleId"]?.jsonPrimitive?.content)
         assertEquals("warning", finding["severity"]?.jsonPrimitive?.content)
-        assertEquals("counter", finding["variable"]?.jsonObject?.get("name")?.jsonPrimitive?.content)
+        assertEquals("counter", finding["variable"]?.jsonObject?.get("accessPath")?.jsonPrimitive?.content)
+        assertEquals("com.example.counter", finding["variable"]?.jsonObject?.get("fqNames")?.jsonArray?.get(0)?.jsonPrimitive?.content)
         assertEquals("com.example.test", finding["functionFqName"]?.jsonPrimitive?.content)
 
         val first = finding["first"]?.jsonObject

@@ -85,7 +85,7 @@ class MhpFindingsCollectorTest {
         assertEquals(1, report.summary.totalFindings)
         assertEquals(1, report.findings.size)
         assertEquals("POSSIBLE_DATA_RACE", report.findings[0].ruleId)
-        assertEquals("counter", report.findings[0].variable.name)
+        assertEquals("counter", report.findings[0].variable.accessPath)
         assertEquals("com.example.test", report.findings[0].functionFqName)
     }
 
@@ -146,8 +146,8 @@ class MhpFindingsCollectorTest {
             ruleId = "POSSIBLE_DATA_RACE",
             severity = "warning",
             variable = VariableInfo(
-                name = variableName,
-                fqName = "$functionFqName.$variableName",
+                accessPath = variableName,
+                fqNames = listOf("$functionFqName.$variableName"),
             ),
             functionFqName = functionFqName,
             first = AccessInfo(

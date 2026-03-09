@@ -34,8 +34,8 @@ data class MhpFinding(
 )
 
 data class VariableInfo(
-    val name: String,
-    val fqName: String,
+    val accessPath: String,
+    val fqNames: List<String>,
 )
 
 data class AccessInfo(

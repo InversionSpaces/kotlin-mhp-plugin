@@ -133,8 +133,8 @@ object MhpAnalysisHelper {
             ruleId = "POSSIBLE_DATA_RACE",
             severity = "warning",
             variable = VariableInfo(
-                name = left.symbol.name.asString(),
-                fqName = left.symbol.render(),
+                accessPath = left.symbol.render(),
+                fqNames = left.symbol.fqNames(),
             ),
             functionFqName = functionFqName,
             first = buildAccessInfo(left),

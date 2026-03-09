@@ -87,7 +87,7 @@ def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
                 print(f"  Findings ({len(fn_findings)}):")
                 for f in fn_findings:
                     var = f.get("variable", {})
-                    var_name = var.get("name", "?")
+                    var_name = var.get("accessPath", "?")
                     rule = f.get("ruleId", "?")
                     first_loc = f.get("first", {}).get("location", {})
                     second_loc = f.get("second", {}).get("location", {})
@@ -107,7 +107,7 @@ def show_races(reports: list[tuple[Path, dict]]) -> None:
     for path, data in reports:
         for finding in data.get("findings", []):
             total += 1
-            var_name = finding.get("variable", {}).get("name", "?")
+            var_name = finding.get("variable", {}).get("accessPath", "?")
             func = finding.get("functionFqName", "?")
             first = finding.get("first", {})
             second = finding.get("second", {})

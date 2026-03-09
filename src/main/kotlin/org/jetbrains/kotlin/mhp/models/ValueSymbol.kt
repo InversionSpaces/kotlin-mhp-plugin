@@ -30,14 +30,25 @@ sealed interface ValueSymbol {
         }
 
     fun render(): String = when (this) {
-        is Value -> symbol.callableId.toString()
-        is Receiver -> symbol.toString()
+        is Value -> symbol.name.asString()
+        is Receiver -> "this"
         is Property -> {
-            val propName = symbol.callableId?.asSingleFqName()?.asString() ?: "<anonymous>"
+            val propName = symbol.name.asString()
             if (root != null) "${root.render()}.$propName" else propName
         }
-        is ClassRef -> symbol.classId.asSingleFqName().asString()
+        is ClassRef -> symbol.classId.shortClassName.asString()
         is ClassThis -> "this@${symbol.classId.shortClassName}"
+    }
+
+    fun fqNames(): List<String> = when (this) {
+        is Value -> listOf(symbol.callableId.toString())
+        is Receiver -> emptyList()
+        is Property -> {
+            val propFqName = symbol.callableId?.asSingleFqName()?.asString() ?: "<anonymous>"
+            (root?.fqNames() ?: emptyList()) + propFqName
+        }
+        is ClassRef -> listOf(symbol.classId.asSingleFqName().asString())
+        is ClassThis -> emptyList()
     }
 
     fun isLocalProperty(): Boolean = when (this) {
