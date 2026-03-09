@@ -7,13 +7,14 @@ import random
 import sys
 from pathlib import Path
 
-REPORT_SUFFIX = Path("reports") / "mhp" / "report.json"
 TOOL_NAME = "kotlin-mhp-plugin"
 
 
 def find_reports(root: Path) -> list[Path]:
     return sorted(
-        p for p in root.rglob("report.json") if p.parts[-3:-1] == ("reports", "mhp")
+        p
+        for p in root.rglob("*.json")
+        if len(p.parts) >= 3 and p.parts[-3:-1] == ("reports", "mhp")
     )
 
 

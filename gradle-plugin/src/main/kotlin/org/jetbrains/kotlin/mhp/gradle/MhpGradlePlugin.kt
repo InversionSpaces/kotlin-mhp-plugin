@@ -27,14 +27,18 @@ class MhpGradlePlugin : KotlinCompilerPluginSupportPlugin {
     ): Provider<List<SubpluginOption>> {
         val project = kotlinCompilation.target.project
         val extension = project.extensions.getByType(MhpExtension::class.java)
+        val targetName = kotlinCompilation.target.name
+        val compilationName = kotlinCompilation.name
 
         return project.provider {
             val options = mutableListOf<SubpluginOption>()
-            if (extension.reportFile.isPresent) {
+            if (extension.reportDirectory.isPresent) {
+                val reportFile = extension.reportDirectory.get().asFile
+                    .resolve("$targetName-$compilationName.json")
                 options.add(
                     SubpluginOption(
                         key = "reportFile",
-                        value = extension.reportFile.get().asFile.absolutePath,
+                        value = reportFile.absolutePath,
                     )
                 )
             }
