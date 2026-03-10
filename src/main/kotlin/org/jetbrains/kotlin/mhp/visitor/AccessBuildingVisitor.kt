@@ -112,9 +112,8 @@ class AccessBuildingVisitor(
     private fun visitLoopImpl(loop: FirLoop): VisitResult {
         val block = loop.block.toVisitResult().tree
 
-        val loopLocalProperties = ScopePropertiesCollector.collect(loop.block)
-        val localsSet = loopLocalProperties.map { ValueSymbol.rootProperty(it) }.toSet()
-        val localsTree = AccessTree.locals(block, localsSet)
+        val localProperties = ScopePropertiesCollector.collect(loop.block)
+        val localsTree = AccessTree.firLocals(block, localProperties)
 
         return VisitResult.statement(AccessTree.repeat(localsTree))
     }
@@ -126,10 +125,9 @@ class AccessBuildingVisitor(
         val branches = whenExpression.branches.map {
             val branchTree = it.result.toVisitResult().tree
 
-            val branchLocalProperties = ScopePropertiesCollector.collect(it.result)
-            val localsSet = branchLocalProperties.map { prop -> ValueSymbol.rootProperty(prop) }.toSet()
+            val localProperties = ScopePropertiesCollector.collect(it.result)
 
-            AccessTree.locals(branchTree, localsSet)
+            AccessTree.firLocals(branchTree, localProperties)
         }
 
         return VisitResult.unhandled(AccessTree.branch(branches))
@@ -334,16 +332,7 @@ class AccessBuildingVisitor(
             lambda.symbol.toString()
         }
 
-        val lambdaLocalProperties = ScopePropertiesCollector.collect(lambdaBody)
-        val localsSet = lambdaLocalProperties.map {
-            ValueSymbol.rootProperty(it)
-        }.toSet()
-
-        val storage = context.session.mhpAccessTreeStorage
-        val variants = storage.computing(lambda.symbol) {
-            val tree = lambdaBody.toVisitResult().tree
-            AccessTreeVariants(full = tree, pruned = tree.pruneProperties(localsSet))
-        }
+        val variants = analyzeFunction(lambda.symbol, lambdaBody)
 
         val args = buildList {
             lambda.receiverParameter?.let {
@@ -753,7 +742,8 @@ class AccessBuildingVisitor(
         val storage = context.session.mhpAccessTreeStorage
         return storage.computing(symbol) {
             val tree = body.toVisitResult().tree
-            AccessTreeVariants(full = tree, pruned = tree.pruneLocalProperties())
+            val localProperties = ScopePropertiesCollector.collect(body)
+            AccessTreeVariants(full = tree, pruned = tree.pruneFirProperties(localProperties))
         }
     }
 

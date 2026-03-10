@@ -51,11 +51,6 @@ sealed interface ValueSymbol {
         is ClassThis -> emptyList()
     }
 
-    fun isLocalProperty(): Boolean = when (this) {
-        is Property -> root?.isLocalProperty() ?: symbol.isLocal
-        is Value, is Receiver, is ClassRef, is ClassThis -> false
-    }
-
     fun isPropertyIn(properties: Set<FirPropertySymbol>): Boolean = when (this) {
         is Property -> root?.isPropertyIn(properties) ?: (symbol in properties)
         is Value, is Receiver, is ClassRef, is ClassThis -> false

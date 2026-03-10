@@ -1,6 +1,7 @@
 package org.jetbrains.kotlin.mhp.models
 
 import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
 
 sealed class AccessTree(
@@ -227,8 +228,8 @@ sealed class AccessTree(
             }
         }
 
-    fun pruneLocalProperties(): AccessTree =
-        pruneProperties { it.isLocalProperty() }
+    fun pruneFirProperties(properties: Set<FirPropertySymbol>): AccessTree =
+        pruneProperties { it.isPropertyIn(properties) }
 
     fun pruneProperties(properties: Set<ValueSymbol>): AccessTree =
         pruneProperties { it in properties }
@@ -321,6 +322,9 @@ sealed class AccessTree(
 
         fun sources(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): AccessTree =
             child as? Empty ?: Meta.Sources(sources, defaultSource, child)
+
+        fun firLocals(child: AccessTree, locals: Set<FirPropertySymbol>): AccessTree =
+            locals(child, locals.map { ValueSymbol.rootProperty(it) }.toSet())
 
         fun locals(child: AccessTree, locals: Set<ValueSymbol>): AccessTree =
             if (locals.isEmpty() || child is Empty) child else Meta.Locals(locals, child)
