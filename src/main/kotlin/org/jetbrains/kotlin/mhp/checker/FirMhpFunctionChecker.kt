@@ -16,7 +16,6 @@ class FirMhpFunctionChecker(
             MhpAnalysisHelper.checkFunction(
                 symbol = declaration.symbol,
                 body = declaration.body,
-                fqName = declaration.symbol.callableId.toString(),
             )
         }
     }

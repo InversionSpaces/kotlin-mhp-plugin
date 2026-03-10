@@ -8,17 +8,11 @@ import java.time.format.DateTimeFormatter
 class MhpFindingsCollector {
     private val pluginVersion: String = BuildConfig.MHP_PLUGIN_VERSION
 
-    private val findings = mutableListOf<MhpFinding>()
     private val warnings = mutableListOf<MhpWarning>()
-    private val functions = mutableMapOf<String, FunctionInfo>()
+    private val functions = mutableListOf<FunctionInfo>()
     private var functionsAnalyzed = 0
     private var functionsSkipped = 0
     private var functionsFailed = 0
-
-    @Synchronized
-    fun addFinding(finding: MhpFinding) {
-        findings.add(finding)
-    }
 
     @Synchronized
     fun addWarning(key: String, detail: String) {
@@ -26,43 +20,13 @@ class MhpFindingsCollector {
     }
 
     @Synchronized
-    fun addFunctionAnalyzed(fqName: String, accessTree: String) {
-        functionsAnalyzed++
-        functions.putIfAbsent(
-            fqName,
-            FunctionInfo(
-                fqName = fqName,
-                status = "analyzed",
-                accessTree = accessTree,
-            ),
-        )
-    }
-
-    @Synchronized
-    fun addFunctionSkipped(fqName: String, reason: String) {
-        functionsSkipped++
-        functions.putIfAbsent(
-            fqName,
-            FunctionInfo(
-                fqName = fqName,
-                status = "skipped",
-                skipReason = reason,
-            ),
-        )
-    }
-
-    @Synchronized
-    fun addFunctionFailed(fqName: String, errorKey: String, errorDetail: String) {
-        functionsFailed++
-        functions.putIfAbsent(
-            fqName,
-            FunctionInfo(
-                fqName = fqName,
-                status = "failed",
-                errorKey = errorKey,
-                errorDetail = errorDetail,
-            ),
-        )
+    fun addFunction(info: FunctionInfo) {
+        functions.add(info)
+        when (info.status) {
+            "analyzed" -> functionsAnalyzed++
+            "skipped" -> functionsSkipped++
+            "failed" -> functionsFailed++
+        }
     }
 
     @Synchronized
@@ -71,11 +35,10 @@ class MhpFindingsCollector {
         return MhpReport(
             tool = ToolInfo(version = pluginVersion),
             analysisTimestamp = timestamp,
-            functions = functions.toMap(),
-            findings = findings.toList(),
+            functions = functions.toList(),
             warnings = warnings.toList(),
             summary = MhpSummary(
-                totalFindings = findings.size,
+                totalFindings = functions.sumOf { it.findings.size },
                 totalWarnings = warnings.size,
                 functionsAnalyzed = functionsAnalyzed,
                 functionsSkipped = functionsSkipped,

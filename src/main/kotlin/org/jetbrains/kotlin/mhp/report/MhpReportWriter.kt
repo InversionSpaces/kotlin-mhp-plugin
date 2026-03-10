@@ -15,14 +15,9 @@ private fun JsonBuilder.write(report: MhpReport) {
     "version" string report.version
     "tool" obj { write(report.tool) }
     "analysisTimestamp" string report.analysisTimestamp
-    "functions" obj {
-        for ((key, func) in report.functions) {
-            key obj { write(func) }
-        }
-    }
-    "findings" array {
-        for (finding in report.findings) {
-            obj { write(finding) }
+    "functions" array {
+        for (func in report.functions) {
+            obj { write(func) }
         }
     }
     "warnings" array {
@@ -41,6 +36,11 @@ private fun JsonBuilder.write(tool: ToolInfo) {
 private fun JsonBuilder.write(func: FunctionInfo) {
     "fqName" string func.fqName
     "status" string func.status
+    "findings" array {
+        for (finding in func.findings) {
+            obj { write(finding) }
+        }
+    }
     func.accessTree?.let { "accessTree" string it }
     func.skipReason?.let { "skipReason" string it }
     func.errorKey?.let { "errorKey" string it }
@@ -51,7 +51,6 @@ private fun JsonBuilder.write(finding: MhpFinding) {
     "ruleId" string finding.ruleId
     "severity" string finding.severity
     "variable" obj { write(finding.variable) }
-    "functionFqName" string finding.functionFqName
     "first" obj { write(finding.first) }
     "second" obj { write(finding.second) }
 }
@@ -69,8 +68,8 @@ private fun JsonBuilder.write(info: AccessInfo) {
             obj { write(entry) }
         }
     }
-    "scope" obj { write(info.scope) }
-    "context" obj { write(info.context) }
+    "scope" string info.scope
+    "context" string info.context
 }
 
 private fun JsonBuilder.write(location: LocationInfo) {
@@ -86,15 +85,7 @@ private fun JsonBuilder.write(entry: TraceEntry) {
     entry.location?.let { "location" obj { write(it) } }
 }
 
-private fun JsonBuilder.write(scope: ScopeInfo) {
-    "kind" string scope.kind
-    "rendered" string scope.rendered
-}
 
-private fun JsonBuilder.write(context: ContextInfo) {
-    "kind" string context.kind
-    "rendered" string context.rendered
-}
 
 private fun JsonBuilder.write(warning: MhpWarning) {
     "key" string warning.key

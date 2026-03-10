@@ -54,15 +54,14 @@ def load_all_reports(paths: list[Path]) -> list[tuple[Path, dict]]:
 def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
     found = False
     for path, data in reports:
-        functions = data.get("functions", {})
-        matches = {fq: info for fq, info in functions.items() if fun_name in fq}
+        functions = data.get("functions", [])
+        matches = [info for info in functions if fun_name in info.get("fqName", "")]
         if not matches:
             continue
 
-        findings = data.get("findings", [])
-
-        for fq, info in sorted(matches.items()):
+        for info in sorted(matches, key=lambda i: i.get("fqName", "")):
             found = True
+            fq = info.get("fqName", "?")
             print(f"Function: {fq}")
             print(f"  Report: {path}")
             print(f"  Status: {info.get('status', 'unknown')}")
@@ -82,7 +81,7 @@ def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
                 for line in access_tree.splitlines():
                     print(f"    {line}")
 
-            fn_findings = [f for f in findings if f.get("functionFqName") == fq]
+            fn_findings = info.get("findings", [])
             if fn_findings:
                 print(f"  Findings ({len(fn_findings)}):")
                 for f in fn_findings:
@@ -91,8 +90,8 @@ def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
                     rule = f.get("ruleId", "?")
                     first_loc = f.get("first", {}).get("location", {})
                     second_loc = f.get("second", {}).get("location", {})
-                    first_str = f"{first_loc.get('file', '?')}:{first_loc.get('startLine', '?')}"
-                    second_str = f"{second_loc.get('file', '?')}:{second_loc.get('startLine', '?')}"
+                    first_str = _format_link(first_loc)
+                    second_str = _format_link(second_loc)
                     print(f"    {rule}: {var_name} at {first_str} vs {second_str}")
 
             print()
@@ -102,24 +101,46 @@ def show_function_info(reports: list[tuple[Path, dict]], fun_name: str) -> None:
         sys.exit(1)
 
 
+def _format_link(loc: dict) -> str:
+    start = f"{loc.get('startLine', '?')}:{loc.get('startColumn', '?')}"
+    end = f"{loc.get('endLine', '?')}:{loc.get('endColumn', '?')}"
+    return f"{loc.get('file', '?')}:{start}-{end}"
+
+
+def _print_trace(trace: list[dict], indent: str = "    ") -> None:
+    if not trace:
+        return
+    print(f"{indent}trace:")
+    for entry in trace:
+        loc = entry.get("location")
+        if loc:
+            link = _format_link(loc)
+            print(f"{indent}  {link}")
+        else:
+            desc = entry.get("description", "?")
+            print(f"{indent}  {desc}")
+
+
 def show_races(reports: list[tuple[Path, dict]]) -> None:
     total = 0
     for path, data in reports:
-        for finding in data.get("findings", []):
-            total += 1
-            var_name = finding.get("variable", {}).get("accessPath", "?")
-            func = finding.get("functionFqName", "?")
-            first = finding.get("first", {})
-            second = finding.get("second", {})
-            first_loc = first.get("location", {})
-            second_loc = second.get("location", {})
-            first_link = f"{first_loc.get('file', '?')}:{first_loc.get('startLine', '?')}:{first_loc.get('startColumn', '?')}"
-            second_link = f"{second_loc.get('file', '?')}:{second_loc.get('startLine', '?')}:{second_loc.get('startColumn', '?')}"
+        for func_info in data.get("functions", []):
+            for finding in func_info.get("findings", []):
+                total += 1
+                var_name = finding.get("variable", {}).get("accessPath", "?")
+                first = finding.get("first", {})
+                second = finding.get("second", {})
+                first_loc = first.get("location", {})
+                second_loc = second.get("location", {})
+                first_link = _format_link(first_loc)
+                second_link = _format_link(second_loc)
 
-            print(f"{first_link}: POSSIBLE_DATA_RACE on '{var_name}' in {func}")
-            print(f"  first:  {first_link} — {first.get('message', '')}")
-            print(f"  second: {second_link} — {second.get('message', '')}")
-            print()
+                print(f"{first_link}: POSSIBLE_DATA_RACE on '{var_name}'")
+                print(f"  first:  {first_link} — {first.get('message', '')}")
+                _print_trace(first.get("trace", []))
+                print(f"  second: {second_link} — {second.get('message', '')}")
+                _print_trace(second.get("trace", []))
+                print()
 
     if total == 0:
         print("No data races found in any report.")
@@ -147,9 +168,10 @@ def show_aggregate_stats(reports: list[tuple[Path, dict]]) -> None:
         total_findings += summary.get("totalFindings", 0)
         total_warnings += summary.get("totalWarnings", 0)
 
-        for finding in data.get("findings", []):
-            rule = finding.get("ruleId", "UNKNOWN")
-            findings_by_rule[rule] = findings_by_rule.get(rule, 0) + 1
+        for func_info in data.get("functions", []):
+            for finding in func_info.get("findings", []):
+                rule = finding.get("ruleId", "UNKNOWN")
+                findings_by_rule[rule] = findings_by_rule.get(rule, 0) + 1
 
         for warning in data.get("warnings", []):
             key = warning.get("key", "UNKNOWN")
@@ -175,9 +197,9 @@ def show_aggregate_stats(reports: list[tuple[Path, dict]]) -> None:
                     unhandled_statement_classes.get(cls, 0) + 1
                 )
 
-        for fq_name, info in data.get("functions", {}).items():
-            if info.get("status") == "failed":
-                key = info.get("errorKey", "unknown")
+        for func_info in data.get("functions", []):
+            if func_info.get("status") == "failed":
+                key = func_info.get("errorKey", "unknown")
                 failures_by_key[key] = failures_by_key.get(key, 0) + 1
 
     print()

@@ -20,8 +20,7 @@ class MhpReportWriterTest {
         val report = MhpReport(
             tool = ToolInfo(version = "1.0-SNAPSHOT"),
             analysisTimestamp = "2026-02-19T12:00:00Z",
-            functions = emptyMap(),
-            findings = emptyList(),
+            functions = emptyList(),
             warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
@@ -41,7 +40,7 @@ class MhpReportWriterTest {
         assertEquals("kotlin-mhp-plugin", json["tool"]?.jsonObject?.get("name")?.jsonPrimitive?.content)
         assertEquals("1.0-SNAPSHOT", json["tool"]?.jsonObject?.get("version")?.jsonPrimitive?.content)
         assertEquals("2026-02-19T12:00:00Z", json["analysisTimestamp"]?.jsonPrimitive?.content)
-        assertTrue(json["findings"]?.jsonArray?.isEmpty() ?: false)
+        assertTrue(json["functions"]?.jsonArray?.isEmpty() ?: false)
         assertEquals(0, json["summary"]?.jsonObject?.get("totalFindings")?.jsonPrimitive?.content?.toInt())
     }
 
@@ -53,36 +52,35 @@ class MhpReportWriterTest {
         val report = MhpReport(
             tool = ToolInfo(version = "1.0-SNAPSHOT"),
             analysisTimestamp = "2026-02-19T12:00:00Z",
-            functions = mapOf(
-                "com.example.test" to FunctionInfo(
+            functions = listOf(
+                FunctionInfo(
                     fqName = "com.example.test",
                     status = "analyzed",
+                    findings = listOf(
+                        MhpFinding(
+                            ruleId = "POSSIBLE_DATA_RACE",
+                            severity = "warning",
+                            variable = VariableInfo(
+                                accessPath = "counter",
+                                fqNames = listOf("com.example.counter"),
+                            ),
+                            first = AccessInfo(
+                                message = "<current context>",
+                                location = LocationInfo(file = "/src/Test.kt", startLine = 10, startColumn = 5, endLine = 10, endColumn = 12),
+                                trace = listOf(TraceEntry(description = "Test.kt:10:5", location = LocationInfo(file = "/src/Test.kt", startLine = 8, startColumn = 1, endLine = 8, endColumn = 20))),
+                                scope = "defined (Test.kt:5:1)",
+                                context = "<current context>",
+                            ),
+                            second = AccessInfo(
+                                message = "<current context>",
+                                location = LocationInfo(file = "/src/Test.kt", startLine = 14, startColumn = 5, endLine = 14, endColumn = 12),
+                                trace = listOf(TraceEntry("Test.kt:14:5")),
+                                scope = "defined (Test.kt:5:1)",
+                                context = "<current context>",
+                            ),
+                        ),
+                    ),
                     accessTree = "seq\n|-> launch",
-                ),
-            ),
-            findings = listOf(
-                MhpFinding(
-                    ruleId = "POSSIBLE_DATA_RACE",
-                    severity = "warning",
-                    variable = VariableInfo(
-                        accessPath = "counter",
-                        fqNames = listOf("com.example.counter"),
-                    ),
-                    functionFqName = "com.example.test",
-                    first = AccessInfo(
-                        message = "Possible data race on 'counter': accessed in the current coroutine context",
-                        location = LocationInfo(file = "/src/Test.kt", startLine = 10, startColumn = 5, endLine = 10, endColumn = 12),
-                        trace = listOf(TraceEntry(description = "Test.kt:10:5", location = LocationInfo(file = "/src/Test.kt", startLine = 8, startColumn = 1, endLine = 8, endColumn = 20))),
-                        scope = ScopeInfo(kind = "defined", rendered = "defined (Test.kt:5:1)"),
-                        context = ContextInfo(kind = "current", rendered = "accessed in the current coroutine context"),
-                    ),
-                    second = AccessInfo(
-                        message = "Possible data race on 'counter': accessed in the current coroutine context",
-                        location = LocationInfo(file = "/src/Test.kt", startLine = 14, startColumn = 5, endLine = 14, endColumn = 12),
-                        trace = listOf(TraceEntry("Test.kt:14:5")),
-                        scope = ScopeInfo(kind = "defined", rendered = "defined (Test.kt:5:1)"),
-                        context = ContextInfo(kind = "current", rendered = "accessed in the current coroutine context"),
-                    ),
                 ),
             ),
             warnings = emptyList(),
@@ -100,7 +98,16 @@ class MhpReportWriterTest {
         val content = file.readText()
         val json = Json.parseToJsonElement(content).jsonObject
 
-        val findings = json["findings"]?.jsonArray
+        val functions = json["functions"]?.jsonArray
+        requireNotNull(functions)
+        assertEquals(1, functions.size)
+
+        val func = functions[0].jsonObject
+        assertEquals("com.example.test", func["fqName"]?.jsonPrimitive?.content)
+        assertEquals("analyzed", func["status"]?.jsonPrimitive?.content)
+        assertEquals("seq\n|-> launch", func["accessTree"]?.jsonPrimitive?.content)
+
+        val findings = func["findings"]?.jsonArray
         requireNotNull(findings)
         assertEquals(1, findings.size)
 
@@ -109,7 +116,7 @@ class MhpReportWriterTest {
         assertEquals("warning", finding["severity"]?.jsonPrimitive?.content)
         assertEquals("counter", finding["variable"]?.jsonObject?.get("accessPath")?.jsonPrimitive?.content)
         assertEquals("com.example.counter", finding["variable"]?.jsonObject?.get("fqNames")?.jsonArray?.get(0)?.jsonPrimitive?.content)
-        assertEquals("com.example.test", finding["functionFqName"]?.jsonPrimitive?.content)
+        assertFalse(finding.containsKey("functionFqName"), "functionFqName should not be present")
 
         val first = finding["first"]?.jsonObject
         requireNotNull(first)
@@ -119,7 +126,7 @@ class MhpReportWriterTest {
         assertEquals(10, firstLocation["endLine"]?.jsonPrimitive?.content?.toInt())
         assertEquals(12, firstLocation["endColumn"]?.jsonPrimitive?.content?.toInt())
         assertEquals("/src/Test.kt", firstLocation["file"]?.jsonPrimitive?.content)
-        assertEquals("defined", first["scope"]?.jsonObject?.get("kind")?.jsonPrimitive?.content)
+        assertEquals("defined (Test.kt:5:1)", first["scope"]?.jsonPrimitive?.content)
 
         val firstTrace = first["trace"]?.jsonArray
         requireNotNull(firstTrace)
@@ -145,13 +152,6 @@ class MhpReportWriterTest {
         val secondTraceEntry = secondTrace[0].jsonObject
         assertEquals("Test.kt:14:5", secondTraceEntry["description"]?.jsonPrimitive?.content)
         assertTrue(!secondTraceEntry.containsKey("location"), "Trace entry with null location should omit location key")
-
-        val functions = json["functions"]?.jsonObject
-        requireNotNull(functions)
-        val func = functions["com.example.test"]?.jsonObject
-        requireNotNull(func)
-        assertEquals("analyzed", func["status"]?.jsonPrimitive?.content)
-        assertEquals("seq\n|-> launch", func["accessTree"]?.jsonPrimitive?.content)
     }
 
     @Test
@@ -162,14 +162,13 @@ class MhpReportWriterTest {
         val report = MhpReport(
             tool = ToolInfo(version = "1.0-SNAPSHOT"),
             analysisTimestamp = "2026-02-19T12:00:00Z",
-            functions = mapOf(
-                "com.example.skipped" to FunctionInfo(
+            functions = listOf(
+                FunctionInfo(
                     fqName = "com.example.skipped",
                     status = "skipped",
                     skipReason = "no body",
                 ),
             ),
-            findings = emptyList(),
             warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
@@ -184,7 +183,7 @@ class MhpReportWriterTest {
 
         val content = file.readText()
         val json = Json.parseToJsonElement(content).jsonObject
-        val func = json["functions"]?.jsonObject?.get("com.example.skipped")?.jsonObject
+        val func = json["functions"]?.jsonArray?.get(0)?.jsonObject
         requireNotNull(func)
 
         assertEquals("skipped", func["status"]?.jsonPrimitive?.content)
@@ -205,8 +204,7 @@ class MhpReportWriterTest {
         val report = MhpReport(
             tool = ToolInfo(version = "1.0-SNAPSHOT"),
             analysisTimestamp = "2026-02-19T12:00:00Z",
-            functions = emptyMap(),
-            findings = emptyList(),
+            functions = emptyList(),
             warnings = emptyList(),
             summary = MhpSummary(
                 totalFindings = 0,
