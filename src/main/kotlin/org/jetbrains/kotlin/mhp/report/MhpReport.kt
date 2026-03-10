@@ -50,10 +50,13 @@ data class LocationInfo(
     val file: String,
     val startLine: Int,
     val startColumn: Int,
+    val endLine: Int = 0,
+    val endColumn: Int = 0,
 )
 
 data class TraceEntry(
     val description: String,
+    val location: LocationInfo? = null,
 )
 
 data class ScopeInfo(

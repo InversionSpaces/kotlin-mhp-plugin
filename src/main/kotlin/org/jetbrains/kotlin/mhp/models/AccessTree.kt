@@ -1,6 +1,5 @@
 package org.jetbrains.kotlin.mhp.models
 
-import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
 
@@ -40,8 +39,8 @@ sealed class AccessTree(
         child: AccessTree,
     ) : AccessTree(listOf(child)) {
         class Sources(
-            val sources: Map<ValueSymbol, KtSourceElement>,
-            val defaultSource: KtSourceElement,
+            val sources: Map<ValueSymbol, ResolvedSource>,
+            val defaultSource: ResolvedSource,
             child: AccessTree,
         ) : Meta(child)
 
@@ -107,9 +106,9 @@ sealed class AccessTree(
                 is Context -> "context ${node.context.render()}"
                 is Meta.Sources -> {
                     val entries = node.sources.entries.joinToString(", ") {
-                        "${it.key.render()} -> ${it.value}"
+                        "${it.key.render()} -> ${it.value.source}"
                     }
-                    "meta sources [$entries] @ ${node.defaultSource}"
+                    "meta sources [$entries] @ ${node.defaultSource.source}"
                 }
 
                 is Meta.Locals -> {
@@ -320,7 +319,7 @@ sealed class AccessTree(
         fun context(child: AccessTree, context: CoroutineContext): AccessTree =
             if (child is Empty) Empty else Context(context, child)
 
-        fun sources(child: AccessTree, sources: Map<ValueSymbol, KtSourceElement>, defaultSource: KtSourceElement): AccessTree =
+        fun sources(child: AccessTree, sources: Map<ValueSymbol, ResolvedSource>, defaultSource: ResolvedSource): AccessTree =
             child as? Empty ?: Meta.Sources(sources, defaultSource, child)
 
         fun firLocals(child: AccessTree, locals: Set<FirPropertySymbol>): AccessTree =

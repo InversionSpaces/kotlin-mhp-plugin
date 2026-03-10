@@ -4,8 +4,8 @@ import org.jetbrains.kotlin.mhp.analysis.MHPState.Companion.empty
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.KtSourceElement
 
 fun Pair<MHPAccess, MHPAccess>.replaceCurrentScope(
     target: CoroutineScope
@@ -18,8 +18,8 @@ fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(
     first.replaceCurrentContext(target) to second.replaceCurrentContext(target)
 
 fun Pair<MHPAccess, MHPAccess>.withInliningSources(
-    sources: Map<ValueSymbol, KtSourceElement>,
-    defaultSource: KtSourceElement,
+    sources: Map<ValueSymbol, ResolvedSource>,
+    defaultSource: ResolvedSource,
 ): Pair<MHPAccess, MHPAccess> =
     first.withInliningSources(sources, defaultSource) to second.withInliningSources(sources, defaultSource)
 

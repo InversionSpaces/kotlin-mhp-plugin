@@ -71,14 +71,14 @@ class MhpReportWriterTest {
                     functionFqName = "com.example.test",
                     first = AccessInfo(
                         message = "Possible data race on 'counter': accessed in the current coroutine context",
-                        location = LocationInfo(file = "Test.kt", startLine = 10, startColumn = 5),
-                        trace = listOf(TraceEntry("Test.kt:10:5")),
+                        location = LocationInfo(file = "/src/Test.kt", startLine = 10, startColumn = 5, endLine = 10, endColumn = 12),
+                        trace = listOf(TraceEntry(description = "Test.kt:10:5", location = LocationInfo(file = "/src/Test.kt", startLine = 8, startColumn = 1, endLine = 8, endColumn = 20))),
                         scope = ScopeInfo(kind = "defined", rendered = "defined (Test.kt:5:1)"),
                         context = ContextInfo(kind = "current", rendered = "accessed in the current coroutine context"),
                     ),
                     second = AccessInfo(
                         message = "Possible data race on 'counter': accessed in the current coroutine context",
-                        location = LocationInfo(file = "Test.kt", startLine = 14, startColumn = 5),
+                        location = LocationInfo(file = "/src/Test.kt", startLine = 14, startColumn = 5, endLine = 14, endColumn = 12),
                         trace = listOf(TraceEntry("Test.kt:14:5")),
                         scope = ScopeInfo(kind = "defined", rendered = "defined (Test.kt:5:1)"),
                         context = ContextInfo(kind = "current", rendered = "accessed in the current coroutine context"),
@@ -113,12 +113,38 @@ class MhpReportWriterTest {
 
         val first = finding["first"]?.jsonObject
         requireNotNull(first)
-        assertEquals(10, first["location"]?.jsonObject?.get("startLine")?.jsonPrimitive?.content?.toInt())
+        val firstLocation = first["location"]?.jsonObject
+        requireNotNull(firstLocation)
+        assertEquals(10, firstLocation["startLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(10, firstLocation["endLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(12, firstLocation["endColumn"]?.jsonPrimitive?.content?.toInt())
+        assertEquals("/src/Test.kt", firstLocation["file"]?.jsonPrimitive?.content)
         assertEquals("defined", first["scope"]?.jsonObject?.get("kind")?.jsonPrimitive?.content)
+
+        val firstTrace = first["trace"]?.jsonArray
+        requireNotNull(firstTrace)
+        assertEquals(1, firstTrace.size)
+        val firstTraceEntry = firstTrace[0].jsonObject
+        assertEquals("Test.kt:10:5", firstTraceEntry["description"]?.jsonPrimitive?.content)
+        val traceLocation = firstTraceEntry["location"]?.jsonObject
+        requireNotNull(traceLocation)
+        assertEquals("/src/Test.kt", traceLocation["file"]?.jsonPrimitive?.content)
+        assertEquals(8, traceLocation["startLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(8, traceLocation["endLine"]?.jsonPrimitive?.content?.toInt())
 
         val second = finding["second"]?.jsonObject
         requireNotNull(second)
-        assertEquals(14, second["location"]?.jsonObject?.get("startLine")?.jsonPrimitive?.content?.toInt())
+        val secondLocation = second["location"]?.jsonObject
+        requireNotNull(secondLocation)
+        assertEquals(14, secondLocation["startLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(14, secondLocation["endLine"]?.jsonPrimitive?.content?.toInt())
+
+        val secondTrace = second["trace"]?.jsonArray
+        requireNotNull(secondTrace)
+        assertEquals(1, secondTrace.size)
+        val secondTraceEntry = secondTrace[0].jsonObject
+        assertEquals("Test.kt:14:5", secondTraceEntry["description"]?.jsonPrimitive?.content)
+        assertTrue(!secondTraceEntry.containsKey("location"), "Trace entry with null location should omit location key")
 
         val functions = json["functions"]?.jsonObject
         requireNotNull(functions)

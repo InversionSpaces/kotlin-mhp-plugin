@@ -15,9 +15,9 @@ import org.jetbrains.kotlin.mhp.report.MhpFinding
 import org.jetbrains.kotlin.mhp.report.ScopeInfo
 import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
+import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.AccessBuildingVisitor
-import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -110,13 +110,13 @@ object MhpAnalysisHelper {
 
         results.forEach { (left, right) ->
             reporter.reportOn(
-                left.reportingSource(),
+                left.reportingSource().source,
                 POSSIBLE_DATA_RACE,
                 left.symbol.name,
                 left.context.describe(),
             )
             reporter.reportOn(
-                right.reportingSource(),
+                right.reportingSource().source,
                 POSSIBLE_DATA_RACE,
                 right.symbol.name,
                 right.context.describe(),
@@ -150,23 +150,24 @@ object MhpAnalysisHelper {
         return AccessInfo(
             message = "Possible data race on '${access.symbol.name}': ${access.context.describe()}",
             location = location,
-            trace = access.trace.map { TraceEntry(it.toString()) },
+            trace = access.trace.map { TraceEntry(description = it.source.toString(), location = extractLocation(it)) },
             scope = buildScopeInfo(access.scope),
             context = buildContextInfo(access.context),
         )
     }
 
-    @OptIn(SymbolInternals::class)
-    context(context: CheckerContext)
-    private fun extractLocation(source: KtSourceElement): LocationInfo {
-        val fileSymbol = context.containingFileSymbol
-        val fileName = fileSymbol?.sourceFile?.name ?: "<unknown>"
-        val linesMapping = fileSymbol?.fir?.sourceFileLinesMapping
-        val (line, column) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
+    private fun extractLocation(resolved: ResolvedSource): LocationInfo {
+        val file = resolved.file
+        val path = file.sourceFile?.path ?: file.sourceFile?.name ?: "<unknown>"
+        val linesMapping = file.sourceFileLinesMapping
+        val (startLine, startCol) = linesMapping?.getLineAndColumnByOffset(resolved.source.startOffset) ?: (0 to 0)
+        val (endLine, endCol) = linesMapping?.getLineAndColumnByOffset(resolved.source.endOffset) ?: (0 to 0)
         return LocationInfo(
-            file = fileName,
-            startLine = line + 1,
-            startColumn = column + 1,
+            file = path,
+            startLine = startLine + 1,
+            startColumn = startCol + 1,
+            endLine = endLine + 1,
+            endColumn = endCol + 1,
         )
     }
 

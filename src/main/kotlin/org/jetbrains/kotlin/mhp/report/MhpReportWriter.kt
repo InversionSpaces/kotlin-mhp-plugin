@@ -77,10 +77,13 @@ private fun JsonBuilder.write(location: LocationInfo) {
     "file" string location.file
     "startLine" int location.startLine
     "startColumn" int location.startColumn
+    "endLine" int location.endLine
+    "endColumn" int location.endColumn
 }
 
 private fun JsonBuilder.write(entry: TraceEntry) {
     "description" string entry.description
+    entry.location?.let { "location" obj { write(it) } }
 }
 
 private fun JsonBuilder.write(scope: ScopeInfo) {

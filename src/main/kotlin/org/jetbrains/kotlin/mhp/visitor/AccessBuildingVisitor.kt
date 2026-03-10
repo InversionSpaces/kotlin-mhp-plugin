@@ -1,18 +1,21 @@
 package org.jetbrains.kotlin.mhp.visitor
 
-import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.containingClassLookupTag
+import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.expressions.*
 import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
+import org.jetbrains.kotlin.fir.resolve.providers.firProvider
+import org.jetbrains.kotlin.fir.resolve.providers.getContainingFile
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirAnonymousFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
@@ -29,6 +32,13 @@ class AccessBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
 ) : FirVisitor<VisitResult, Unit>() {
+
+    @OptIn(SymbolInternals::class)
+    private var currentFile: FirFile = mhpRequireNotNull(
+        context.containingFileSymbol?.fir,
+        "NO_FILE_SYMBOL",
+    )
+
 
     private fun FirElement.toVisitResult(): VisitResult = accept(this@AccessBuildingVisitor, Unit)
 
@@ -187,8 +197,8 @@ class AccessBuildingVisitor(
         val child = callArgs.dispatchSymbol?.let {
             AccessTree.invoke(it, callArgs.argValues)
         } ?: AccessTree.access(callArgs.argValues)
-        val source = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
-        val meta = AccessTree.sources(child, callArgs.inliningSources, source)
+        val rawSource = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
+        val meta = AccessTree.sources(child, callArgs.inliningSources, ResolvedSource(rawSource, currentFile))
         val result = AccessTree.seq(callArgs.allArgTrees + listOf(meta))
 
         return VisitResult.unhandled(result)
@@ -237,7 +247,7 @@ class AccessBuildingVisitor(
         val loc = functionCall.getSourceLocation()
         val locationTree = parametersSubstitutedTree.prependScopeLocation(loc)
 
-        val callSource = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
+        val callSource = ResolvedSource(mhpRequireNotNull(functionCall.source, "NO_SOURCE"), currentFile)
         val calleeTree = AccessTree.sources(locationTree, callArgs.inliningSources, callSource)
 
         val resultTree = AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
@@ -577,6 +587,7 @@ class AccessBuildingVisitor(
         private val argResults: List<Pair<FirExpression, ExpressionResult>>,
         private val extensionResult: Pair<FirExpression, ExpressionResult>?,
         private val dispatchResult: Pair<FirExpression, ExpressionResult>?,
+        private val callerFile: FirFile,
     ) {
         val argsMap: Map<FirExpression, ArgumentValue> by lazy {
             argResults.associate { it.first to it.second.value }
@@ -606,12 +617,12 @@ class AccessBuildingVisitor(
             dispatchResult?.second?.value
         }
 
-        val inliningSources: Map<ValueSymbol, KtSourceElement> by lazy {
+        val inliningSources: Map<ValueSymbol, ResolvedSource> by lazy {
             buildMap {
                 fun addSource(argExpr: FirExpression, argValue: ArgumentValue) {
                     if (argValue !is ArgumentValue.Reference) return
                     val source = argExpr.source ?: return
-                    put(argValue.symbol, source)
+                    put(argValue.symbol, ResolvedSource(source, callerFile))
                 }
 
                 argResults.forEach { (expr, result) ->
@@ -648,7 +659,7 @@ class AccessBuildingVisitor(
             it to it.toExpressionResult()
         }
 
-        return CallArguments(argResults, extensionResult, dispatchResult)
+        return CallArguments(argResults, extensionResult, dispatchResult, currentFile)
     }
 
     private fun getParameterSubstitution(
@@ -739,13 +750,28 @@ class AccessBuildingVisitor(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
     ): AccessTreeVariants? {
+        val savedFile = currentFile
+        if (!isSameFile(symbol)) {
+            val symbolFile = symbol.moduleData.session.firProvider.getContainingFile(symbol)
+            currentFile = mhpRequireNotNull(symbolFile, "NO_FILE") {
+                "No file for ${symbol.callableId}"
+            }
+        }
+
         val storage = context.session.mhpAccessTreeStorage
-        return storage.computing(symbol) {
+        val result = storage.computing(symbol) {
             val tree = body.toVisitResult().tree
             val localProperties = ScopePropertiesCollector.collect(body)
             AccessTreeVariants(full = tree, pruned = tree.pruneFirProperties(localProperties))
         }
+
+        currentFile = savedFile
+
+        return result
     }
+
+    private fun isSameFile(symbol: FirFunctionSymbol<*>): Boolean =
+        symbol is FirAnonymousFunctionSymbol || symbol.callableId.isLocal
 
     fun getAccessTree(
         symbol: FirFunctionSymbol<*>, body: FirBlock
