@@ -16,6 +16,7 @@ data class ToolInfo(
 
 data class FunctionInfo(
     val fqName: String,
+    val location: LocationInfo? = null,
     val status: String,
     val findings: List<MhpFinding> = emptyList(),
     val accessTree: String? = null,
@@ -49,12 +50,11 @@ data class LocationInfo(
     val file: String,
     val startLine: Int,
     val startColumn: Int,
-    val endLine: Int = 0,
-    val endColumn: Int = 0,
+    val endLine: Int,
+    val endColumn: Int,
 )
 
 data class TraceEntry(
-    val description: String,
     val location: LocationInfo? = null,
 )
 

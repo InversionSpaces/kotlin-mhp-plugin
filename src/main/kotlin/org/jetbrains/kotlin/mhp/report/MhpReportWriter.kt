@@ -35,6 +35,7 @@ private fun JsonBuilder.write(tool: ToolInfo) {
 
 private fun JsonBuilder.write(func: FunctionInfo) {
     "fqName" string func.fqName
+    func.location?.let { "location" obj { write(it) } }
     "status" string func.status
     "findings" array {
         for (finding in func.findings) {
@@ -81,11 +82,8 @@ private fun JsonBuilder.write(location: LocationInfo) {
 }
 
 private fun JsonBuilder.write(entry: TraceEntry) {
-    "description" string entry.description
     entry.location?.let { "location" obj { write(it) } }
 }
-
-
 
 private fun JsonBuilder.write(warning: MhpWarning) {
     "key" string warning.key

@@ -1,5 +1,15 @@
 package org.jetbrains.kotlin.mhp.checker
 
+import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
+import org.jetbrains.kotlin.cli.common.messages.MessageCollector
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
+import org.jetbrains.kotlin.diagnostics.reportOn
+import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
+import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.expressions.FirBlock
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
@@ -16,16 +26,9 @@ import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.AccessBuildingVisitor
-import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
-import org.jetbrains.kotlin.cli.common.messages.MessageCollector
-import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
-import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.expressions.FirBlock
-import org.jetbrains.kotlin.fir.symbols.SymbolInternals
-import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 
 object MhpAnalysisHelper {
+    @OptIn(SymbolInternals::class)
     context(
         context: CheckerContext,
         reporter: DiagnosticReporter,
@@ -38,8 +41,29 @@ object MhpAnalysisHelper {
         val fqName = symbol.callableId.toString()
         val collector = context.session.mhpFindingsCollector
 
+        val file = context.containingFileSymbol?.fir
+        val source = symbol.source
+        val locationInfo = if (file == null) null.also {
+            messageCollector.report(
+                CompilerMessageSeverity.LOGGING,
+                "Function $fqName has no containing file",
+            )
+        } else if (source == null) null.also {
+            messageCollector.report(
+                CompilerMessageSeverity.LOGGING,
+                "Function $fqName has no source",
+            )
+        } else extractLocation(file, source)
+
         if (body == null) {
-            collector.addFunction(FunctionInfo(fqName = fqName, status = "skipped", skipReason = "no body"))
+            collector.addFunction(
+                FunctionInfo(
+                    fqName = fqName,
+                    location = locationInfo,
+                    status = "skipped",
+                    skipReason = "no body"
+                )
+            )
 
             return messageCollector.report(
                 CompilerMessageSeverity.LOGGING,
@@ -51,7 +75,13 @@ object MhpAnalysisHelper {
             val visitor = AccessBuildingVisitor(context, messageCollector)
             visitor.getAccessTree(symbol, body)
         } catch (e: MhpAnalysisException) {
-            collector.addFunction(FunctionInfo(fqName = fqName, status = "failed", errorKey = e.key, errorDetail = e.detail))
+            collector.addFunction(FunctionInfo(
+                fqName = fqName,
+                location = locationInfo,
+                status = "failed",
+                errorKey = e.key,
+                errorDetail = e.detail
+            ))
 
             reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
             return messageCollector.report(
@@ -63,6 +93,7 @@ object MhpAnalysisHelper {
         if (tree == null) {
             collector.addFunction(FunctionInfo(
                 fqName = fqName,
+                location = locationInfo,
                 status = "skipped",
                 skipReason = "access tree construction returned null")
             )
@@ -80,6 +111,7 @@ object MhpAnalysisHelper {
         collector.addFunction(
             FunctionInfo(
                 fqName = fqName,
+                location = locationInfo,
                 status = "analyzed",
                 findings = collectFindings(racePairs),
                 accessTree = tree.render(),
@@ -129,22 +161,27 @@ object MhpAnalysisHelper {
     }
 
     private fun buildAccessInfo(access: MHPAccess): AccessInfo {
-        val location = extractLocation(access.reportingSource())
+        val location = access.reportingSource().extractLocation()
         return AccessInfo(
             message = access.context.render(),
             location = location,
-            trace = access.trace.map { TraceEntry(description = it.source.toString(), location = extractLocation(it)) },
+            trace = access.trace.map { TraceEntry(location = it.extractLocation()) },
             scope = access.scope.render(),
             context = access.context.render(),
         )
     }
 
-    private fun extractLocation(resolved: ResolvedSource): LocationInfo {
-        val file = resolved.file
+    private fun ResolvedSource.extractLocation(): LocationInfo =
+        extractLocation(file, source)
+
+    private fun extractLocation(
+        file: FirFile,
+        source: KtSourceElement,
+    ): LocationInfo {
         val path = file.sourceFile?.path ?: file.sourceFile?.name ?: "<unknown>"
         val linesMapping = file.sourceFileLinesMapping
-        val (startLine, startCol) = linesMapping?.getLineAndColumnByOffset(resolved.source.startOffset) ?: (0 to 0)
-        val (endLine, endCol) = linesMapping?.getLineAndColumnByOffset(resolved.source.endOffset) ?: (0 to 0)
+        val (startLine, startCol) = linesMapping?.getLineAndColumnByOffset(source.startOffset) ?: (0 to 0)
+        val (endLine, endCol) = linesMapping?.getLineAndColumnByOffset(source.endOffset) ?: (0 to 0)
         return LocationInfo(
             file = path,
             startLine = startLine + 1,

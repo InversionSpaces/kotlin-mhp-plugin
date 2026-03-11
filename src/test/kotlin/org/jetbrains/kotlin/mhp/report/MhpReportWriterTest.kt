@@ -55,6 +55,7 @@ class MhpReportWriterTest {
             functions = listOf(
                 FunctionInfo(
                     fqName = "com.example.test",
+                    location = LocationInfo(file = "/src/Test.kt", startLine = 5, startColumn = 1, endLine = 20, endColumn = 1),
                     status = "analyzed",
                     findings = listOf(
                         MhpFinding(
@@ -67,14 +68,14 @@ class MhpReportWriterTest {
                             first = AccessInfo(
                                 message = "<current context>",
                                 location = LocationInfo(file = "/src/Test.kt", startLine = 10, startColumn = 5, endLine = 10, endColumn = 12),
-                                trace = listOf(TraceEntry(description = "Test.kt:10:5", location = LocationInfo(file = "/src/Test.kt", startLine = 8, startColumn = 1, endLine = 8, endColumn = 20))),
+                                trace = listOf(TraceEntry(location = LocationInfo(file = "/src/Test.kt", startLine = 8, startColumn = 1, endLine = 8, endColumn = 20))),
                                 scope = "defined (Test.kt:5:1)",
                                 context = "<current context>",
                             ),
                             second = AccessInfo(
                                 message = "<current context>",
                                 location = LocationInfo(file = "/src/Test.kt", startLine = 14, startColumn = 5, endLine = 14, endColumn = 12),
-                                trace = listOf(TraceEntry("Test.kt:14:5")),
+                                trace = listOf(TraceEntry()),
                                 scope = "defined (Test.kt:5:1)",
                                 context = "<current context>",
                             ),
@@ -107,6 +108,14 @@ class MhpReportWriterTest {
         assertEquals("analyzed", func["status"]?.jsonPrimitive?.content)
         assertEquals("seq\n|-> launch", func["accessTree"]?.jsonPrimitive?.content)
 
+        val funcLocation = func["location"]?.jsonObject
+        requireNotNull(funcLocation)
+        assertEquals("/src/Test.kt", funcLocation["file"]?.jsonPrimitive?.content)
+        assertEquals(5, funcLocation["startLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(1, funcLocation["startColumn"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(20, funcLocation["endLine"]?.jsonPrimitive?.content?.toInt())
+        assertEquals(1, funcLocation["endColumn"]?.jsonPrimitive?.content?.toInt())
+
         val findings = func["findings"]?.jsonArray
         requireNotNull(findings)
         assertEquals(1, findings.size)
@@ -132,7 +141,6 @@ class MhpReportWriterTest {
         requireNotNull(firstTrace)
         assertEquals(1, firstTrace.size)
         val firstTraceEntry = firstTrace[0].jsonObject
-        assertEquals("Test.kt:10:5", firstTraceEntry["description"]?.jsonPrimitive?.content)
         val traceLocation = firstTraceEntry["location"]?.jsonObject
         requireNotNull(traceLocation)
         assertEquals("/src/Test.kt", traceLocation["file"]?.jsonPrimitive?.content)
@@ -150,7 +158,6 @@ class MhpReportWriterTest {
         requireNotNull(secondTrace)
         assertEquals(1, secondTrace.size)
         val secondTraceEntry = secondTrace[0].jsonObject
-        assertEquals("Test.kt:14:5", secondTraceEntry["description"]?.jsonPrimitive?.content)
         assertTrue(!secondTraceEntry.containsKey("location"), "Trace entry with null location should omit location key")
     }
 

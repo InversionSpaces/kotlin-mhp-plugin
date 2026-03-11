@@ -187,15 +187,27 @@ class MhpFindingsCollectorTest {
             ),
             first = AccessInfo(
                 message = "<current context>",
-                location = LocationInfo(file = "Test.kt", startLine = 10, startColumn = 5),
-                trace = listOf(TraceEntry("Test.kt:10:5")),
+                location = LocationInfo(
+                    file = "Test.kt",
+                    startLine = 10,
+                    startColumn = 5,
+                    endLine = 10,
+                    endColumn = 12
+                ),
+                trace = listOf(TraceEntry()),
                 scope = "defined (Test.kt:5:1)",
                 context = "<current context>",
             ),
             second = AccessInfo(
                 message = "<current context>",
-                location = LocationInfo(file = "Test.kt", startLine = 14, startColumn = 5),
-                trace = listOf(TraceEntry("Test.kt:14:5")),
+                location = LocationInfo(
+                    file = "Test.kt",
+                    startLine = 14,
+                    startColumn = 5,
+                    endLine = 14,
+                    endColumn = 12
+                ),
+                trace = listOf(TraceEntry()),
                 scope = "defined (Test.kt:5:1)",
                 context = "<current context>",
             ),
