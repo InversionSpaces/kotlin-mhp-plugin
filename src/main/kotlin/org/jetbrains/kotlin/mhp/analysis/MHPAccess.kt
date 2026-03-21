@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.analysis
 
+import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
@@ -12,6 +13,16 @@ data class MHPAccess(
     val context: CoroutineContext = CoroutineContext.Current,
     val trace: List<ResolvedSource> = emptyList(),
 ) {
+    var reportingSource: ResolvedSource? = null
+        private set
+
+    private fun setReportingSource(source: ResolvedSource?): MHPAccess =
+        this.also { it.reportingSource = source }
+
+    private fun preservingReportingSource(
+        f: MHPAccess.() -> MHPAccess
+    ): MHPAccess = f().setReportingSource(reportingSource)
+
     fun render(): String {
         val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
         if (trace.isEmpty()) return base
@@ -24,32 +35,44 @@ data class MHPAccess(
         else -> false
     }
 
-    fun replaceCurrentScope(target: CoroutineScope): MHPAccess =
-        if (scope == CoroutineScope.Current) copy(scope = target) else this
+    fun replaceCurrentScope(target: CoroutineScope): MHPAccess {
+        if (scope != CoroutineScope.Current) return this
+        val saved = reportingSource
+        return preservingReportingSource { copy(scope = target) }
+    }
 
-    fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
-        if (context == CoroutineContext.Current) copy(context = target) else this
+    fun replaceCurrentContext(target: CoroutineContext): MHPAccess {
+        if (context != CoroutineContext.Current) return this
+        val saved = reportingSource
+        return preservingReportingSource { copy(context = target) }
+    }
 
     fun withInliningSources(sources: Map<ValueSymbol, ResolvedSource>, defaultSource: ResolvedSource): MHPAccess {
         var current: ValueSymbol = symbol
         while (true) {
             val source = sources[current]
-            if (source != null) return copy(trace = listOf(source) + trace)
+            if (source != null) {
+                return copy(
+                    trace = listOf(source) + trace
+                ).setReportingSource(source)
+            }
             if (current is ValueSymbol.Property && current.root != null) {
                 current = current.root
             } else {
-                // Only use defaultSource if no specific source has been recorded yet
-                if (trace.isEmpty()) {
-                    return copy(trace = listOf(defaultSource))
+                return preservingReportingSource {
+                    copy(trace = listOf(defaultSource) + trace)
                 }
-                return this
             }
         }
     }
 
-    fun reportingSource(): ResolvedSource {
+    fun resolveReportingSource(currentFile: FirFile): ResolvedSource {
         require(trace.isNotEmpty()) { "MHPAccess trace is empty for ${symbol.render()}" }
-        return trace.first()
+        if (reportingSource != null && reportingSource?.file == currentFile) {
+            return reportingSource!!
+        }
+        return trace.firstOrNull { it.file == currentFile }
+            ?: error("No source in current file ${currentFile.name} for ${symbol.render()}")
     }
 
     companion object {

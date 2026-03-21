@@ -116,4 +116,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testEventHandlerPattern() {
         runTest("src/test/resources/testData/mhpDiagnostic/eventHandlerPattern.kt")
     }
+
+    @Test
+    fun testNestedLoopLaunchRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedLoopLaunchRace.kt")
+    }
 }

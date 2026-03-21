@@ -106,14 +106,21 @@ object MhpAnalysisHelper {
         val mhp = tree.mhpAnalyze()
         val racePairs = filterRacePairs(mhp)
 
-        reportDiagnostics(racePairs)
+        if (file != null) {
+            reportDiagnostics(racePairs, file)
+        } else {
+            messageCollector.report(
+                CompilerMessageSeverity.WARNING,
+                "Function $fqName has no containing file, skipping diagnostics",
+            )
+        }
 
         collector.addFunction(
             FunctionInfo(
                 fqName = fqName,
                 location = locationInfo,
                 status = "analyzed",
-                findings = collectFindings(racePairs),
+                findings = collectFindings(racePairs, file),
                 accessTree = tree.render(),
             ),
         )
@@ -128,16 +135,16 @@ object MhpAnalysisHelper {
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(racePairs: List<Pair<MHPAccess, MHPAccess>>) {
+    private fun reportDiagnostics(racePairs: List<Pair<MHPAccess, MHPAccess>>, currentFile: FirFile) {
         racePairs.forEach { (left, right) ->
             reporter.reportOn(
-                left.reportingSource().source,
+                left.resolveReportingSource(currentFile).source,
                 POSSIBLE_DATA_RACE,
                 left.symbol.name,
                 "accessed in ${left.context.render()}",
             )
             reporter.reportOn(
-                right.reportingSource().source,
+                right.resolveReportingSource(currentFile).source,
                 POSSIBLE_DATA_RACE,
                 right.symbol.name,
                 "accessed in ${right.context.render()}",
@@ -145,7 +152,7 @@ object MhpAnalysisHelper {
         }
     }
 
-    private fun collectFindings(racePairs: List<Pair<MHPAccess, MHPAccess>>): List<MhpFinding> {
+    private fun collectFindings(racePairs: List<Pair<MHPAccess, MHPAccess>>, currentFile: FirFile?): List<MhpFinding> {
         return racePairs.map { (left, right) ->
                 MhpFinding(
                     ruleId = "POSSIBLE_DATA_RACE",
@@ -154,14 +161,18 @@ object MhpAnalysisHelper {
                         accessPath = left.symbol.render(),
                         fqNames = left.symbol.fqNames(),
                     ),
-                    first = buildAccessInfo(left),
-                    second = buildAccessInfo(right),
+                    first = buildAccessInfo(left, currentFile),
+                    second = buildAccessInfo(right, currentFile),
                 )
             }
     }
 
-    private fun buildAccessInfo(access: MHPAccess): AccessInfo {
-        val location = access.reportingSource().extractLocation()
+    private fun buildAccessInfo(access: MHPAccess, currentFile: FirFile?): AccessInfo {
+        val location = if (currentFile != null) {
+            access.resolveReportingSource(currentFile).extractLocation()
+        } else {
+            access.trace.first().extractLocation()
+        }
         return AccessInfo(
             message = access.context.render(),
             location = location,

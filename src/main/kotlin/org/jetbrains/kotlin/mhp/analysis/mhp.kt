@@ -8,9 +8,9 @@ import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 class MHPState(
-    val acs: List<MHPAccess> = listOf(),
-    val par: List<MHPAccess> = listOf(),
-    val mhp: List<Pair<MHPAccess, MHPAccess>> = listOf(),
+    val acs: Set<MHPAccess> = emptySet(),
+    val par: Set<MHPAccess> = emptySet(),
+    val mhp: Set<Pair<MHPAccess, MHPAccess>> = emptySet(),
 ) {
     fun render(): String = """
         acs: [
@@ -47,30 +47,30 @@ class MHPState(
     }
 
     fun launch(scope: CoroutineScope): MHPState {
-        val newAcs = acs.map { it.replaceCurrentScope(scope) }
-        val newMhp = mhp.map { it.replaceCurrentScope(scope) }
+        val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentScope(scope) }
+        val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentScope(scope) }
 
         return MHPState(newAcs, newAcs, newMhp)
     }
 
     fun scoped(scope: ScopeId): MHPState {
-        val newPar = par.filterNot { it.isInScope(scope) }
+        val newPar = par.filterNotTo(mutableSetOf()) { it.isInScope(scope) }
 
         return MHPState(acs, newPar, mhp)
     }
 
     fun contexted(context: CoroutineContext): MHPState {
-        val newAcs = acs.map { it.replaceCurrentContext(context) }
-        val newPar = par.map { it.replaceCurrentContext(context) }
-        val newMhp = mhp.map { it.replaceCurrentContext(context) }
+        val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
+        val newPar = par.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
+        val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
 
         return MHPState(newAcs, newPar, newMhp)
     }
 
     fun withInliningSources(sources: Map<ValueSymbol, ResolvedSource>, defaultSource: ResolvedSource): MHPState {
-        val newAcs = acs.map { it.withInliningSources(sources, defaultSource) }
-        val newPar = par.map { it.withInliningSources(sources, defaultSource) }
-        val newMhp = mhp.map { it.withInliningSources(sources, defaultSource) }
+        val newAcs = acs.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
+        val newPar = par.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
+        val newMhp = mhp.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
 
         return MHPState(newAcs, newPar, newMhp)
     }
@@ -78,7 +78,7 @@ class MHPState(
     companion object {
         val empty: MHPState = MHPState()
 
-        fun acs(acs: List<MHPAccess>): MHPState = MHPState(acs = acs)
+        fun acs(acs: Set<MHPAccess>): MHPState = MHPState(acs = acs)
     }
 }
 
@@ -86,13 +86,13 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
     when (node) {
         is AccessTree.Empty -> MHPState.empty
 
-        is AccessTree.Access -> node.vars.mapNotNull {
+        is AccessTree.Access -> node.vars.mapNotNullTo(mutableSetOf()) {
             it.toMHPAccess()
         }.let { MHPState(acs = it) }
 
         is AccessTree.Invoke -> {
-            val symbolAccess = listOfNotNull(node.symbol.toMHPAccess())
-            val argAccesses = node.args.mapNotNull { it.toMHPAccess() }
+            val symbolAccess = setOfNotNull(node.symbol.toMHPAccess())
+            val argAccesses = node.args.mapNotNullTo(mutableSetOf()) { it.toMHPAccess() }
             MHPState(acs = symbolAccess + argAccesses)
         }
 
@@ -119,14 +119,14 @@ fun AccessTree.mhpAnalyze(): MHPState = fold { node, foldedChildren ->
 
         is AccessTree.Meta.Locals -> {
             val child = foldedChildren.single()
-            val newAcs = child.acs.filterNot { it.symbol.rootSymbol in node.locals }
-            val newPar = child.par.filterNot { it.symbol.rootSymbol in node.locals }
+            val newAcs = child.acs.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in node.locals }
+            val newPar = child.par.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in node.locals }
             MHPState(newAcs, newPar, child.mhp)
         }
 
         is AccessTree.Meta.Inlined -> {
             val child = foldedChildren.single()
-            MHPState(child.acs, child.par, emptyList())
+            MHPState(child.acs, child.par, emptySet())
         }
     }
 }
