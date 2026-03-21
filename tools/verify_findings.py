@@ -12,11 +12,14 @@ import time
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
+from typing import cast
 
 import litellm
+from litellm import ModelResponse
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 from pydantic import BaseModel
+from utils import aggregate_summaries, finding_hash
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +53,7 @@ class Verdict(BaseModel):
 
 DEFAULT_MCP_URL = "http://localhost:64342/sse"
 DEFAULT_API_BASE = "https://litellm.labs.jb.gg"
-DEFAULT_MODEL = "gemini/gemini-2.5-flash"
+DEFAULT_MODEL = "gemini/gemini-3-flash-preview"
 DEFAULT_PARALLELISM = 4
 DEFAULT_MAX_OUTPUT_TOKENS = 50_000
 MAX_RETRIES = 3
@@ -59,32 +62,34 @@ RETRY_BASE_DELAY = 2.0
 # Read-only IntelliJ MCP tools the agent is allowed to use.
 # Everything not in this set is filtered out at discovery time
 # and blocked at execution time.
-ALLOWED_TOOLS: frozenset[str] = frozenset({
-    # File reading
-    "read_file",
-    "get_file_text_by_path",
-    # Directory browsing
-    "list_directory_tree",
-    # File finding
-    "find_files_by_name_keyword",
-    "find_files_by_glob",
-    # Content search
-    "search_in_files_by_text",
-    "search_in_files_by_regex",
-    "search_file",
-    "search_text",
-    "search_regex",
-    "search_symbol",
-    # Symbol info
-    "get_symbol_info",
-    # Static analysis (read-only)
-    "get_file_problems",
-    # Project structure
-    "get_project_modules",
-    "get_project_dependencies",
-    "get_all_open_file_paths",
-    "get_repositories",
-})
+ALLOWED_TOOLS: frozenset[str] = frozenset(
+    {
+        # File reading
+        "read_file",
+        "get_file_text_by_path",
+        # Directory browsing
+        "list_directory_tree",
+        # File finding
+        "find_files_by_name_keyword",
+        "find_files_by_glob",
+        # Content search
+        "search_in_files_by_text",
+        "search_in_files_by_regex",
+        "search_file",
+        "search_text",
+        "search_regex",
+        "search_symbol",
+        # Symbol info
+        "get_symbol_info",
+        # Static analysis (read-only)
+        "get_file_problems",
+        # Project structure
+        "get_project_modules",
+        "get_project_dependencies",
+        "get_all_open_file_paths",
+        "get_repositories",
+    }
+)
 
 # Tool definition used to extract the structured verdict from the LLM.
 # Passed as the sole tool with tool_choice forcing it, so the model
@@ -165,8 +170,12 @@ Be thorough but concise in your reasoning.\
 # ---------------------------------------------------------------------------
 
 
-def load_findings(path: Path) -> tuple[str, list[dict]]:
-    """Load findings JSON and return (projectPath, functions list)."""
+def load_findings(path: Path) -> tuple[Path, list[dict]]:
+    """Load findings JSON and return (projectPath, functions list).
+
+    All absolute file paths in the findings are converted to
+    project-relative paths in-place before returning.
+    """
     data = json.loads(path.read_text())
     if not isinstance(data, dict) or "functions" not in data:
         print(
@@ -174,11 +183,19 @@ def load_findings(path: Path) -> tuple[str, list[dict]]:
             file=sys.stderr,
         )
         sys.exit(1)
-    project_path = data.get("projectPath", "")
+    raw_project_path = data.get("projectPath")
+    if not raw_project_path:
+        print(
+            f"error: {path}: 'projectPath' is missing or empty",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    project_path = Path(raw_project_path).resolve()
     functions = data["functions"]
     if not isinstance(functions, list):
         print(f"error: {path}: 'functions' must be an array", file=sys.stderr)
         sys.exit(1)
+    _relativize_paths(functions, project_path)
     return project_path, functions
 
 
@@ -191,8 +208,43 @@ def flatten_findings(functions: list[dict]) -> list[dict]:
     return result
 
 
+def _relativize_paths(functions: list[dict], project_path: Path) -> None:
+    """Convert all absolute file paths in findings to project-relative, in-place."""
+
+    def rel(loc: dict) -> None:
+        f = loc.get("file")
+        if not f:
+            return
+        try:
+            loc["file"] = str(Path(f).relative_to(project_path))
+        except ValueError:
+            print(
+                f"error: path '{f}' is not under project root '{project_path}'",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+    for func_info in functions:
+        loc = func_info.get("location")
+        if loc:
+            rel(loc)
+        for finding in func_info.get("findings", []):
+            for side in ("first", "second"):
+                access = finding.get(side, {})
+                side_loc = access.get("location")
+                if side_loc:
+                    rel(side_loc)
+                for trace_entry in access.get("trace", []):
+                    trace_loc = trace_entry.get("location")
+                    if trace_loc:
+                        rel(trace_loc)
+
+
 def load_previous_results(output_path: Path) -> dict[tuple, dict]:
     """Load previously completed results keyed by finding key tuple.
+
+    Expects the new multi-model format where each result has a ``verdicts``
+    dict keyed by model name.
 
     Returns empty dict if file doesn't exist or can't be parsed.
     """
@@ -208,7 +260,9 @@ def load_previous_results(output_path: Path) -> dict[tuple, dict]:
             keyed[_finding_key(func_info, finding)] = r
         return keyed
     except (json.JSONDecodeError, KeyError, TypeError):
-        logger.warning("could not load previous results from %s — starting fresh", output_path)
+        logger.warning(
+            "could not load previous results from %s — starting fresh", output_path
+        )
         return {}
 
 
@@ -250,12 +304,8 @@ def format_tool_result(result) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _format_location(loc: dict, project_path: str = "") -> str:
+def _format_location(loc: dict) -> str:
     f = loc.get("file", "?")
-    if project_path and f.startswith(project_path):
-        f = f[len(project_path):]
-        if f.startswith("/"):
-            f = f[1:]
     sl = loc.get("startLine", "?")
     sc = loc.get("startColumn", "?")
     el = loc.get("endLine", "?")
@@ -263,21 +313,21 @@ def _format_location(loc: dict, project_path: str = "") -> str:
     return f"{f}:{sl}:{sc}-{el}:{ec}"
 
 
-def _format_trace(trace: list[dict], project_path: str = "") -> str:
+def _format_trace(trace: list[dict]) -> str:
     if not trace:
         return "  (no trace)"
     lines = []
     for entry in trace:
         loc = entry.get("location")
         if loc:
-            lines.append(f"  {_format_location(loc, project_path)}")
+            lines.append(f"  {_format_location(loc)}")
         else:
             desc = entry.get("description", "?")
             lines.append(f"  {desc}")
     return "\n".join(lines)
 
 
-def format_finding_message(func_info: dict, finding: dict, project_path: str = "") -> str:
+def format_finding_message(func_info: dict, finding: dict) -> str:
     """Build the user message describing a single finding."""
     var = finding.get("variable", {})
     first = finding.get("first", {})
@@ -291,7 +341,7 @@ def format_finding_message(func_info: dict, finding: dict, project_path: str = "
 
     func_loc = func_info.get("location")
     if func_loc:
-        parts.append(f"**Function location**: {_format_location(func_loc, project_path)}")
+        parts.append(f"**Function location**: {_format_location(func_loc)}")
 
     parts.extend(
         [
@@ -300,20 +350,20 @@ def format_finding_message(func_info: dict, finding: dict, project_path: str = "
             f"**Fully qualified names**: {', '.join(var.get('fqNames', []))}",
             f"",
             f"### First access",
-            f"- **Location**: {_format_location(first.get('location', {}), project_path)}",
+            f"- **Location**: {_format_location(first.get('location', {}))}",
             f"- **Message**: {first.get('message', '?')}",
             f"- **Scope**: {first.get('scope', '?')}",
             f"- **Context**: {first.get('context', '?')}",
             f"- **Trace**:",
-            _format_trace(first.get("trace", []), project_path),
+            _format_trace(first.get("trace", [])),
             f"",
             f"### Second access",
-            f"- **Location**: {_format_location(second.get('location', {}), project_path)}",
+            f"- **Location**: {_format_location(second.get('location', {}))}",
             f"- **Message**: {second.get('message', '?')}",
             f"- **Scope**: {second.get('scope', '?')}",
             f"- **Context**: {second.get('context', '?')}",
             f"- **Trace**:",
-            _format_trace(second.get("trace", []), project_path),
+            _format_trace(second.get("trace", [])),
         ]
     )
 
@@ -343,14 +393,14 @@ async def run_agent(
     mcp_session: ClientSession,
     openai_tools: list[dict],
     model: str,
-    project_path: str,
+    project_path: Path,
     max_output_tokens: int,
     finding_index: int,
     total_findings: int,
 ) -> dict:
     """Run a single agent loop for one finding. Returns a result dict."""
     system_prompt = SYSTEM_PROMPT_TEMPLATE.format(project_path=project_path)
-    user_message = format_finding_message(func_info, finding, project_path)
+    user_message = format_finding_message(func_info, finding)
 
     messages = [
         {"role": "system", "content": system_prompt},
@@ -372,7 +422,9 @@ async def run_agent(
         turn += 1
         logger.info(
             "%s turn %d: calling LLM (%d output tokens used)",
-            prefix, turn, output_tokens_used,
+            prefix,
+            turn,
+            output_tokens_used,
         )
 
         try:
@@ -382,10 +434,13 @@ async def run_agent(
                 tools=openai_tools + [VERDICT_TOOL],
             )
         except Exception as e:
-            logger.error("%s turn %d: LLM call failed after retries: %s", prefix, turn, e)
+            logger.error(
+                "%s turn %d: LLM call failed after retries: %s", prefix, turn, e
+            )
             return _make_result(
                 func_info,
                 finding,
+                model,
                 Verdict(
                     verdict=VerdictType.UNCERTAIN,
                     confidence=Confidence.LOW,
@@ -396,7 +451,7 @@ async def run_agent(
                 time.monotonic() - start_time,
             )
 
-        usage = response.usage
+        usage = response.usage  # type: ignore[attr-defined]  # litellm stub incomplete
         delta_output = 0
         if usage:
             delta_output = usage.completion_tokens or 0
@@ -405,7 +460,11 @@ async def run_agent(
 
         logger.info(
             "%s turn %d: +%d output tokens (total: %d/%d)",
-            prefix, turn, delta_output, output_tokens_used, max_output_tokens,
+            prefix,
+            turn,
+            delta_output,
+            output_tokens_used,
+            max_output_tokens,
         )
 
         choice = response.choices[0]
@@ -423,21 +482,32 @@ async def run_agent(
                     logger.error("%s failed to parse verdict: %s", prefix, e)
                     # Return parse error to LLM so it can retry
                     messages.append(message.model_dump(exclude_none=True))
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": first_call.id,
-                        "content": f"Error: failed to parse verdict: {e}. Please retry with correct format.",
-                    })
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": first_call.id,
+                            "content": f"Error: failed to parse verdict: {e}. Please retry with correct format.",
+                        }
+                    )
                     continue
                 elapsed = time.monotonic() - start_time
                 logger.info(
                     "%s done — %s %s (%.1fs, %d output tokens, %d turns)",
-                    prefix, verdict.verdict.value, verdict.confidence.value,
-                    elapsed, output_tokens_used, turn,
+                    prefix,
+                    verdict.verdict.value,
+                    verdict.confidence.value,
+                    elapsed,
+                    output_tokens_used,
+                    turn,
                 )
                 return _make_result(
-                    func_info, finding, verdict, input_tokens_used,
-                    output_tokens_used, elapsed,
+                    func_info,
+                    finding,
+                    model,
+                    verdict,
+                    input_tokens_used,
+                    output_tokens_used,
+                    elapsed,
                 )
 
             # MCP tool calls → execute and continue
@@ -450,7 +520,9 @@ async def run_agent(
                 except json.JSONDecodeError:
                     tool_args = {}
 
-                logger.debug("%s turn %d: %s args=%s", prefix, turn, tool_name, tool_args)
+                logger.debug(
+                    "%s turn %d: %s args=%s", prefix, turn, tool_name, tool_args
+                )
 
                 tool_start = time.monotonic()
                 if tool_name not in ALLOWED_TOOLS:
@@ -459,14 +531,26 @@ async def run_agent(
                         "You may only use read-only tools: read files and "
                         "directory structure via the available IntelliJ tools."
                     )
-                    logger.warning("%s turn %d: blocked tool call: %s", prefix, turn, tool_name)
+                    logger.warning(
+                        "%s turn %d: blocked tool call: %s", prefix, turn, tool_name
+                    )
                 else:
                     try:
                         mcp_result = await mcp_session.call_tool(tool_name, tool_args)
                         result_text = format_tool_result(mcp_result)
+                        logger.debug(
+                            "%s turn %d: %s result=%s",
+                            prefix,
+                            turn,
+                            tool_name,
+                            result_text[:2000]
+                            + ("..." if len(result_text) > 2000 else ""),
+                        )
                     except Exception as e:
                         result_text = f"Error calling tool '{tool_name}': {e}"
-                        logger.warning("%s turn %d: MCP tool error: %s", prefix, turn, result_text)
+                        logger.warning(
+                            "%s turn %d: MCP tool error: %s", prefix, turn, result_text
+                        )
                 tool_elapsed = time.monotonic() - tool_start
 
                 tool_summaries.append(f"{tool_name} ({tool_elapsed:.1f}s)")
@@ -481,30 +565,39 @@ async def run_agent(
 
             logger.info(
                 "%s turn %d: %d tool call(s) — %s",
-                prefix, turn, len(message.tool_calls), ", ".join(tool_summaries),
+                prefix,
+                turn,
+                len(message.tool_calls),
+                ", ".join(tool_summaries),
             )
             continue
 
         # No tool calls — nudge the model to submit a verdict
         messages.append(message.model_dump(exclude_none=True))
-        messages.append({
-            "role": "user",
-            "content": "Please submit your verdict now using the submit_verdict tool.",
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": "Please submit your verdict now using the submit_verdict tool.",
+            }
+        )
         continue
 
     # Output token budget exceeded — one forced verdict call
     logger.warning(
         "%s budget exceeded (%d output tokens used after %d turns)",
-        prefix, output_tokens_used, turn,
+        prefix,
+        output_tokens_used,
+        turn,
     )
-    messages.append({
-        "role": "user",
-        "content": (
-            "You have reached the output token budget. "
-            "Submit your verdict NOW using the submit_verdict tool."
-        ),
-    })
+    messages.append(
+        {
+            "role": "user",
+            "content": (
+                "You have reached the output token budget. "
+                "Submit your verdict NOW using the submit_verdict tool."
+            ),
+        }
+    )
     try:
         response = await _llm_call_with_retry(
             model=model,
@@ -514,7 +607,9 @@ async def run_agent(
         )
         message = response.choices[0].message
         if message.tool_calls:
-            verdict = Verdict.model_validate_json(message.tool_calls[0].function.arguments)
+            verdict = Verdict.model_validate_json(
+                message.tool_calls[0].function.arguments
+            )
         else:
             raise ValueError("No tool call in response")
     except Exception as e:
@@ -527,27 +622,40 @@ async def run_agent(
     elapsed = time.monotonic() - start_time
     logger.info(
         "%s done (budget forced) — %s %s (%.1fs, %d output tokens, %d turns)",
-        prefix, verdict.verdict.value, verdict.confidence.value,
-        elapsed, output_tokens_used, turn,
+        prefix,
+        verdict.verdict.value,
+        verdict.confidence.value,
+        elapsed,
+        output_tokens_used,
+        turn,
     )
     return _make_result(
-        func_info, finding, verdict, input_tokens_used, output_tokens_used, elapsed,
+        func_info,
+        finding,
+        model,
+        verdict,
+        input_tokens_used,
+        output_tokens_used,
+        elapsed,
     )
 
 
-async def _llm_call_with_retry(*, model: str, messages: list, **kwargs):
+async def _llm_call_with_retry(
+    *, model: str, messages: list, **kwargs
+) -> ModelResponse:
     """Call litellm.acompletion with exponential-backoff retries."""
     last_error = None
     for attempt in range(MAX_RETRIES):
         try:
-            return await litellm.acompletion(
+            result = await litellm.acompletion(
                 model=model,
                 messages=messages,
                 **kwargs,
             )
+            return cast(ModelResponse, result)
         except Exception as e:
             last_error = e
-            delay = RETRY_BASE_DELAY * (2 ** attempt)
+            delay = RETRY_BASE_DELAY * (2**attempt)
             logger.warning(
                 "LLM call attempt %d/%d failed: %s — retrying in %.1fs",
                 attempt + 1,
@@ -574,28 +682,21 @@ def _location_key(loc: dict | None) -> tuple | None:
 
 def _finding_key(func_info: dict, finding: dict) -> tuple:
     """Stable identity key for a finding — used for deduplication on resume."""
-    first_loc = finding.get("first", {}).get("location")
-    second_loc = finding.get("second", {}).get("location")
     return (
         func_info.get("fqName"),
         _location_key(func_info.get("location")),
-        _location_key(first_loc),
-        _location_key(second_loc),
+        finding_hash(finding),
     )
 
 
-def _make_result(
-    func_info: dict,
-    finding: dict,
+def _make_verdict_entry(
     verdict: Verdict,
     input_tokens: int,
     output_tokens: int,
     elapsed_seconds: float,
 ) -> dict:
+    """Build a single verdict entry (lives under result['verdicts'][model])."""
     return {
-        "fqName": func_info.get("fqName", "?"),
-        "location": func_info.get("location"),
-        "finding": finding,
         "verdict": verdict.verdict.value,
         "confidence": verdict.confidence.value,
         "reasoning": verdict.reasoning,
@@ -604,6 +705,32 @@ def _make_result(
             "output": output_tokens,
         },
         "elapsedSeconds": round(elapsed_seconds, 1),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _make_result(
+    func_info: dict,
+    finding: dict,
+    model: str,
+    verdict: Verdict,
+    input_tokens: int,
+    output_tokens: int,
+    elapsed_seconds: float,
+) -> dict:
+    """Build a full result entry with the verdict filed under verdicts[model]."""
+    return {
+        "fqName": func_info.get("fqName", "?"),
+        "location": func_info.get("location"),
+        "finding": finding,
+        "verdicts": {
+            model: _make_verdict_entry(
+                verdict,
+                input_tokens,
+                output_tokens,
+                elapsed_seconds,
+            ),
+        },
     }
 
 
@@ -614,23 +741,27 @@ def _make_result(
 
 async def run_all(
     findings: list[dict],
-    previous_results: list[dict],
+    results_by_key: dict[tuple, dict],
     mcp_session: ClientSession,
     openai_tools: list[dict],
     model: str,
-    project_path: str,
+    project_path: Path,
     max_output_tokens: int,
     parallelism: int,
     output_path: Path,
-) -> list[dict]:
+) -> dict[tuple, dict]:
     """Run agents for all findings with bounded parallelism.
+
+    *results_by_key* is a dict keyed by finding key → result entry (with
+    ``verdicts`` dict that may already contain verdicts from other models).
+    New verdicts are merged in under ``verdicts[model]``.
 
     Results are flushed to *output_path* after every agent completion so
     that progress is preserved across interruptions.
     """
     semaphore = asyncio.Semaphore(parallelism)
-    all_results: list[dict] = list(previous_results)
     total_pending = len(findings)
+    total_results = len(results_by_key)
     completed = 0
     lock = asyncio.Lock()
 
@@ -646,27 +777,34 @@ async def run_all(
                 project_path=project_path,
                 max_output_tokens=max_output_tokens,
                 finding_index=index,
-                total_findings=len(previous_results) + total_pending,
+                total_findings=total_results + total_pending,
             )
         async with lock:
-            all_results.append(result)
+            key = _finding_key(item["function"], item["finding"])
+            if key in results_by_key:
+                # Merge verdict into existing entry
+                results_by_key[key]["verdicts"].update(result["verdicts"])
+            else:
+                results_by_key[key] = result
             completed += 1
             logger.info(
                 "progress: %d/%d pending completed (%d total results)",
-                completed, total_pending, len(all_results),
+                completed,
+                total_pending,
+                len(results_by_key),
             )
-            write_output(all_results, output_path, model, project_path)
+            write_output(list(results_by_key.values()), output_path, project_path)
         return result
 
     tasks = [
         asyncio.create_task(bounded_agent(idx, item))
-        for idx, item in enumerate(findings, len(previous_results) + 1)
+        for idx, item in enumerate(findings, total_results + 1)
     ]
     try:
         await asyncio.gather(*tasks)
     except asyncio.CancelledError:
         logger.warning("tasks cancelled — saving partial results")
-    return all_results
+    return results_by_key
 
 
 # ---------------------------------------------------------------------------
@@ -677,47 +815,44 @@ async def run_all(
 def write_output(
     results: list[dict],
     output_path: Path,
-    model: str,
-    project_path: str,
+    project_path: Path,
 ) -> None:
-    total_input = sum(r["tokensUsed"]["input"] for r in results)
-    total_output = sum(r["tokensUsed"]["output"] for r in results)
-    verdicts = [r["verdict"] for r in results]
+    summary_by_model = aggregate_summaries(results)
+    models = sorted(summary_by_model.keys())
 
     output = {
-        "model": model,
-        "projectPath": project_path,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "projectPath": str(project_path),
         "results": results,
         "summary": {
             "total": len(results),
-            "truePositive": verdicts.count("TRUE_POSITIVE"),
-            "falsePositive": verdicts.count("FALSE_POSITIVE"),
-            "uncertain": verdicts.count("UNCERTAIN"),
-            "failed": verdicts.count("FAILED"),
-            "totalInputTokens": total_input,
-            "totalOutputTokens": total_output,
+            "models": models,
         },
+        "summaryByModel": summary_by_model,
     }
     output_path.write_text(json.dumps(output, indent=2))
-    print(f"Wrote {len(results)} verdict(s) to {output_path}")
+    print(f"Wrote {len(results)} finding(s) to {output_path}")
 
 
 def print_summary(results: list[dict]) -> None:
-    verdicts = [r["verdict"] for r in results]
-    total_input = sum(r["tokensUsed"]["input"] for r in results)
-    total_output = sum(r["tokensUsed"]["output"] for r in results)
+    summary_by_model = aggregate_summaries(results)
+    models = sorted(summary_by_model.keys())
 
     print()
     print("Verification Summary")
     print("=" * 40)
-    print(f"  Total findings:    {len(results)}")
-    print(f"  True positives:    {verdicts.count('TRUE_POSITIVE')}")
-    print(f"  False positives:   {verdicts.count('FALSE_POSITIVE')}")
-    print(f"  Uncertain:         {verdicts.count('UNCERTAIN')}")
-    print(f"  Failed:            {verdicts.count('FAILED')}")
-    print(f"  Total input tokens:  {total_input:,}")
-    print(f"  Total output tokens: {total_output:,}")
+    print(f"  Total findings:  {len(results)}")
+    print(f"  Models:          {', '.join(models)}")
+    for model_name in models:
+        s = summary_by_model[model_name]
+        print()
+        print(f"  [{model_name}]")
+        print(f"    Verified:          {s['total']}")
+        print(f"    True positives:    {s['truePositive']}")
+        print(f"    False positives:   {s['falsePositive']}")
+        print(f"    Uncertain:         {s['uncertain']}")
+        print(f"    Failed:            {s['failed']}")
+        print(f"    Total input tokens:  {s['totalInputTokens']:,}")
+        print(f"    Total output tokens: {s['totalOutputTokens']:,}")
 
 
 # ---------------------------------------------------------------------------
@@ -741,30 +876,35 @@ async def async_main(args: argparse.Namespace) -> None:
     print(f"Parallelism: {args.parallelism}")
     print(f"Max output tokens per agent: {args.max_output_tokens:,}")
 
-    # Load previously completed results for resume
-    previous = load_previous_results(output_path)
-    previous_results = list(previous.values())
-    if previous_results:
-        print(f"Resuming: {len(previous_results)} finding(s) already completed")
+    # Load previously completed results for resume (new multi-model format)
+    results_by_key = load_previous_results(output_path)
+    if results_by_key:
+        print(f"Resuming: {len(results_by_key)} finding(s) loaded from previous run")
 
-    # Filter to only pending findings
+    # Filter to only findings where the current model hasn't produced a verdict yet
     pending = [
-        item for item in all_findings
-        if _finding_key(item["function"], item["finding"]) not in previous
+        item
+        for item in all_findings
+        if args.model
+        not in results_by_key.get(
+            _finding_key(item["function"], item["finding"]),
+            {},
+        ).get("verdicts", {})
     ]
     if not pending:
-        print("All findings already verified.")
-        write_output(previous_results, output_path, args.model, project_path)
-        print_summary(previous_results)
+        print(f"All findings already verified by {args.model}.")
+        all_results = list(results_by_key.values())
+        write_output(all_results, output_path, project_path)
+        print_summary(all_results)
         return
 
-    print(f"{len(pending)} finding(s) remaining")
+    print(f"{len(pending)} finding(s) remaining for {args.model}")
 
     # Configure LiteLLM
     litellm.modify_params = True  # auto-adapt to provider constraints (e.g. Anthropic)
     if args.api_key:
         litellm.api_key = args.api_key
-        
+
     if args.api_base:
         litellm.api_base = args.api_base
     else:
@@ -782,7 +922,9 @@ async def async_main(args: argparse.Namespace) -> None:
             all_mcp_tools = tools_response.tools
             mcp_tools = [t for t in all_mcp_tools if t.name in ALLOWED_TOOLS]
             openai_tools = mcp_tools_to_openai(mcp_tools)
-            print(f"Discovered {len(all_mcp_tools)} MCP tool(s), {len(openai_tools)} allowed (read-only)")
+            print(
+                f"Discovered {len(all_mcp_tools)} MCP tool(s), {len(openai_tools)} allowed (read-only)"
+            )
 
             # Register SIGINT handler to cancel tasks gracefully
             loop = asyncio.get_running_loop()
@@ -796,9 +938,9 @@ async def async_main(args: argparse.Namespace) -> None:
             print()
             print(f"Starting verification of {len(pending)} finding(s) ...")
             try:
-                results = await run_all(
+                results_by_key = await run_all(
                     findings=pending,
-                    previous_results=previous_results,
+                    results_by_key=results_by_key,
                     mcp_session=session,
                     openai_tools=openai_tools,
                     model=args.model,
@@ -816,13 +958,15 @@ async def async_main(args: argparse.Namespace) -> None:
                 # Re-read the latest state from disk (incremental flushes
                 # happened inside run_all)
                 latest = load_previous_results(output_path)
-                results = list(latest.values()) if latest else previous_results
+                if latest:
+                    results_by_key = latest
 
     # Final write (ensures summary is up to date)
-    write_output(list(results), output_path, args.model, project_path)
+    all_results = list(results_by_key.values())
+    write_output(all_results, output_path, project_path)
     if interrupted:
-        print(f"\nInterrupted — partial results ({len(results)} verdicts) saved.")
-    print_summary(list(results))
+        print(f"\nInterrupted — partial results ({len(all_results)} findings) saved.")
+    print_summary(all_results)
 
 
 def main():

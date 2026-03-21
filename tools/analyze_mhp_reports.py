@@ -9,6 +9,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from utils import finding_hash
+
 TOOL_NAME = "kotlin-mhp-plugin"
 
 logger = logging.getLogger(__name__)
@@ -96,11 +98,15 @@ def merge_reports(
 
         if len(versions) > 1:
             logger.error(
-                "version mismatch in %s: %s", parent, versions,
+                "version mismatch in %s: %s",
+                parent,
+                versions,
             )
         if len(tool_names) > 1:
             logger.error(
-                "tool name mismatch in %s: %s", parent, tool_names,
+                "tool name mismatch in %s: %s",
+                parent,
+                tool_names,
             )
         # Deduplicate FunctionInfo by (fqName, location_key)
         seen_functions: dict[tuple, dict] = {}
@@ -111,7 +117,9 @@ def merge_reports(
                 loc = func_info.get("location")
                 if loc is None:
                     logger.warning(
-                        "function '%s' in %s has no location info", fq_name, parent,
+                        "function '%s' in %s has no location info",
+                        fq_name,
+                        parent,
                     )
                 key = (fq_name, _location_key(loc))
                 if key in seen_functions:
@@ -150,15 +158,9 @@ def merge_reports(
         func_analyzed = sum(
             1 for f in merged_functions if f.get("status") == "analyzed"
         )
-        func_skipped = sum(
-            1 for f in merged_functions if f.get("status") == "skipped"
-        )
-        func_failed = sum(
-            1 for f in merged_functions if f.get("status") == "failed"
-        )
-        total_findings = sum(
-            len(f.get("findings", [])) for f in merged_functions
-        )
+        func_skipped = sum(1 for f in merged_functions if f.get("status") == "skipped")
+        func_failed = sum(1 for f in merged_functions if f.get("status") == "failed")
+        total_findings = sum(len(f.get("findings", [])) for f in merged_functions)
         merged_summary = {
             "totalFindings": total_findings,
             "totalWarnings": len(merged_warnings),
@@ -192,7 +194,29 @@ def merge_reports(
             MergedReport(path=parent, data=merged_data, source_count=source_count)
         )
 
+    _check_duplicate_findings(result)
     return result
+
+
+def _check_duplicate_findings(reports: list[MergedReport]) -> None:
+    """Fail if any function has exact duplicate findings."""
+    for report in reports:
+        for func_info in report.data.get("functions", []):
+            findings = func_info.get("findings", [])
+            if len(findings) <= 1:
+                continue
+            seen_hashes: set[str] = set()
+            for finding in findings:
+                h = finding_hash(finding)
+                if h in seen_hashes:
+                    fq_name = func_info.get("fqName", "?")
+                    print(
+                        f"error: duplicate finding in function '{fq_name}':",
+                        file=sys.stderr,
+                    )
+                    print(json.dumps(finding, indent=2), file=sys.stderr)
+                    sys.exit(1)
+                seen_hashes.add(h)
 
 
 def show_function_info(reports: list[MergedReport], fun_name: str) -> None:
@@ -402,14 +426,16 @@ def show_aggregate_stats(reports: list[MergedReport]) -> None:
 
 
 def dump_findings(
-    reports: list[MergedReport], output_path: Path, project_path: Path,
+    reports: list[MergedReport],
+    output_path: Path,
+    project_path: Path,
 ) -> None:
     all_functions = []
     for report in reports:
         for func_info in report.data.get("functions", []):
             if func_info.get("findings"):
                 all_functions.append(func_info)
-    output = {"projectPath": str(project_path), "functions": all_functions}
+    output = {"projectPath": str(project_path.resolve()), "functions": all_functions}
     output_path.write_text(json.dumps(output, indent=2))
     print(f"Dumped {len(all_functions)} function(s) with findings to {output_path}")
 
