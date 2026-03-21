@@ -689,6 +689,14 @@ def _finding_key(func_info: dict, finding: dict) -> tuple:
     )
 
 
+def _is_true_positive(result: dict, model: str) -> bool:
+    """Check whether *model* gave a TRUE_POSITIVE verdict in *result*."""
+    verdict_entry = result.get("verdicts", {}).get(model)
+    if verdict_entry is None:
+        return False
+    return verdict_entry.get("verdict") == "TRUE_POSITIVE"
+
+
 def _make_verdict_entry(
     verdict: Verdict,
     input_tokens: int,
@@ -881,6 +889,31 @@ async def async_main(args: argparse.Namespace) -> None:
     if results_by_key:
         print(f"Resuming: {len(results_by_key)} finding(s) loaded from previous run")
 
+    # Optionally restrict to findings that a previous model marked TRUE_POSITIVE
+    if args.only_true_positives_from:
+        filter_model = args.only_true_positives_from
+        tp_keys = {
+            key
+            for key, result in results_by_key.items()
+            if _is_true_positive(result, filter_model)
+        }
+        if not tp_keys:
+            print(
+                f"No TRUE_POSITIVE verdicts found from {filter_model} in {output_path}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        before = len(all_findings)
+        all_findings = [
+            item
+            for item in all_findings
+            if _finding_key(item["function"], item["finding"]) in tp_keys
+        ]
+        print(
+            f"Filtered to {len(all_findings)}/{before} finding(s) "
+            f"marked TRUE_POSITIVE by {filter_model}"
+        )
+
     # Filter to only findings where the current model hasn't produced a verdict yet
     pending = [
         item
@@ -1014,6 +1047,11 @@ def main():
             os.environ.get("VERIFY_MAX_OUTPUT_TOKENS", DEFAULT_MAX_OUTPUT_TOKENS),
         ),
         help=f"Output token budget per agent (default: {DEFAULT_MAX_OUTPUT_TOKENS:,})",
+    )
+    parser.add_argument(
+        "--only-true-positives-from",
+        metavar="MODEL_NAME",
+        help="Only verify findings where MODEL_NAME gave a TRUE_POSITIVE verdict in the output file",
     )
     parser.add_argument(
         "-v",
