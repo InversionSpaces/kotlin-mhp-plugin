@@ -19,7 +19,7 @@ from litellm import ModelResponse
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 from pydantic import BaseModel
-from utils import aggregate_summaries, finding_hash
+from utils import aggregate_summaries, finding_hash, matches_exclude_var
 
 logger = logging.getLogger(__name__)
 
@@ -878,6 +878,22 @@ async def async_main(args: argparse.Namespace) -> None:
         print("No findings to verify.")
         sys.exit(0)
 
+    # Exclude findings by variable name substrings
+    if args.exclude_var:
+        before = len(all_findings)
+        all_findings = [
+            item
+            for item in all_findings
+            if not matches_exclude_var(item["finding"], args.exclude_var)
+        ]
+        print(
+            f"Excluded {before - len(all_findings)}/{before} finding(s) "
+            f"matching --exclude-var"
+        )
+        if not all_findings:
+            print("No findings remaining after --exclude-var filter.")
+            sys.exit(0)
+
     print(f"Loaded {len(all_findings)} finding(s) from {len(functions)} function(s)")
     print(f"Project path: {project_path}")
     print(f"Model: {args.model}")
@@ -1047,6 +1063,12 @@ def main():
             os.environ.get("VERIFY_MAX_OUTPUT_TOKENS", DEFAULT_MAX_OUTPUT_TOKENS),
         ),
         help=f"Output token budget per agent (default: {DEFAULT_MAX_OUTPUT_TOKENS:,})",
+    )
+    parser.add_argument(
+        "--exclude-var",
+        action="append",
+        metavar="SUBSTRING",
+        help="Exclude findings whose variable name contains SUBSTRING (can be repeated)",
     )
     parser.add_argument(
         "--only-true-positives-from",

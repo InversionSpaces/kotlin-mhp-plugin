@@ -10,6 +10,12 @@ def finding_hash(finding: dict) -> str:
     return hashlib.sha256(serialized.encode()).hexdigest()[:16]
 
 
+def matches_exclude_var(finding: dict, exclude_substrings: list[str]) -> bool:
+    """True if the finding's variable accessPath contains any of the substrings."""
+    access_path = finding.get("variable", {}).get("accessPath", "")
+    return any(sub in access_path for sub in exclude_substrings)
+
+
 def aggregate_summaries(results: list[dict]) -> dict[str, dict]:
     """Aggregate per-model summary stats across all result entries.
 

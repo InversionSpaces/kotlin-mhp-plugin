@@ -8,7 +8,7 @@ import textwrap
 from collections import defaultdict
 from pathlib import Path
 
-from utils import aggregate_summaries
+from utils import aggregate_summaries, matches_exclude_var
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +332,12 @@ def main():
         help=f"Filter to findings with this verdict ({', '.join(VERDICT_CHOICES)}). Can be repeated.",
     )
     parser.add_argument(
+        "--exclude-var",
+        action="append",
+        metavar="SUBSTRING",
+        help="Exclude findings whose variable name contains SUBSTRING (can be repeated)",
+    )
+    parser.add_argument(
         "--disagreements",
         action="store_true",
         help="Show only findings where models disagree",
@@ -353,6 +359,22 @@ def main():
     if not results:
         print("No results found.")
         sys.exit(0)
+
+    # Exclude findings by variable name substrings
+    if args.exclude_var:
+        before = len(results)
+        results = [
+            r
+            for r in results
+            if not matches_exclude_var(r.get("finding", {}), args.exclude_var)
+        ]
+        print(
+            f"Excluded {before - len(results)}/{before} finding(s) "
+            f"matching --exclude-var"
+        )
+        if not results:
+            print("No findings remaining after --exclude-var filter.")
+            sys.exit(0)
 
     has_filters = args.model or args.verdict or args.disagreements
 
