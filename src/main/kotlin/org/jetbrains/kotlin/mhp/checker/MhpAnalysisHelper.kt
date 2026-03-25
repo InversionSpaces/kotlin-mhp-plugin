@@ -128,9 +128,9 @@ object MhpAnalysisHelper {
 
     private fun filterRacePairs(state: MHPState): List<Pair<MHPAccess, MHPAccess>> {
         return state.mhp.filter { (left, right) ->
-            left.scope == right.scope &&
-                    left.symbol == right.symbol &&
-                    contextsCanRace(left.context, right.context)
+            // left.scope == right.scope &&
+            left.symbol == right.symbol &&
+            contextsCanRace(left.context, right.context)
         }
     }
 
