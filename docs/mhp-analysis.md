@@ -206,8 +206,7 @@ suspend fun CoroutineScope.test() {
         }
     }
     // This is not a data race
-    repeat(10) {
-        // Meta.Locals(list) is created here
+    repeat(10) { // (locals list) is generated for this lexical scope
         val list = mutableListOf<String>()
         launch {
             list.add("a")
@@ -221,6 +220,23 @@ suspend fun CoroutineScope.test() {
 Wraps an inlined in-place given lambda body to avoid
 getting may-happen-in-parallel pairs from it.
 They are collected and reported during the analysis of the lambda itself.
+
+```kotlin
+suspend fun callTwice(
+    action: suspend () -> Unit
+) {
+    action()
+    action()
+}
+
+// test function access tree:
+// (seq (inlined <action-access-tree>) (inlined <action-access-tree>))
+suspend fun test(
+    list: MutableList<String>
+) = callTwice { 
+    // action lambda code
+}
+```
 
 ## Analysis Algorithm
 
