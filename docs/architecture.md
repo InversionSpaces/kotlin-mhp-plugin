@@ -110,7 +110,7 @@ folds the `AccessTree` of a function and produces pairs of variable accesses
 that potentially may happen in parallel.
 The analysis is an over-approximation, so it may produce false positives.
 
-MHP model in details: [TODO]()
+MHP model in details: [mhp-analysis.md](mhp-analysis.md)
 
 ## Diagnostics Generation
 
