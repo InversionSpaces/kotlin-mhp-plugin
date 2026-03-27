@@ -1,7 +1,20 @@
 # MHP Analysis
 
-May-Happen-in-Parallel analysis is performed on `AccessTree` representation
+May-Happen-in-Parallel analysis is performed on a simplified representation
 of a function source code to determine variable accesses that potentially may happen in parallel.
+
+## Reference Note
+
+Idea described in this document is largely based on the [paper](https://web.cs.ucla.edu/~palsberg/paper/sas12.pdf).
+The `async`/`finish` concurency model in the paper corresponds to structural concurency
+and `kotlinx.coroutines` with `launch`/`coroutineScope` in particular.
+
+An important difference is that in the paper, 
+static analysis is intraprocudural and handles calls to other functions 
+by reusing analysis results for their bodies.
+We found out that it is hard to take a similar approach in
+the presence of higher-order functions and lambdas.
+So we decided to inline all calls instead.
 
 ## Access Tree
 
@@ -209,7 +222,7 @@ Wraps an inlined in-place given lambda body to avoid
 getting may-happen-in-parallel pairs from it.
 They are collected and reported during the analysis of the lambda itself.
 
-## MHP Analysis Algorithm
+## Analysis Algorithm
 
 The analysis is a bottom-up fold over the `AccessTree`.
 Each node produces an `MHPState`, and parent nodes combine
@@ -250,7 +263,7 @@ All those operations are also extended to pairs of `MHPAccess`s.
 
 ### State
 
-The analysis state consists of the following `MHPAccess` sets:
+The analysis state `MHPState` consists of the following `MHPAccess` sets:
 - `acs`: all accesses happening in the code represented by the tree
 - `par`: accesses that could happen in parallel, possibly after the code represented by the tree is executed
 - `mhp`: pairs of accesses that may happen in parallel in the code represented by the tree
@@ -288,6 +301,7 @@ Invoke(symbol, args):
 ```
 
 Assume that lambda accesses all its arguments.
+Also, record access to the lambda itself.
 
 #### `Seq`
 
@@ -298,13 +312,29 @@ Seq(children):
     ) { child ->
         acs = acs union child.acs
         par = par union child.par
-        mhp = mhp union child.mhp union (acs crossProduct child.par)
+        mhp = mhp union child.mhp union (child.acs crossProduct par)
     }
 ```
 
-The interesting part is `(acs crossProduct child.par)`:
+The interesting part is `(child.acs crossProduct par)`:
 if variable access is launched from the previous child,
 it may happen in parallel with access from the current child.
+
+**Example:**
+
+```kotlin
+suspend fun test(
+    list: MutableList<String>
+) = coroutineScope {
+    // first child: acs = {A}, par = {A}, mhp = {}
+    launch { 
+        list.add("a") // access A
+    }
+    // second child: acs = {B}, par = {}, mhp = {}
+    list.add("b") // access B
+    // seq result: acs = {A, B}, par = {A}, mhp = {(A, B)}
+}
+```
 
 #### `Branch`
 
@@ -322,6 +352,28 @@ Branch(children):
 Either branch can execute, but they are mutually exclusive,
 so accesses from different branches cannot happen in parallel.
 
+**Example:**
+
+```kotlin
+suspend fun test(
+    condition: Boolean,
+    list: MutableList<String>
+) = coroutineScope {
+    if (condition) {
+        // first child: acs = {A}, par = {A}, mhp = {}
+        launch { 
+            list.add("a") // access A
+        } 
+    } else {
+        // second child: acs = {B}, par = {B}, mhp = {}
+        launch {
+            list.add("b") // access B
+        }
+    }
+    // branch result: acs = {A, B}, par = {A, B}, mhp = {}
+}
+```
+
 #### `Repeat`
 
 ```
@@ -333,6 +385,22 @@ Repeat(child):
 
 Conservatively assume that the loop body may execute multiple times,
 so its body may happen in parallel with itself from the previous iteration.
+
+**Example:**
+
+```kotlin
+fun test(
+    val list: MutableList<String>
+) = coroutineScope {
+    repeat(10) {
+        // child: acs = {A}, par = {A}, mhp = {}
+        launch {
+            list.add("a") // access A
+        }
+    }
+    // repeat result: acs = {A}, par = {A}, mhp = {(A, A)}
+}
+```
 
 #### `Launch`
 
@@ -347,6 +415,21 @@ Launch(scope, child):
 All accesses move into `par` set as they now can
 run concurrently with everything that follows.
 
+**Example:**
+
+```kotlin
+suspend fun test(
+    list: MutableList<String>
+) = coroutineScope { // scope S
+    launch {
+        // child: acs = {A}, par = {}, mhp = {}
+        list.add("a") // access A, scope = current
+    }
+    // launch result: acs = {A'}, par = {A'}, mhp = {}
+    // where A' = A.replaceCurrentScope(S)
+}
+```
+
 #### `Scope`
 
 ```
@@ -359,6 +442,27 @@ Scope(scopeId, child):
 A scope guarantees all accesses launched within it
 will be completed before the scope ends.
 
+**Example:**
+
+```kotlin
+suspend fun test(
+    list: MutableList<String>
+) {
+    coroutineScope {
+        launch {
+            list.add("a") // access A
+        }
+        // child: acs = {A}, par = {A}, mhp = {}
+    }
+    // scope result: acs = {A}, par = {}, mhp = {}
+    
+    list.add("b") // access B
+}
+```
+
+Note that pair `(A, B)` will not be generated in `mhp` in the final result here,
+because handling of the scope node cleared `A` from the `par` set.
+
 #### `Context`
 
 ```
@@ -369,6 +473,20 @@ Context(context, child):
 ```
 
 Assigns a concrete coroutine context to accesses that had `current` context.
+
+**Example:**
+
+```kotlin
+suspend fun test(
+    list: MutableList<String>
+) {
+    withContext(Dispatchers.IO) {
+        list.add("a") // access A, context = current
+    }
+    // context result: acs = {A'}, par = {}, mhp = {}
+    // where A' = A.replaceCurrentContext(Dispatchers.IO)
+}
+```
 
 #### `Meta.Sources`
 
@@ -395,6 +513,25 @@ they are irrelevant for the analysis higher in the tree.
 Already gathered `mhp` pairs are kept because they
 may contain potential data races on local variables.
 
+**Example:**
+
+```kotlin
+suspend fun test() = coroutineScope {
+    repeat(10) { // (locals list) is created for this lexical scope
+        val list = mutableListOf<String>()
+        launch {
+            list.add("a") // access A
+        }
+        // locals result: acs = {}, par = {}, mhp = {}
+    }
+}
+```
+
+Note that access `A` is not propagated up because 
+it is erased during handling of the `Meta.Locals` node.
+So handling of `repeat` does not generate `(A, A)` pair in `mhp`,
+which is correct, because `list` is freshly created for each iteration.
+
 #### `Meta.Inlined`
 
 ```
@@ -406,3 +543,41 @@ Meta.Inlined(child):
 
 Clears `mhp` pairs from the inlined lambda body.
 They are analyzed and reported during the analysis of the lambda itself.
+
+**Example:**
+
+```kotlin
+suspend fun callTwice(
+    action: suspend () -> Unit
+) {
+    action()
+    action()
+}
+
+// test function access tree:
+// (seq (inlined <action-access-tree>) (inlined <action-access-tree>))
+suspend fun test(
+    list: MutableList<String>
+) = callTwice { // lambda action
+    coroutineScope {
+        launch { list.add("a") } // access A
+        launch { list.add("b") } // access B
+    }
+}
+```
+
+Data race pair `(A, B)` is not dropped for `test` function here
+after inlining `callTwice` and the lambda `action` body.
+Instead, it is analyzed and reported during the analysis of the lambda itself.
+
+## Interpreting Results
+
+After analysis of a function body is done and `MHPState` is obtained,
+the `mhp` set can be examined to find potential data races.
+If the set contains a pair of accesses to the same variable
+in different coroutine contexts or in the same non-single-threaded one,
+it is a potential data race.
+
+The MHP analysis can be extended here with an aliasing analysis,
+to search for potentially aliased variables in the `mhp` set
+instead of looking for literally the same variable.
