@@ -87,8 +87,8 @@ A call to a lambda parameter whose body is not yet known.
 Stores the parameter reference and the arguments passed to the call.
 
 ```kotlin
-fun helper(action: () -> Unit) { 
-    action() // (invoke action)
+fun helper(action: (MutableList<String>) -> Unit, list: MutableList<String>) {
+    action(list) // (invoke action list)
 }
 ```
 
