@@ -145,13 +145,17 @@ sealed class AccessTree(
 
                     when (val result = sub.get(node.symbol)) {
                         is ArgumentValue.Tree -> {
-                            require(result.args.size == argSubs.size) {
+                            // There can be fewer params if callable has defaults
+                            require(argSubs.size <= result.args.size) {
                                 "Expected ${argSubs.size} arguments, got ${result.args.size}"
                             }
 
                             val newSub = sub.update {
                                 result.args.zip(argSubs).forEach { (ps, av) ->
                                     put(ps, av)
+                                }
+                                result.args.drop(argSubs.size).forEach {
+                                    put(it, ArgumentValue.Unhandled)
                                 }
                             }
 

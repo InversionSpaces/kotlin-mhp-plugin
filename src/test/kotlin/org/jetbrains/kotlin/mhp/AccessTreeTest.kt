@@ -171,6 +171,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testCallableRefWithDefaultParams() {
+        runTest("src/test/resources/testData/accessTree/call/callableRefWithDefaultParams.kt")
+    }
+
+    @Test
     fun testCallableRefPassedToHelper() {
         runTest("src/test/resources/testData/accessTree/call/callableRefPassedToHelper.kt")
     }
