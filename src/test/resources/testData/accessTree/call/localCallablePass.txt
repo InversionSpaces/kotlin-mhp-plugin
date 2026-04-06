@@ -1,0 +1,14 @@
+(meta sources list
+  (meta sources list
+    (meta inlined
+      (meta sources list
+        (access list)
+      )
+    )
+  )
+)
+
+-- lambda#0 --
+(meta sources l a
+  (call a l)
+)

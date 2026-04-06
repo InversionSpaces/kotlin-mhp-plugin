@@ -161,6 +161,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testLocalCallablePass() {
+        runTest("src/test/resources/testData/accessTree/call/localCallablePass.kt")
+    }
+
+    @Test
     fun testCallableRefInvokerBound() {
         runTest("src/test/resources/testData/accessTree/call/callableRefInvokerBound.kt")
     }

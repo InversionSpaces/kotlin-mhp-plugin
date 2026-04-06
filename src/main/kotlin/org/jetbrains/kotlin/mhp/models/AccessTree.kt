@@ -164,9 +164,10 @@ sealed class AccessTree(
 
                         is ArgumentValue.Reference -> invoke(result.symbol, argSubs)
                         is ArgumentValue.Unhandled -> access(argSubs)
-                        is ArgumentValue.Scope -> error("Can't substitute access to scope")
-                        is ArgumentValue.Irrelevant ->
-                            error("Can't substitute access to irrelevant argument")
+                        // Irrelevant may arise here from pruning locals
+                        is ArgumentValue.Irrelevant -> access(argSubs)
+
+                        is ArgumentValue.Scope -> error("Can't substitute invoke of scope")
 
                         null -> invoke(node.symbol, argSubs)
                     }
@@ -246,7 +247,10 @@ sealed class AccessTree(
                 is Access -> access(node.vars.filterNot { it.shouldPrune() })
                 is Invoke -> invoke(
                     node.symbol,
-                    node.args.map { if (it.shouldPrune()) ArgumentValue.Irrelevant else it })
+                    node.args.map {
+                        if (it.shouldPrune()) ArgumentValue.Irrelevant
+                        else it
+                    })
 
                 is Meta.Sources -> {
                     val filtered = node.sources.filterKeys { !shouldPrune(it) }

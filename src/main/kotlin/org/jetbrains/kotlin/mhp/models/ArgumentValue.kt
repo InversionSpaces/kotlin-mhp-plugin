@@ -22,8 +22,6 @@ sealed interface ArgumentValue {
     object Irrelevant : ArgumentValue
     object Unhandled : ArgumentValue
 
-    fun isUnknown(): Boolean = this is Irrelevant || this is Unhandled
-
     fun prependScopeLocation(loc: Location): ArgumentValue =
         when (this) {
             is Scope -> Scope(scope.prepend(loc))
