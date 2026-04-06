@@ -299,6 +299,9 @@ sealed class AccessTree(
             if (it.isEmpty()) Empty else wrap(it)
         }
 
+        fun access(vararg children: ArgumentValue): AccessTree =
+            access(children.toList())
+
         fun branch(children: List<AccessTree>): AccessTree =
             wrapNonEmpty(children) { Branch(it) }
 

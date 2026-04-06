@@ -4,7 +4,9 @@
       (meta sources
         (launch scope-0
           (meta inlined
-            (access obj.value)
+            (meta sources obj.value
+              (access obj.value)
+            )
           )
         )
       )
@@ -16,10 +18,14 @@
 (meta sources <receiver>
   (launch param:<receiver>
     (meta inlined
-      (access obj.value)
+      (meta sources obj.value
+        (access obj.value)
+      )
     )
   )
 )
 
 -- lambda#1 --
-(access obj.value)
+(meta sources obj.value
+  (access obj.value)
+)

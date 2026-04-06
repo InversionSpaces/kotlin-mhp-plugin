@@ -180,8 +180,14 @@ class AccessBuildingVisitor(
     ): VisitResult {
         val lValueResult = variableAssignment.lValue.toExpressionResult()
         val rValueResult = variableAssignment.rValue.toVisitResult()
-        val writeTree = AccessTree.access(listOf(lValueResult.value))
-        return VisitResult.statement(AccessTree.seq(listOf(lValueResult.tree, rValueResult.tree, writeTree)))
+        val writeTree = AccessTree.access(lValueResult.value)
+        val tree = AccessTree.seq(lValueResult.tree, rValueResult.tree, writeTree)
+        val source = ResolvedSource(mhpRequireNotNull(variableAssignment.source, "NO_SOURCE"), currentFile)
+        val sources = (lValueResult.value as? ArgumentValue.Reference)?.let {
+            mapOf(it.symbol to source)
+        } ?: emptyMap()
+        val wrapped = AccessTree.sources(tree, sources, source)
+        return VisitResult.statement(wrapped)
     }
 
     // endregion
