@@ -3,7 +3,13 @@
 *.pyo
 __pycache__/
 .venv/
+.vscode/
 
 # Temporary/output files
 *.txt
 *.json
+
+!requirements.txt
+
+# reports
+!ktor/*.json
