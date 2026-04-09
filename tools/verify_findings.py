@@ -327,7 +327,11 @@ def _format_trace(trace: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def format_finding_message(func_info: dict, finding: dict) -> str:
+def format_finding_message(
+    func_info: dict, 
+    finding: dict,
+    add_access_tree: bool = False,
+) -> str:
     """Build the user message describing a single finding."""
     var = finding.get("variable", {})
     first = finding.get("first", {})
@@ -367,17 +371,18 @@ def format_finding_message(func_info: dict, finding: dict) -> str:
         ]
     )
 
-    access_tree = func_info.get("accessTree")
-    if access_tree:
-        parts.extend(
-            [
-                f"",
-                f"### Access tree",
-                f"```",
-                access_tree,
-                f"```",
-            ]
-        )
+    if add_access_tree:
+        access_tree = func_info.get("accessTree")
+        if access_tree:
+            parts.extend(
+                [
+                    f"",
+                    f"### Access tree",
+                    f"```",
+                    access_tree,
+                    f"```",
+                ]
+            )
 
     return "\n".join(parts)
 

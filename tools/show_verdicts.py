@@ -303,6 +303,113 @@ def print_summary(results: list[dict]) -> None:
         print(f"    Failed:          {s['failed']}")
 
 
+def _collect_var_stats(
+    results: list[dict],
+    models: list[str] | None,
+) -> tuple[list[str], dict[str, dict[str, dict[str, int]]]]:
+    """Collect per-variable, per-model verdict counts.
+
+    Returns (model_names, stats) where stats maps
+    variable_name -> model_name -> {TP, FP, UNC, FAIL, total}.
+    """
+    all_models: set[str] = set()
+    raw: dict[str, dict[str, dict[str, int]]] = defaultdict(
+        lambda: defaultdict(lambda: {"TP": 0, "FP": 0, "UNC": 0, "FAIL": 0, "total": 0})
+    )
+
+    for r in results:
+        var = r.get("finding", {}).get("variable", {}).get("accessPath", "?")
+        for model_name, entry in r.get("verdicts", {}).items():
+            all_models.add(model_name)
+            v = entry.get("verdict", "")
+            bucket = raw[var][model_name]
+            bucket["total"] += 1
+            if v == "TRUE_POSITIVE":
+                bucket["TP"] += 1
+            elif v == "FALSE_POSITIVE":
+                bucket["FP"] += 1
+            elif v == "UNCERTAIN":
+                bucket["UNC"] += 1
+            elif v == "FAILED":
+                bucket["FAIL"] += 1
+
+    if models:
+        display_models = [m for m in models if m in all_models]
+    else:
+        display_models = sorted(all_models)
+
+    return display_models, raw
+
+
+def print_stats_by_var(results: list[dict], models: list[str] | None) -> None:
+    """Print per-variable verdict statistics table."""
+    display_models, raw = _collect_var_stats(results, models)
+
+    if not display_models:
+        print("No model verdicts found.")
+        return
+
+    # Sort variables by total finding count (descending), then name
+    var_totals: dict[str, int] = {}
+    for var, by_model in raw.items():
+        var_totals[var] = sum(
+            by_model[m]["total"] for m in display_models if m in by_model
+        )
+    sorted_vars = sorted(var_totals, key=lambda v: (-var_totals[v], v))
+
+    for model_name in display_models:
+        # Compute column widths
+        var_col_width = max(
+            len("Variable"), max((len(v) for v in sorted_vars), default=0)
+        )
+        # Each stat column is 5 chars wide minimum
+        col_w = 5
+
+        title = f"Per-Variable Statistics ({model_name})"
+        print(title)
+        print("=" * len(title))
+        print()
+
+        header = (
+            f"  {'Variable':<{var_col_width}}"
+            f"  {'Total':>{col_w}}"
+            f"  {'TP':>{col_w}}"
+            f"  {'FP':>{col_w}}"
+            f"  {'UNC':>{col_w}}"
+            f"  {'FAIL':>{col_w}}"
+        )
+        print(header)
+        print("  " + "-" * (len(header) - 2))
+
+        totals = {"total": 0, "TP": 0, "FP": 0, "UNC": 0, "FAIL": 0}
+        for var in sorted_vars:
+            s = raw[var].get(
+                model_name, {"TP": 0, "FP": 0, "UNC": 0, "FAIL": 0, "total": 0}
+            )
+            print(
+                f"  {var:<{var_col_width}}"
+                f"  {s['total']:>{col_w}}"
+                f"  {s['TP']:>{col_w}}"
+                f"  {s['FP']:>{col_w}}"
+                f"  {s['UNC']:>{col_w}}"
+                f"  {s['FAIL']:>{col_w}}"
+            )
+            for k in totals:
+                totals[k] += s[k]
+
+        print("  " + "-" * (len(header) - 2))
+        print(
+            f"  {'TOTAL':<{var_col_width}}"
+            f"  {totals['total']:>{col_w}}"
+            f"  {totals['TP']:>{col_w}}"
+            f"  {totals['FP']:>{col_w}}"
+            f"  {totals['UNC']:>{col_w}}"
+            f"  {totals['FAIL']:>{col_w}}"
+        )
+
+        print()
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -343,6 +450,11 @@ def main():
         help="Show only findings where models disagree",
     )
     parser.add_argument(
+        "--stats-by-var",
+        action="store_true",
+        help="Show per-variable verdict statistics table",
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -375,6 +487,11 @@ def main():
         if not results:
             print("No findings remaining after --exclude-var filter.")
             sys.exit(0)
+
+    if args.stats_by_var:
+        filtered = filter_results(results, args.model, args.verdict, args.disagreements)
+        print_stats_by_var(filtered, args.model)
+        return
 
     has_filters = args.model or args.verdict or args.disagreements
 

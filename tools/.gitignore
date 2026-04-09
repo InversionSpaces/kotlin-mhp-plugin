@@ -13,3 +13,5 @@ __pycache__/
 
 # reports
 !ktor/*.json
+!ab-download-manager/*.json
+!auto-dev/*.json
