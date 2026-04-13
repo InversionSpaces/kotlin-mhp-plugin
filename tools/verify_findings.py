@@ -19,7 +19,7 @@ from litellm import ModelResponse
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 from pydantic import BaseModel
-from utils import aggregate_summaries, finding_hash, matches_exclude_var
+from utils import aggregate_summaries, finding_hash, load_json, matches_exclude_var
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +176,7 @@ def load_findings(path: Path) -> tuple[Path, list[dict]]:
     All absolute file paths in the findings are converted to
     project-relative paths in-place before returning.
     """
-    data = json.loads(path.read_text())
+    data = load_json(path)
     if not isinstance(data, dict) or "functions" not in data:
         print(
             f"error: {path}: expected object with 'projectPath' and 'functions' keys",

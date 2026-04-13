@@ -8,7 +8,7 @@ import textwrap
 from collections import defaultdict
 from pathlib import Path
 
-from utils import aggregate_summaries, matches_exclude_var
+from utils import aggregate_summaries, load_json, matches_exclude_var
 
 
 # ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ from utils import aggregate_summaries, matches_exclude_var
 
 def load_results(path: Path) -> tuple[list[dict], dict]:
     """Load the AI analysis JSON file. Returns (results, full_data)."""
-    data = json.loads(path.read_text())
+    data = load_json(path)
     if not isinstance(data, dict) or "results" not in data:
         print(f"error: {path}: expected object with 'results' key", file=sys.stderr)
         sys.exit(1)

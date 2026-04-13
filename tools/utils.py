@@ -1,7 +1,17 @@
 """Shared utilities for MHP analysis tools (no heavy dependencies)."""
 
+import gzip
 import hashlib
 import json
+from pathlib import Path
+
+
+def load_json(path: Path):
+    """Load JSON from a plain .json or compressed .json.gz file."""
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    return json.loads(path.read_text())
 
 
 def finding_hash(finding: dict) -> str:

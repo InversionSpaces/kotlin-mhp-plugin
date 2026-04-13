@@ -7,12 +7,11 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from utils import matches_exclude_var
+from utils import load_json, matches_exclude_var
 
 
 def load_findings(path: Path) -> dict:
-    with open(path) as f:
-        return json.load(f)
+    return load_json(path)
 
 
 def group_by_variable(
