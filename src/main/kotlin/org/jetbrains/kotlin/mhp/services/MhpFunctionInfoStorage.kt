@@ -1,61 +1,54 @@
 package org.jetbrains.kotlin.mhp.services
 
-import org.jetbrains.kotlin.mhp.FunctionNames
-import org.jetbrains.kotlin.mhp.MhpAnalysisException
-import org.jetbrains.kotlin.mhp.models.AccessTree
-import org.jetbrains.kotlin.mhp.models.AccessTreeVariants
-import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
-import org.jetbrains.kotlin.mhp.models.CoroutineScope
-import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.models.ScopeId
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.mhp.FunctionNames
+import org.jetbrains.kotlin.mhp.MhpAnalysisException
+import org.jetbrains.kotlin.mhp.models.AccessTree
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
 
-class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(session) {
-    private val states = mutableMapOf<FirFunctionSymbol<*>, AccessTreeState>()
+
+class MhpFunctionInfoStorage(session: FirSession) : FirExtensionSessionComponent(session) {
+    private val states = mutableMapOf<FirFunctionSymbol<*>, FunctionInfoComputationState>()
 
     fun computing(
         symbol: FirFunctionSymbol<*>,
-        block: () -> AccessTreeVariants?,
-    ): AccessTreeVariants? {
-        states[symbol] = AccessTreeState.Computing
+        block: () -> FunctionInfo,
+    ): FunctionInfo? {
+        states[symbol] = FunctionInfoComputationState.Computing
         return try {
-            val variants = block()
-            if (variants != null) {
-                states[symbol] = AccessTreeState.Computed(variants)
-                variants
-            } else {
-                states[symbol] = AccessTreeState.Failed(
-                    MhpAnalysisException("NO_ACCESS_TREE", symbol.callableId.toString()),
-                )
-                null
+            block().also {
+                states[symbol] = FunctionInfoComputationState.Computed(it)
             }
         } catch (e: Exception) {
-            states[symbol] = AccessTreeState.Failed(
+            states[symbol] = FunctionInfoComputationState.Failed(
                 e as? MhpAnalysisException ?: MhpAnalysisException("ANALYSIS_FAILED", "${e::class.simpleName}: ${e.message}"),
             )
             throw e
         }
     }
 
-    fun get(symbol: FirFunctionSymbol<*>): AccessTreeResult {
+    fun get(symbol: FirFunctionSymbol<*>): FunctionInfoResult {
         return when (val state = states[symbol]) {
-            is AccessTreeState.Computing ->
-                AccessTreeResult.Failed(
+            is FunctionInfoComputationState.Computing ->
+                FunctionInfoResult.Failed(
                     MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString()),
                 )
-            is AccessTreeState.Computed -> AccessTreeResult.Found(state.trees)
-            is AccessTreeState.Failed -> AccessTreeResult.Failed(state.exception)
+            is FunctionInfoComputationState.Computed -> FunctionInfoResult.Found(state.info)
+            is FunctionInfoComputationState.Failed -> FunctionInfoResult.Failed(state.exception)
             null -> getHardcodedTree(symbol)
-                ?.let { AccessTreeResult.Found(it) }
-                ?: AccessTreeResult.NotFound
+                ?.let { FunctionInfoResult.Found(it) }
+                ?: FunctionInfoResult.NotFound
         }
     }
 
-    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTreeVariants? {
+    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): FunctionInfo? {
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
@@ -220,20 +213,21 @@ class MhpAccessTreeStorage(session: FirSession) : FirExtensionSessionComponent(s
 
             else -> null
         }
-        return tree?.let { AccessTreeVariants.pure(it) }
+
+        return tree?.let { FunctionInfo.from(it) }
     }
 
-    private sealed interface AccessTreeState {
-        data object Computing : AccessTreeState
-        data class Computed(val trees: AccessTreeVariants) : AccessTreeState
-        data class Failed(val exception: MhpAnalysisException) : AccessTreeState
+    private sealed interface FunctionInfoComputationState {
+        data object Computing : FunctionInfoComputationState
+        data class Computed(val info: FunctionInfo) : FunctionInfoComputationState
+        data class Failed(val exception: MhpAnalysisException) : FunctionInfoComputationState
     }
 
-    sealed interface AccessTreeResult {
-        data class Found(val trees: AccessTreeVariants) : AccessTreeResult
-        data object NotFound : AccessTreeResult
-        data class Failed(val exception: MhpAnalysisException) : AccessTreeResult
+    sealed interface FunctionInfoResult {
+        data class Found(val info: FunctionInfo) : FunctionInfoResult
+        data object NotFound : FunctionInfoResult
+        data class Failed(val exception: MhpAnalysisException) : FunctionInfoResult
     }
 }
 
-val FirSession.mhpAccessTreeStorage: MhpAccessTreeStorage by FirSession.sessionComponentAccessor()
+val FirSession.mhpFunctionInfoStorage: MhpFunctionInfoStorage by FirSession.sessionComponentAccessor()

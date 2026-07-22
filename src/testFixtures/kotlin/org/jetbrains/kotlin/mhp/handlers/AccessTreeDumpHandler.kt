@@ -6,8 +6,8 @@ import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
 import org.jetbrains.kotlin.fir.symbols.impl.FirAnonymousFunctionSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
-import org.jetbrains.kotlin.mhp.services.MhpAccessTreeStorage.AccessTreeResult
-import org.jetbrains.kotlin.mhp.services.mhpAccessTreeStorage
+import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
+import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.test.frontend.fir.FirOutputArtifact
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirAnalysisHandler
@@ -21,7 +21,7 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
     override fun processModule(module: TestModule, info: FirOutputArtifact) {
         val part = info.partsForDependsOnModules.first()
         val session = part.session
-        val storage = session.mhpAccessTreeStorage
+        val storage = session.mhpFunctionInfoStorage
 
         val testFunction = part.firFiles.values
             .flatMap { it.declarations }
@@ -30,9 +30,9 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
             ?: return
 
         val tree = when (val result = storage.get(testFunction.symbol)) {
-            is AccessTreeResult.Found -> result.trees.full
-            is AccessTreeResult.Failed -> assertions.fail { "Access tree computation failed: ${result.exception.message}" }
-            is AccessTreeResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
+            is FunctionInfoResult.Found -> result.info.tree
+            is FunctionInfoResult.Failed -> assertions.fail { "Access tree computation failed: ${result.exception.message}" }
+            is FunctionInfoResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
         }
 
         val serializer = SExprSerializer()
@@ -45,9 +45,9 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
 
             lambdaSymbols.forEachIndexed { index, symbol ->
                 val lambdaTree = when (val result = storage.get(symbol)) {
-                    is AccessTreeResult.Found -> result.trees.full
-                    is AccessTreeResult.Failed,
-                    is AccessTreeResult.NotFound -> return@forEachIndexed
+                    is FunctionInfoResult.Found -> result.info.tree
+                    is FunctionInfoResult.Failed,
+                    is FunctionInfoResult.NotFound -> return@forEachIndexed
                 }
 
                 append("\n\n-- lambda#$index --\n")

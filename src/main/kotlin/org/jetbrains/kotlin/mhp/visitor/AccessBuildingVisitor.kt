@@ -23,8 +23,9 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.*
-import org.jetbrains.kotlin.mhp.services.MhpAccessTreeStorage.AccessTreeResult
-import org.jetbrains.kotlin.mhp.services.mhpAccessTreeStorage
+import org.jetbrains.kotlin.mhp.services.FunctionInfo
+import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
+import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
 
@@ -41,6 +42,8 @@ class AccessBuildingVisitor(
 
 
     private fun FirElement.toVisitResult(): VisitResult = accept(this@AccessBuildingVisitor, Unit)
+
+    private fun FirElement.toAccessTree(): AccessTree = toVisitResult().tree
 
     private fun FirExpression.toExpressionResult(): ExpressionResult {
         val res = toVisitResult()
@@ -226,26 +229,26 @@ class AccessBuildingVisitor(
             return VisitResult.unhandled(AccessTree.seq(callArgs.allArgTrees))
         }
 
-        val trees = getComputedOr(callee) {
+        val info = getComputedOr(callee) {
             val body = callee.fir.body
             if (body != null) analyzeFunction(callee, body)
             else {
                 messageCollector.report(
                     CompilerMessageSeverity.LOGGING, "Function ${callee.callableId} has no body, synthesizing access"
                 )
-                AccessTreeVariants.pure(callArgs.synthesizedAccess)
+                FunctionInfo.from(callArgs.synthesizedAccess)
             }
         }
 
-        if (trees == null) {
+        if (info == null) {
             messageCollector.report(
-                CompilerMessageSeverity.LOGGING, "Call to ${callee.callableId} has no tree, skipping"
+                CompilerMessageSeverity.LOGGING, "Call to ${callee.callableId} has no info, skipping"
             )
 
             return VisitResult.unhandled()
         }
 
-        val tree = trees.pruned
+        val tree = info.pruned
 
         val parameterSubstitution = getParameterSubstitution(functionCall, callArgs)
         val parametersSubstitutedTree = tree.substituteParameters(parameterSubstitution)
@@ -504,7 +507,7 @@ class AccessBuildingVisitor(
                         add(ArgumentValue.Reference(ValueSymbol.Value(it)))
                     }
                 }
-                AccessTreeVariants.pure(AccessTree.access(allValues))
+                FunctionInfo.from(AccessTree.access(allValues))
             }
         }
 
@@ -755,7 +758,7 @@ class AccessBuildingVisitor(
     private fun analyzeFunction(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): AccessTreeVariants? {
+    ): FunctionInfo? {
         val savedFile = currentFile
         if (!isSameFile(symbol)) {
             val symbolFile = symbol.moduleData.session.firProvider.getContainingFile(symbol)
@@ -764,11 +767,11 @@ class AccessBuildingVisitor(
             }
         }
 
-        val storage = context.session.mhpAccessTreeStorage
+        val storage = context.session.mhpFunctionInfoStorage
         val result = storage.computing(symbol) {
-            val tree = body.toVisitResult().tree
-            val localProperties = ScopePropertiesCollector.collect(body)
-            AccessTreeVariants(full = tree, pruned = tree.pruneFirProperties(localProperties))
+            val tree = body.toAccessTree()
+            val locals = ScopePropertiesCollector.collect(body)
+            FunctionInfo.from(tree, locals)
         }
 
         currentFile = savedFile
@@ -783,18 +786,18 @@ class AccessBuildingVisitor(
         symbol: FirFunctionSymbol<*>, body: FirBlock
     ): AccessTree? = getComputedOr(symbol) {
         analyzeFunction(symbol, body)
-    }?.full
+    }?.tree
 
     private fun getComputedOr(
         symbol: FirFunctionSymbol<*>,
-        otherwise: () -> AccessTreeVariants?,
-    ): AccessTreeVariants? {
-        val storage = context.session.mhpAccessTreeStorage
+        otherwise: () -> FunctionInfo?,
+    ): FunctionInfo? {
+        val storage = context.session.mhpFunctionInfoStorage
 
         return when (val result = storage.get(symbol)) {
-            is AccessTreeResult.Found -> result.trees
-            is AccessTreeResult.Failed -> throw result.exception
-            is AccessTreeResult.NotFound -> otherwise()
+            is FunctionInfoResult.Found -> result.info
+            is FunctionInfoResult.Failed -> throw result.exception
+            is FunctionInfoResult.NotFound -> otherwise()
         }
     }
 
