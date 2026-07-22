@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.buildconfig)
+    alias(libs.plugins.ktlint)
     `java-test-fixtures`
     `maven-publish`
 }
@@ -32,6 +33,16 @@ publishing {
 
 repositories {
     mavenCentral()
+}
+
+ktlint {
+    version.set("1.7.1")
+    enableExperimentalRules.set(true)
+    ignoreFailures.set(false)
+    verbose.set(true)
+    filter {
+        exclude("**/generated/**")
+    }
 }
 
 val testArtifacts: Configuration by configurations.creating
@@ -85,11 +96,15 @@ compileTestFixturesKotlin.compilerOptions {
     freeCompilerArgs.set(listOf("-Xcontext-parameters"))
 }
 
-fun Test.setLibraryProperty(propName: String, jarName: String) {
-    val path = testArtifacts.files
-        .find { """$jarName-\d.*""".toRegex().matches(it.name) }
-        ?.absolutePath
-        ?: return
+fun Test.setLibraryProperty(
+    propName: String,
+    jarName: String,
+) {
+    val path =
+        testArtifacts.files
+            .find { """$jarName-\d.*""".toRegex().matches(it.name) }
+            ?.absolutePath
+            ?: return
     systemProperty(propName, path)
 }
 

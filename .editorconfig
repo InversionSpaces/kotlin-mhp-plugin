@@ -1,0 +1,25 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+indent_style = space
+indent_size = 4
+continuation_indent_size = 4
+max_line_length = 120
+ktlint_code_style = ktlint_official
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+[*.md]
+trim_trailing_whitespace = false
+
+[src/main/kotlin/org/jetbrains/kotlin/mhp/analysis/{mhp,utils}.kt]
+ktlint_standard_filename = disabled
+
+[**/generated/**/*.kt]
+ktlint_standard = disabled
+ktlint_experimental = disabled

@@ -16,15 +16,14 @@ class MhpGradlePlugin : KotlinCompilerPluginSupportPlugin {
 
     override fun getCompilerPluginId(): String = "org.jetbrains.kotlin-mhp-plugin"
 
-    override fun getPluginArtifact(): SubpluginArtifact = SubpluginArtifact(
-        groupId = "org.jetbrains.kotlin.mhp",
-        artifactId = "mhp-plugin",
-        version = BuildConfig.MHP_PLUGIN_VERSION,
-    )
+    override fun getPluginArtifact(): SubpluginArtifact =
+        SubpluginArtifact(
+            groupId = "org.jetbrains.kotlin.mhp",
+            artifactId = "mhp-plugin",
+            version = BuildConfig.MHP_PLUGIN_VERSION,
+        )
 
-    override fun applyToCompilation(
-        kotlinCompilation: KotlinCompilation<*>,
-    ): Provider<List<SubpluginOption>> {
+    override fun applyToCompilation(kotlinCompilation: KotlinCompilation<*>): Provider<List<SubpluginOption>> {
         val project = kotlinCompilation.target.project
         val extension = project.extensions.getByType(MhpExtension::class.java)
         val targetName = kotlinCompilation.target.name
@@ -33,13 +32,16 @@ class MhpGradlePlugin : KotlinCompilerPluginSupportPlugin {
         return project.provider {
             val options = mutableListOf<SubpluginOption>()
             if (extension.reportDirectory.isPresent) {
-                val reportFile = extension.reportDirectory.get().asFile
-                    .resolve("$targetName-$compilationName.json")
+                val reportFile =
+                    extension.reportDirectory
+                        .get()
+                        .asFile
+                        .resolve("$targetName-$compilationName.json")
                 options.add(
                     SubpluginOption(
                         key = "reportFile",
                         value = reportFile.absolutePath,
-                    )
+                    ),
                 )
             }
             options

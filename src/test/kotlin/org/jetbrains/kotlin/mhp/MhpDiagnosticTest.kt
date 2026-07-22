@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.mhp.runners.AbstractMhpDiagnosticTest
 import org.junit.jupiter.api.Test
 
 class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
-
     @Test
     fun testAssignmentRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/assignmentRace.kt")

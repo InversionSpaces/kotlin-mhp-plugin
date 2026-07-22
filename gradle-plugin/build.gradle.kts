@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.buildconfig)
+    alias(libs.plugins.ktlint)
     `java-gradle-plugin`
     `maven-publish`
 }
@@ -16,6 +17,16 @@ buildConfig {
 repositories {
     mavenCentral()
     mavenLocal()
+}
+
+ktlint {
+    version.set("1.7.1")
+    enableExperimentalRules.set(true)
+    ignoreFailures.set(false)
+    verbose.set(true)
+    filter {
+        exclude("**/generated/**")
+    }
 }
 
 dependencies {

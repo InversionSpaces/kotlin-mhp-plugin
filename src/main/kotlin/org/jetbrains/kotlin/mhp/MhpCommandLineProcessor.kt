@@ -8,14 +8,15 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 class MhpCommandLineProcessor : CommandLineProcessor {
     override val pluginId: String = "org.jetbrains.kotlin-mhp-plugin"
 
-    override val pluginOptions: Collection<AbstractCliOption> = listOf(
-        CliOption(
-            optionName = "reportFile",
-            valueDescription = "<path>",
-            description = "Path to write the JSON diagnostic report file",
-            required = false,
-        ),
-    )
+    override val pluginOptions: Collection<AbstractCliOption> =
+        listOf(
+            CliOption(
+                optionName = "reportFile",
+                valueDescription = "<path>",
+                description = "Path to write the JSON diagnostic report file",
+                required = false,
+            ),
+        )
 
     override fun processOption(
         option: AbstractCliOption,

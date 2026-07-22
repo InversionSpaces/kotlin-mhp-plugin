@@ -1,6 +1,6 @@
 # Kotlin MHP Compiler Plugin
 
-A Kotlin K2 compiler plugin that performs static "May Happen in Parallel" (MHP) analysis on Kotlin code with coroutines. 
+A Kotlin K2 compiler plugin that performs static "May Happen in Parallel" (MHP) analysis on Kotlin code with coroutines.
 It detects potential data races where the same variable may be accessed concurrently from parallel coroutines.
 
 ## Requirements
@@ -70,8 +70,16 @@ mhp {
 
 If `reportDirectory` is not set, the plugin still runs analysis and reports warnings through the standard Kotlin compiler diagnostic system but does not produce report files.
 
+## Development
+
+Run formatting before submitting changes and use `check` for linting and tests:
+
+```bash
+./gradlew ktlintFormat
+./gradlew check
+```
+
 ## Further Reading
 
 - [Architecture](docs/architecture.md) — plugin architecture and data flow
 - [MHP Analysis](docs/mhp-analysis.md) — detailed explanation of the analysis algorithm
-

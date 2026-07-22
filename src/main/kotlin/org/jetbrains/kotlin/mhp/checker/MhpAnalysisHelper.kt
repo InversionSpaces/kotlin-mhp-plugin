@@ -43,17 +43,24 @@ object MhpAnalysisHelper {
 
         val file = context.containingFileSymbol?.fir
         val source = symbol.source
-        val locationInfo = if (file == null) null.also {
-            messageCollector.report(
-                CompilerMessageSeverity.LOGGING,
-                "Function $fqName has no containing file",
-            )
-        } else if (source == null) null.also {
-            messageCollector.report(
-                CompilerMessageSeverity.LOGGING,
-                "Function $fqName has no source",
-            )
-        } else extractLocation(file, source)
+        val locationInfo =
+            if (file == null) {
+                null.also {
+                    messageCollector.report(
+                        CompilerMessageSeverity.LOGGING,
+                        "Function $fqName has no containing file",
+                    )
+                }
+            } else if (source == null) {
+                null.also {
+                    messageCollector.report(
+                        CompilerMessageSeverity.LOGGING,
+                        "Function $fqName has no source",
+                    )
+                }
+            } else {
+                extractLocation(file, source)
+            }
 
         if (body == null) {
             collector.addFunction(
@@ -61,8 +68,8 @@ object MhpAnalysisHelper {
                     fqName = fqName,
                     location = locationInfo,
                     status = "skipped",
-                    skipReason = "no body"
-                )
+                    skipReason = "no body",
+                ),
             )
 
             return messageCollector.report(
@@ -71,31 +78,36 @@ object MhpAnalysisHelper {
             )
         }
 
-        val tree = try {
-            val visitor = AccessBuildingVisitor(context, messageCollector)
-            visitor.getAccessTree(symbol, body)
-        } catch (e: MhpAnalysisException) {
-            collector.addFunction(FunctionInfo(
-                fqName = fqName,
-                location = locationInfo,
-                status = "failed",
-                errorKey = e.key,
-                errorDetail = e.detail
-            ))
+        val tree =
+            try {
+                val visitor = AccessBuildingVisitor(context, messageCollector)
+                visitor.getAccessTree(symbol, body)
+            } catch (e: MhpAnalysisException) {
+                collector.addFunction(
+                    FunctionInfo(
+                        fqName = fqName,
+                        location = locationInfo,
+                        status = "failed",
+                        errorKey = e.key,
+                        errorDetail = e.detail,
+                    ),
+                )
 
-            reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
-            return messageCollector.report(
-                CompilerMessageSeverity.WARNING,
-                "MHP analysis failed for $fqName: ${e.message}",
-            )
-        }
+                reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
+                return messageCollector.report(
+                    CompilerMessageSeverity.WARNING,
+                    "MHP analysis failed for $fqName: ${e.message}",
+                )
+            }
 
         if (tree == null) {
-            collector.addFunction(FunctionInfo(
-                fqName = fqName,
-                location = locationInfo,
-                status = "skipped",
-                skipReason = "access tree construction returned null")
+            collector.addFunction(
+                FunctionInfo(
+                    fqName = fqName,
+                    location = locationInfo,
+                    status = "skipped",
+                    skipReason = "access tree construction returned null",
+                ),
             )
             return messageCollector.report(
                 CompilerMessageSeverity.LOGGING,
@@ -126,16 +138,18 @@ object MhpAnalysisHelper {
         )
     }
 
-    private fun filterRacePairs(state: MHPState): List<Pair<MHPAccess, MHPAccess>> {
-        return state.mhp.filter { (left, right) ->
+    private fun filterRacePairs(state: MHPState): List<Pair<MHPAccess, MHPAccess>> =
+        state.mhp.filter { (left, right) ->
             // left.scope == right.scope &&
             left.symbol == right.symbol &&
-            contextsCanRace(left.context, right.context)
+                contextsCanRace(left.context, right.context)
         }
-    }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(racePairs: List<Pair<MHPAccess, MHPAccess>>, currentFile: FirFile) {
+    private fun reportDiagnostics(
+        racePairs: List<Pair<MHPAccess, MHPAccess>>,
+        currentFile: FirFile,
+    ) {
         racePairs.forEach { (left, right) ->
             reporter.reportOn(
                 left.resolveReportingSource(currentFile).source,
@@ -152,27 +166,34 @@ object MhpAnalysisHelper {
         }
     }
 
-    private fun collectFindings(racePairs: List<Pair<MHPAccess, MHPAccess>>, currentFile: FirFile?): List<MhpFinding> {
-        return racePairs.map { (left, right) ->
-                MhpFinding(
-                    ruleId = "POSSIBLE_DATA_RACE",
-                    severity = "warning",
-                    variable = VariableInfo(
+    private fun collectFindings(
+        racePairs: List<Pair<MHPAccess, MHPAccess>>,
+        currentFile: FirFile?,
+    ): List<MhpFinding> =
+        racePairs.map { (left, right) ->
+            MhpFinding(
+                ruleId = "POSSIBLE_DATA_RACE",
+                severity = "warning",
+                variable =
+                    VariableInfo(
                         accessPath = left.symbol.render(),
                         fqNames = left.symbol.fqNames(),
                     ),
-                    first = buildAccessInfo(left, currentFile),
-                    second = buildAccessInfo(right, currentFile),
-                )
-            }
-    }
-
-    private fun buildAccessInfo(access: MHPAccess, currentFile: FirFile?): AccessInfo {
-        val location = if (currentFile != null) {
-            access.resolveReportingSource(currentFile).extractLocation()
-        } else {
-            access.trace.first().extractLocation()
+                first = buildAccessInfo(left, currentFile),
+                second = buildAccessInfo(right, currentFile),
+            )
         }
+
+    private fun buildAccessInfo(
+        access: MHPAccess,
+        currentFile: FirFile?,
+    ): AccessInfo {
+        val location =
+            if (currentFile != null) {
+                access.resolveReportingSource(currentFile).extractLocation()
+            } else {
+                access.trace.first().extractLocation()
+            }
         return AccessInfo(
             message = access.context.render(),
             location = location,
@@ -182,8 +203,7 @@ object MhpAnalysisHelper {
         )
     }
 
-    private fun ResolvedSource.extractLocation(): LocationInfo =
-        extractLocation(file, source)
+    private fun ResolvedSource.extractLocation(): LocationInfo = extractLocation(file, source)
 
     private fun extractLocation(
         file: FirFile,
@@ -201,7 +221,6 @@ object MhpAnalysisHelper {
             endColumn = endCol + 1,
         )
     }
-
 
     private fun contextsCanRace(
         left: CoroutineContext,

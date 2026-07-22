@@ -12,7 +12,10 @@ class MhpReportFlusher(
     private val reportFile: File,
     private val messageCollector: MessageCollector,
 ) : IrGenerationExtension {
-    override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+    override fun generate(
+        moduleFragment: IrModuleFragment,
+        pluginContext: IrPluginContext,
+    ) {
         try {
             val report = collector.buildReport()
             MhpReportWriter.writeReport(reportFile, report)

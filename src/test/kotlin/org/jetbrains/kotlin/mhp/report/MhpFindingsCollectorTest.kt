@@ -116,7 +116,14 @@ class MhpFindingsCollectorTest {
         collector.addFunction(FunctionInfo(fqName = "com.example.a", status = "analyzed", accessTree = "seq"))
         collector.addFunction(FunctionInfo(fqName = "com.example.b", status = "analyzed", accessTree = "branch"))
         collector.addFunction(FunctionInfo(fqName = "com.example.c", status = "skipped", skipReason = "no body"))
-        collector.addFunction(FunctionInfo(fqName = "com.example.d", status = "failed", errorKey = "RECURSIVE_FUNCTION", errorDetail = "com.example.d"))
+        collector.addFunction(
+            FunctionInfo(
+                fqName = "com.example.d",
+                status = "failed",
+                errorKey = "RECURSIVE_FUNCTION",
+                errorDetail = "com.example.d",
+            ),
+        )
         val report = collector.buildReport()
 
         assertEquals(2, report.summary.functionsAnalyzed)
@@ -181,35 +188,40 @@ class MhpFindingsCollectorTest {
         MhpFinding(
             ruleId = "POSSIBLE_DATA_RACE",
             severity = "warning",
-            variable = VariableInfo(
-                accessPath = variableName,
-                fqNames = listOf("com.example.$variableName"),
-            ),
-            first = AccessInfo(
-                message = "<current context>",
-                location = LocationInfo(
-                    file = "Test.kt",
-                    startLine = 10,
-                    startColumn = 5,
-                    endLine = 10,
-                    endColumn = 12
+            variable =
+                VariableInfo(
+                    accessPath = variableName,
+                    fqNames = listOf("com.example.$variableName"),
                 ),
-                trace = listOf(TraceEntry()),
-                scope = "defined (Test.kt:5:1)",
-                context = "<current context>",
-            ),
-            second = AccessInfo(
-                message = "<current context>",
-                location = LocationInfo(
-                    file = "Test.kt",
-                    startLine = 14,
-                    startColumn = 5,
-                    endLine = 14,
-                    endColumn = 12
+            first =
+                AccessInfo(
+                    message = "<current context>",
+                    location =
+                        LocationInfo(
+                            file = "Test.kt",
+                            startLine = 10,
+                            startColumn = 5,
+                            endLine = 10,
+                            endColumn = 12,
+                        ),
+                    trace = listOf(TraceEntry()),
+                    scope = "defined (Test.kt:5:1)",
+                    context = "<current context>",
                 ),
-                trace = listOf(TraceEntry()),
-                scope = "defined (Test.kt:5:1)",
-                context = "<current context>",
-            ),
+            second =
+                AccessInfo(
+                    message = "<current context>",
+                    location =
+                        LocationInfo(
+                            file = "Test.kt",
+                            startLine = 14,
+                            startColumn = 5,
+                            endLine = 14,
+                            endColumn = 12,
+                        ),
+                    trace = listOf(TraceEntry()),
+                    scope = "defined (Test.kt:5:1)",
+                    context = "<current context>",
+                ),
         )
 }

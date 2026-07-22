@@ -7,14 +7,10 @@ import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
-fun Pair<MHPAccess, MHPAccess>.replaceCurrentScope(
-    target: CoroutineScope
-): Pair<MHPAccess, MHPAccess> =
+fun Pair<MHPAccess, MHPAccess>.replaceCurrentScope(target: CoroutineScope): Pair<MHPAccess, MHPAccess> =
     first.replaceCurrentScope(target) to second.replaceCurrentScope(target)
 
-fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(
-    target: CoroutineContext
-): Pair<MHPAccess, MHPAccess> =
+fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(target: CoroutineContext): Pair<MHPAccess, MHPAccess> =
     first.replaceCurrentContext(target) to second.replaceCurrentContext(target)
 
 fun Pair<MHPAccess, MHPAccess>.withInliningSources(
@@ -26,14 +22,13 @@ fun Pair<MHPAccess, MHPAccess>.withInliningSources(
 fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
     flatMapTo(mutableSetOf()) { a -> other.map { b -> a to b } }
 
-fun Iterable<MHPState>.foldM(
-    combine: (MHPState, MHPState) -> MHPState,
-): MHPState = fold(empty, combine)
+fun Iterable<MHPState>.foldM(combine: (MHPState, MHPState) -> MHPState): MHPState = fold(empty, combine)
 
-fun ValueSymbol.toMHPAccess(): MHPAccess? = when (this) {
-    is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(this)
-    is ValueSymbol.Receiver, is ValueSymbol.ClassRef, is ValueSymbol.ClassThis -> null
-}
+fun ValueSymbol.toMHPAccess(): MHPAccess? =
+    when (this) {
+        is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(this)
+        is ValueSymbol.Receiver, is ValueSymbol.ClassRef, is ValueSymbol.ClassThis -> null
+    }
 
 fun ArgumentValue.toMHPAccess(): MHPAccess? {
     val param = this as? ArgumentValue.Reference ?: return null

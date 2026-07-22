@@ -16,44 +16,56 @@ import org.jetbrains.kotlin.test.services.TestServices
 import java.io.File
 
 @OptIn(DirectDeclarationsAccess::class)
-class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(testServices) {
-
-    override fun processModule(module: TestModule, info: FirOutputArtifact) {
+class AccessTreeDumpHandler(
+    testServices: TestServices,
+) : FirAnalysisHandler(testServices) {
+    override fun processModule(
+        module: TestModule,
+        info: FirOutputArtifact,
+    ) {
         val part = info.partsForDependsOnModules.first()
         val session = part.session
         val storage = session.mhpFunctionInfoStorage
 
-        val testFunction = part.firFiles.values
-            .flatMap { it.declarations }
-            .filterIsInstance<FirSimpleFunction>()
-            .find { it.name == Name.identifier("test") }
-            ?: return
+        val testFunction =
+            part.firFiles.values
+                .flatMap { it.declarations }
+                .filterIsInstance<FirSimpleFunction>()
+                .find { it.name == Name.identifier("test") }
+                ?: return
 
-        val tree = when (val result = storage.get(testFunction.symbol)) {
-            is FunctionInfoResult.Found -> result.info.tree
-            is FunctionInfoResult.Failed -> assertions.fail { "Access tree computation failed: ${result.exception.message}" }
-            is FunctionInfoResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
-        }
+        val tree =
+            when (val result = storage.get(testFunction.symbol)) {
+                is FunctionInfoResult.Found -> result.info.tree
+                is FunctionInfoResult.Failed ->
+                    assertions.fail {
+                        "Access tree computation failed: ${result.exception.message}"
+                    }
+                is FunctionInfoResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
+            }
 
         val serializer = SExprSerializer()
 
-        val output = buildString {
-            append(serializer.serialize(tree))
+        val output =
+            buildString {
+                append(serializer.serialize(tree))
 
-            val body = testFunction.body ?: return@buildString
-            val lambdaSymbols = LambdaCollector.collect(body)
+                val body = testFunction.body ?: return@buildString
+                val lambdaSymbols = LambdaCollector.collect(body)
 
-            lambdaSymbols.forEachIndexed { index, symbol ->
-                val lambdaTree = when (val result = storage.get(symbol)) {
-                    is FunctionInfoResult.Found -> result.info.tree
-                    is FunctionInfoResult.Failed,
-                    is FunctionInfoResult.NotFound -> return@forEachIndexed
+                lambdaSymbols.forEachIndexed { index, symbol ->
+                    val lambdaTree =
+                        when (val result = storage.get(symbol)) {
+                            is FunctionInfoResult.Found -> result.info.tree
+                            is FunctionInfoResult.Failed,
+                            is FunctionInfoResult.NotFound,
+                            -> return@forEachIndexed
+                        }
+
+                    append("\n\n-- lambda#$index --\n")
+                    append(serializer.serialize(lambdaTree))
                 }
-
-                append("\n\n-- lambda#$index --\n")
-                append(serializer.serialize(lambdaTree))
             }
-        }
 
         val testDataFile = module.files.first().originalFile
         val expectedFile = File(testDataFile.parentFile, "${testDataFile.nameWithoutExtension}.txt")
@@ -66,7 +78,10 @@ class AccessTreeDumpHandler(testServices: TestServices) : FirAnalysisHandler(tes
     private class LambdaCollector private constructor() : FirVisitor<Unit, Unit>() {
         private val symbols = mutableListOf<FirAnonymousFunctionSymbol>()
 
-        override fun visitElement(element: FirElement, data: Unit) {
+        override fun visitElement(
+            element: FirElement,
+            data: Unit,
+        ) {
             element.acceptChildren(this, data)
         }
 

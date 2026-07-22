@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.mhp.runners.AbstractAccessTreeTest
 import org.junit.jupiter.api.Test
 
 class AccessTreeTest : AbstractAccessTreeTest() {
-
     // basic
 
     @Test

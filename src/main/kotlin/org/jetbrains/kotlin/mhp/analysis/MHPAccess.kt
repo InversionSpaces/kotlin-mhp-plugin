@@ -16,12 +16,10 @@ data class MHPAccess(
     var reportingSource: ResolvedSource? = null
         private set
 
-    private fun setReportingSource(source: ResolvedSource?): MHPAccess =
-        this.also { it.reportingSource = source }
+    private fun setReportingSource(source: ResolvedSource?): MHPAccess = this.also { it.reportingSource = source }
 
-    private fun preservingReportingSource(
-        f: MHPAccess.() -> MHPAccess
-    ): MHPAccess = f().setReportingSource(reportingSource)
+    private fun preservingReportingSource(f: MHPAccess.() -> MHPAccess): MHPAccess =
+        f().setReportingSource(reportingSource)
 
     fun render(): String {
         val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
@@ -30,10 +28,11 @@ data class MHPAccess(
         return "$base [$traceStr]"
     }
 
-    fun isInScope(id: ScopeId) = when (scope) {
-        is CoroutineScope.Defined -> scope.id == id
-        else -> false
-    }
+    fun isInScope(id: ScopeId) =
+        when (scope) {
+            is CoroutineScope.Defined -> scope.id == id
+            else -> false
+        }
 
     fun replaceCurrentScope(target: CoroutineScope): MHPAccess {
         if (scope != CoroutineScope.Current) return this
@@ -47,13 +46,16 @@ data class MHPAccess(
         return preservingReportingSource { copy(context = target) }
     }
 
-    fun withInliningSources(sources: Map<ValueSymbol, ResolvedSource>, defaultSource: ResolvedSource): MHPAccess {
+    fun withInliningSources(
+        sources: Map<ValueSymbol, ResolvedSource>,
+        defaultSource: ResolvedSource,
+    ): MHPAccess {
         var current: ValueSymbol = symbol
         while (true) {
             val source = sources[current]
             if (source != null) {
                 return copy(
-                    trace = listOf(source) + trace
+                    trace = listOf(source) + trace,
                 ).setReportingSource(source)
             }
             if (current is ValueSymbol.Property && current.root != null) {
@@ -76,7 +78,6 @@ data class MHPAccess(
     }
 
     companion object {
-        fun current(symbol: ValueSymbol) =
-            MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)
+        fun current(symbol: ValueSymbol) = MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)
     }
 }

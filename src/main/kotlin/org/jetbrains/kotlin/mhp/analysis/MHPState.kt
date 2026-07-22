@@ -11,7 +11,8 @@ class MHPState(
     val par: Set<MHPAccess> = emptySet(),
     val mhp: Set<Pair<MHPAccess, MHPAccess>> = emptySet(),
 ) {
-    fun render(): String = """
+    fun render(): String =
+        """
         acs: [
         ${acs.joinToString("\n") { it.render() }}
         ]
@@ -21,7 +22,7 @@ class MHPState(
         mhp: [
         ${mhp.joinToString("\n") { "${it.first.render()} | ${it.second.render()}" }}
         ]
-    """.trimIndent()
+        """.trimIndent()
 
     fun seq(next: MHPState): MHPState {
         val newAcs = acs + next.acs
@@ -66,7 +67,10 @@ class MHPState(
         return MHPState(newAcs, newPar, newMhp)
     }
 
-    fun withInliningSources(sources: Map<ValueSymbol, ResolvedSource>, defaultSource: ResolvedSource): MHPState {
+    fun withInliningSources(
+        sources: Map<ValueSymbol, ResolvedSource>,
+        defaultSource: ResolvedSource,
+    ): MHPState {
         val newAcs = acs.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
         val newPar = par.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
         val newMhp = mhp.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }

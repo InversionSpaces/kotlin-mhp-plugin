@@ -10,23 +10,23 @@ class Substitution(
     val receiverParams: Map<FirReceiverParameterSymbol, ArgumentValue>,
     val classThisParams: Map<FirClassLikeSymbol<*>, ArgumentValue> = emptyMap(),
 ) {
-    fun get(symbol: ValueSymbol): ArgumentValue? = when (symbol) {
-        is ValueSymbol.Value -> valueParams[symbol.symbol]
-        is ValueSymbol.Receiver -> receiverParams[symbol.symbol]
-        is ValueSymbol.Property -> {
-            val root = symbol.root ?: return null
-            val rootSub = get(root) ?: return null
-            val rootSubRef = rootSub as? ArgumentValue.Reference ?: return null
-            val prop = ValueSymbol.Property(rootSubRef.symbol, symbol.symbol)
+    fun get(symbol: ValueSymbol): ArgumentValue? =
+        when (symbol) {
+            is ValueSymbol.Value -> valueParams[symbol.symbol]
+            is ValueSymbol.Receiver -> receiverParams[symbol.symbol]
+            is ValueSymbol.Property -> {
+                val root = symbol.root ?: return null
+                val rootSub = get(root) ?: return null
+                val rootSubRef = rootSub as? ArgumentValue.Reference ?: return null
+                val prop = ValueSymbol.Property(rootSubRef.symbol, symbol.symbol)
 
-            ArgumentValue.Reference(prop)
+                ArgumentValue.Reference(prop)
+            }
+            is ValueSymbol.ClassRef -> null
+            is ValueSymbol.ClassThis -> classThisParams[symbol.symbol]
         }
-        is ValueSymbol.ClassRef -> null
-        is ValueSymbol.ClassThis -> classThisParams[symbol.symbol]
-    }
 
-    fun substitute(arg: ArgumentValue): ArgumentValue =
-        (arg as? ArgumentValue.Reference)?.let { get(it.symbol) } ?: arg
+    fun substitute(arg: ArgumentValue): ArgumentValue = (arg as? ArgumentValue.Reference)?.let { get(it.symbol) } ?: arg
 
     fun substituteOrNull(scope: CoroutineScope): CoroutineScope? {
         val paramScope = scope as? CoroutineScope.Reference ?: return null
@@ -63,7 +63,10 @@ class Substitution(
             private val receiverParams = mutableMapOf<FirReceiverParameterSymbol, ArgumentValue>()
             private val classThisParams = mutableMapOf<FirClassLikeSymbol<*>, ArgumentValue>()
 
-            fun put(symbol: ValueSymbol, value: ArgumentValue) = when (symbol) {
+            fun put(
+                symbol: ValueSymbol,
+                value: ArgumentValue,
+            ) = when (symbol) {
                 is ValueSymbol.Value -> valueParams[symbol.symbol] = value
                 is ValueSymbol.Receiver -> receiverParams[symbol.symbol] = value
                 is ValueSymbol.ClassThis -> classThisParams[symbol.symbol] = value
@@ -80,11 +83,11 @@ class Substitution(
             fun build() = Substitution(valueParams, receiverParams, classThisParams)
         }
 
-        fun Substitution.update(
-            block: Builder.() -> Unit,
-        ): Substitution = Builder().apply {
-            putAll(this@update)
-            block()
-        }.build()
+        fun Substitution.update(block: Builder.() -> Unit): Substitution =
+            Builder()
+                .apply {
+                    putAll(this@update)
+                    block()
+                }.build()
     }
 }

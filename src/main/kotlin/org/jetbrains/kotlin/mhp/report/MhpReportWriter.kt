@@ -3,7 +3,10 @@ package org.jetbrains.kotlin.mhp.report
 import java.io.File
 
 object MhpReportWriter {
-    fun writeReport(file: File, report: MhpReport) {
+    fun writeReport(
+        file: File,
+        report: MhpReport,
+    ) {
         file.parentFile?.mkdirs()
         file.writeText(report.toJson())
     }
@@ -98,7 +101,10 @@ private fun JsonBuilder.write(summary: MhpSummary) {
     "functionsFailed" int summary.functionsFailed
 }
 
-private class JsonBuilder(private val sb: StringBuilder, private var indent: Int) {
+private class JsonBuilder(
+    private val sb: StringBuilder,
+    private var indent: Int,
+) {
     private var needsComma = false
 
     private fun comma() {
@@ -110,12 +116,21 @@ private class JsonBuilder(private val sb: StringBuilder, private var indent: Int
 
     infix fun String.string(value: String) {
         comma()
-        sb.append("\"").append(escapeJson(this)).append("\": \"").append(escapeJson(value)).append("\"")
+        sb
+            .append("\"")
+            .append(escapeJson(this))
+            .append("\": \"")
+            .append(escapeJson(value))
+            .append("\"")
     }
 
     infix fun String.int(value: Int) {
         comma()
-        sb.append("\"").append(escapeJson(this)).append("\": ").append(value)
+        sb
+            .append("\"")
+            .append(escapeJson(this))
+            .append("\": ")
+            .append(value)
     }
 
     infix fun String.obj(block: JsonBuilder.() -> Unit) {
@@ -145,7 +160,10 @@ private class JsonBuilder(private val sb: StringBuilder, private var indent: Int
     }
 }
 
-private class JsonArrayBuilder(private val sb: StringBuilder, private var indent: Int) {
+private class JsonArrayBuilder(
+    private val sb: StringBuilder,
+    private var indent: Int,
+) {
     private var needsComma = false
 
     private fun comma() {
@@ -161,7 +179,11 @@ private class JsonArrayBuilder(private val sb: StringBuilder, private var indent
     }
 }
 
-private fun writeObject(sb: StringBuilder, parentIndent: Int, block: JsonBuilder.() -> Unit) {
+private fun writeObject(
+    sb: StringBuilder,
+    parentIndent: Int,
+    block: JsonBuilder.() -> Unit,
+) {
     sb.append("{")
     val builder = JsonBuilder(sb, parentIndent + 1)
     builder.block()
@@ -170,7 +192,11 @@ private fun writeObject(sb: StringBuilder, parentIndent: Int, block: JsonBuilder
     sb.append("}")
 }
 
-private fun writeArray(sb: StringBuilder, parentIndent: Int, block: JsonArrayBuilder.() -> Unit) {
+private fun writeArray(
+    sb: StringBuilder,
+    parentIndent: Int,
+    block: JsonArrayBuilder.() -> Unit,
+) {
     sb.append("[")
     val builder = JsonArrayBuilder(sb, parentIndent + 1)
     builder.block()
@@ -186,22 +212,24 @@ private fun jsonObject(block: JsonBuilder.() -> Unit): String {
     return sb.toString()
 }
 
-private fun escapeJson(value: String): String = buildString(value.length) {
-    for (ch in value) {
-        when (ch) {
-            '"' -> append("\\\"")
-            '\\' -> append("\\\\")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            '\b' -> append("\\b")
-            '\u000C' -> append("\\f")
-            else -> if (ch.code < 0x20) {
-                append("\\u")
-                append(ch.code.toString(16).padStart(4, '0'))
-            } else {
-                append(ch)
+private fun escapeJson(value: String): String =
+    buildString(value.length) {
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                else ->
+                    if (ch.code < 0x20) {
+                        append("\\u")
+                        append(ch.code.toString(16).padStart(4, '0'))
+                    } else {
+                        append(ch)
+                    }
             }
         }
     }
-}

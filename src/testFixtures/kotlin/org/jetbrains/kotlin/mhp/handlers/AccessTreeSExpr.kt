@@ -13,10 +13,12 @@ class SExprSerializer {
     private val scopeNames: MutableMap<ScopeId, String> = mutableMapOf()
     private var scopeCounter: Int = 0
 
-    fun serialize(tree: AccessTree): String =
-        serializeNode(tree, indent = 0)
+    fun serialize(tree: AccessTree): String = serializeNode(tree, indent = 0)
 
-    private fun serializeNode(tree: AccessTree, indent: Int): String {
+    private fun serializeNode(
+        tree: AccessTree,
+        indent: Int,
+    ): String {
         val prefix = "  ".repeat(indent)
         return when (tree) {
             is AccessTree.Empty -> "$prefix(empty)"
@@ -66,51 +68,64 @@ class SExprSerializer {
         }
     }
 
-    private fun serializeBranching(tree: AccessTree, tag: String, indent: Int): String {
+    private fun serializeBranching(
+        tree: AccessTree,
+        tag: String,
+        indent: Int,
+    ): String {
         val prefix = "  ".repeat(indent)
         val childrenStr = tree.children.joinToString("\n") { serializeNode(it, indent + 1) }
         return "$prefix($tag\n$childrenStr\n$prefix)"
     }
 
-    private fun serializeWrapping(tree: AccessTree, header: String, indent: Int): String {
+    private fun serializeWrapping(
+        tree: AccessTree,
+        header: String,
+        indent: Int,
+    ): String {
         val prefix = "  ".repeat(indent)
         val child = tree.children.single()
         val childStr = serializeNode(child, indent + 1)
         return "$prefix($header\n$childStr\n$prefix)"
     }
 
-    private fun scopeName(id: ScopeId): String =
-        scopeNames.getOrPut(id) { "scope-${scopeCounter++}" }
+    private fun scopeName(id: ScopeId): String = scopeNames.getOrPut(id) { "scope-${scopeCounter++}" }
 
-    private fun serializeValueSymbol(vs: ValueSymbol): String = when (vs) {
-        is ValueSymbol.Value -> vs.symbol.name.asString()
-        is ValueSymbol.Receiver -> "<receiver>"
-        is ValueSymbol.Property -> {
-            val rootStr = vs.root?.let { serializeValueSymbol(it) + "." } ?: ""
-            rootStr + vs.symbol.name.asString()
+    private fun serializeValueSymbol(vs: ValueSymbol): String =
+        when (vs) {
+            is ValueSymbol.Value -> vs.symbol.name.asString()
+            is ValueSymbol.Receiver -> "<receiver>"
+            is ValueSymbol.Property -> {
+                val rootStr = vs.root?.let { serializeValueSymbol(it) + "." } ?: ""
+                rootStr + vs.symbol.name.asString()
+            }
+            is ValueSymbol.ClassRef ->
+                vs.symbol.classId.shortClassName
+                    .asString()
+            is ValueSymbol.ClassThis -> "this@${vs.symbol.classId.shortClassName.asString()}"
         }
-        is ValueSymbol.ClassRef -> vs.symbol.classId.shortClassName.asString()
-        is ValueSymbol.ClassThis -> "this@${vs.symbol.classId.shortClassName.asString()}"
-    }
 
-    private fun serializeScope(scope: CoroutineScope): String = when (scope) {
-        is CoroutineScope.Current -> "current"
-        is CoroutineScope.Defined -> scopeName(scope.id)
-        is CoroutineScope.Reference -> "param:${serializeValueSymbol(scope.symbol)}"
-        is CoroutineScope.Unknown -> "unknown-scope"
-    }
+    private fun serializeScope(scope: CoroutineScope): String =
+        when (scope) {
+            is CoroutineScope.Current -> "current"
+            is CoroutineScope.Defined -> scopeName(scope.id)
+            is CoroutineScope.Reference -> "param:${serializeValueSymbol(scope.symbol)}"
+            is CoroutineScope.Unknown -> "unknown-scope"
+        }
 
-    private fun serializeContext(ctx: CoroutineContext): String = when (ctx) {
-        is CoroutineContext.Current -> "current-context"
-        is CoroutineContext.Reference -> serializeValueSymbol(ctx.symbol)
-        is CoroutineContext.Unknown -> "unknown-context"
-    }
+    private fun serializeContext(ctx: CoroutineContext): String =
+        when (ctx) {
+            is CoroutineContext.Current -> "current-context"
+            is CoroutineContext.Reference -> serializeValueSymbol(ctx.symbol)
+            is CoroutineContext.Unknown -> "unknown-context"
+        }
 
-    private fun serializeArg(arg: ArgumentValue): String = when (arg) {
-        is ArgumentValue.Reference -> serializeValueSymbol(arg.symbol)
-        is ArgumentValue.Scope -> scopeName(arg.scope)
-        is ArgumentValue.Tree -> serialize(arg.tree)
-        is ArgumentValue.Irrelevant -> "*"
-        is ArgumentValue.Unhandled -> "?"
-    }
+    private fun serializeArg(arg: ArgumentValue): String =
+        when (arg) {
+            is ArgumentValue.Reference -> serializeValueSymbol(arg.symbol)
+            is ArgumentValue.Scope -> scopeName(arg.scope)
+            is ArgumentValue.Tree -> serialize(arg.tree)
+            is ArgumentValue.Irrelevant -> "*"
+            is ArgumentValue.Unhandled -> "?"
+        }
 }

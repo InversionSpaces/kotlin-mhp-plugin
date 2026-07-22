@@ -4,8 +4,7 @@ data class ScopeId(
     val defLoc: Location,
     val child: ScopeId? = null,
 ) {
-    fun prepend(loc: Location): ScopeId =
-        ScopeId(loc, child = this)
+    fun prepend(loc: Location): ScopeId = ScopeId(loc, child = this)
 
     fun render(): String {
         val builder = StringBuilder()

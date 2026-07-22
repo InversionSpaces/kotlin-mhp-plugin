@@ -15,7 +15,10 @@ class MhpFindingsCollector {
     private var functionsFailed = 0
 
     @Synchronized
-    fun addWarning(key: String, detail: String) {
+    fun addWarning(
+        key: String,
+        detail: String,
+    ) {
         warnings.add(MhpWarning(key = key, detail = detail))
     }
 
@@ -37,13 +40,14 @@ class MhpFindingsCollector {
             analysisTimestamp = timestamp,
             functions = functions.toList(),
             warnings = warnings.toList(),
-            summary = MhpSummary(
-                totalFindings = functions.sumOf { it.findings.size },
-                totalWarnings = warnings.size,
-                functionsAnalyzed = functionsAnalyzed,
-                functionsSkipped = functionsSkipped,
-                functionsFailed = functionsFailed,
-            ),
+            summary =
+                MhpSummary(
+                    totalFindings = functions.sumOf { it.findings.size },
+                    totalWarnings = warnings.size,
+                    functionsAnalyzed = functionsAnalyzed,
+                    functionsSkipped = functionsSkipped,
+                    functionsFailed = functionsFailed,
+                ),
         )
     }
 }

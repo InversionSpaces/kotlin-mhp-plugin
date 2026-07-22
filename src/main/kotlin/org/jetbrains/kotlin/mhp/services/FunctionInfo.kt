@@ -11,7 +11,10 @@ class FunctionInfo(
     val state: MHPState,
 ) {
     companion object {
-        fun from(tree: AccessTree, locals: Set<FirPropertySymbol> = emptySet()): FunctionInfo {
+        fun from(
+            tree: AccessTree,
+            locals: Set<FirPropertySymbol> = emptySet(),
+        ): FunctionInfo {
             val pruned = tree.pruneFirProperties(locals)
             val state = pruned.mhpAnalyze()
             return FunctionInfo(tree, pruned, state)

@@ -7,7 +7,9 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 sealed interface VisitResult {
     val tree: AccessTree
 
-    data class StatementResult(override val tree: AccessTree) : VisitResult
+    data class StatementResult(
+        override val tree: AccessTree,
+    ) : VisitResult
 
     data class ExpressionResult(
         override val tree: AccessTree,
@@ -24,7 +26,10 @@ sealed interface VisitResult {
 
         fun expression(value: ArgumentValue): ExpressionResult = ExpressionResult(AccessTree.Empty, value)
 
-        fun expression(tree: AccessTree, value: ArgumentValue): ExpressionResult = ExpressionResult(tree, value)
+        fun expression(
+            tree: AccessTree,
+            value: ArgumentValue,
+        ): ExpressionResult = ExpressionResult(tree, value)
 
         fun irrelevant(): ExpressionResult = ExpressionResult(AccessTree.Empty, ArgumentValue.Irrelevant)
 

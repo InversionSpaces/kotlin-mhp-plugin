@@ -12,30 +12,48 @@ import org.jetbrains.kotlin.fir.visitors.FirVisitor
 class ScopePropertiesCollector private constructor() : FirVisitor<Unit, Unit>() {
     private val properties = mutableSetOf<FirPropertySymbol>()
 
-    override fun visitElement(element: FirElement, data: Unit) {
+    override fun visitElement(
+        element: FirElement,
+        data: Unit,
+    ) {
         element.acceptChildren(this, data)
     }
 
-    override fun visitProperty(property: FirProperty, data: Unit) {
+    override fun visitProperty(
+        property: FirProperty,
+        data: Unit,
+    ) {
         if (property.symbol.isLocal && !property.name.isSpecial) {
             properties.add(property.symbol)
         }
         property.acceptChildren(this, data)
     }
 
-    override fun visitAnonymousFunction(anonymousFunction: FirAnonymousFunction, data: Unit) {
+    override fun visitAnonymousFunction(
+        anonymousFunction: FirAnonymousFunction,
+        data: Unit,
+    ) {
         // Don't descend into lambda bodies — their properties belong to the lambda's scope
     }
 
-    override fun visitWhileLoop(whileLoop: FirWhileLoop, data: Unit) {
+    override fun visitWhileLoop(
+        whileLoop: FirWhileLoop,
+        data: Unit,
+    ) {
         // Don't descend into loop bodies — their properties belong to the loop's scope
     }
 
-    override fun visitDoWhileLoop(doWhileLoop: FirDoWhileLoop, data: Unit) {
+    override fun visitDoWhileLoop(
+        doWhileLoop: FirDoWhileLoop,
+        data: Unit,
+    ) {
         // Don't descend into loop bodies — their properties belong to the loop's scope
     }
 
-    override fun visitWhenExpression(whenExpression: FirWhenExpression, data: Unit) {
+    override fun visitWhenExpression(
+        whenExpression: FirWhenExpression,
+        data: Unit,
+    ) {
         // Don't descend into when/if branches — their properties belong to the branch's scope
     }
 

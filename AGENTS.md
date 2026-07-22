@@ -305,3 +305,4 @@ Register via `META-INF/services/org.jetbrains.kotlin.compiler.plugin.CompilerPlu
 2. **Experimental features** — context parameters via `-Xcontext-parameters`
 3. **Use IntelliJ MCP** — prefer IntelliJ MCP server when available for running tests, debugging, refactoring
 4. **Test working directory** — tests run with `workingDir = rootDir`; test data paths are relative to project root
+5. **Never read JAR contents** — use source checkouts and IntelliJ MCP for API lookups. If reading a JAR seems necessary, stop and ask the user what to do.
