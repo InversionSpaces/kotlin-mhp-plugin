@@ -11,19 +11,6 @@ class MHPState(
     val par: Set<MHPAccess> = emptySet(),
     val mhp: Set<Pair<MHPAccess, MHPAccess>> = emptySet(),
 ) {
-    fun render(): String =
-        """
-        acs: [
-        ${acs.joinToString("\n") { it.render() }}
-        ]
-        par: [
-        ${par.joinToString("\n") { it.render() }}
-        ]
-        mhp: [
-        ${mhp.joinToString("\n") { "${it.first.render()} | ${it.second.render()}" }}
-        ]
-        """.trimIndent()
-
     fun seq(next: MHPState): MHPState {
         val newAcs = acs + next.acs
         val newPar = par + next.par

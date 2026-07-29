@@ -5,11 +5,6 @@ class MhpAnalysisException(
     val detail: String = "",
 ) : IllegalStateException(if (detail.isEmpty()) key else "$key: $detail")
 
-fun mhpError(
-    key: String,
-    detail: String = "",
-): Nothing = throw MhpAnalysisException(key, detail)
-
 fun <T : Any> mhpRequireNotNull(
     value: T?,
     key: String,

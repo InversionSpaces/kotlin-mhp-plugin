@@ -3,34 +3,22 @@ package org.jetbrains.kotlin.mhp.models
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 
 sealed interface ArgumentValue {
-    val isTree: Boolean
-
     class Reference(
         val symbol: ValueSymbol,
-    ) : ArgumentValue {
-        override val isTree: Boolean get() = false
-    }
+    ) : ArgumentValue
 
     class Scope(
         val scope: ScopeId,
-    ) : ArgumentValue {
-        override val isTree: Boolean get() = false
-    }
+    ) : ArgumentValue
 
     class Tree(
         val tree: AccessTree,
         val args: List<ValueSymbol>,
-    ) : ArgumentValue {
-        override val isTree: Boolean get() = true
-    }
+    ) : ArgumentValue
 
-    object Irrelevant : ArgumentValue {
-        override val isTree: Boolean get() = false
-    }
+    object Irrelevant : ArgumentValue
 
-    object Unhandled : ArgumentValue {
-        override val isTree: Boolean get() = false
-    }
+    object Unhandled : ArgumentValue
 
     fun render(): String =
         when (this) {

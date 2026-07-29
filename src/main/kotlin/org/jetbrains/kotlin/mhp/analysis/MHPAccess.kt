@@ -16,13 +16,6 @@ data class MHPAccess(
     var reportingSource: ResolvedSource? = null
         private set
 
-    fun render(): String {
-        val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
-        if (trace.isEmpty()) return base
-        val traceStr = trace.joinToString(" <- ") { it.source.toString() }
-        return "$base [$traceStr]"
-    }
-
     fun isInScope(id: ScopeId) =
         when (scope) {
             is CoroutineScope.Defined -> scope.id == id

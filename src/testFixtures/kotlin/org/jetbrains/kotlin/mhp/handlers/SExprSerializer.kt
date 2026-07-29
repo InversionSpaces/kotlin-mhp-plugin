@@ -8,8 +8,6 @@ import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ScopeId
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
-fun AccessTree.toSExpr(): String = SExprSerializer().serialize(this)
-
 class SExprSerializer {
     private val scopeNames: MutableMap<ScopeId, String> = mutableMapOf()
     private var scopeCounter: Int = 0
