@@ -68,12 +68,12 @@ import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.models.buildArgumentMapping
 import org.jetbrains.kotlin.mhp.services.FunctionInfo
 import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
 import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
+import org.jetbrains.kotlin.mhp.models.buildArgumentMapping as buildCallArgumentMapping
 
 class AccessBuildingVisitor(
     private val context: CheckerContext,
@@ -81,7 +81,7 @@ class AccessBuildingVisitor(
 ) : FirVisitor<VisitResult, Unit>() {
     data class FunctionAccessTree(
         val tree: AccessTree,
-        val checkRecursion: Boolean,
+        val isSynthetic: Boolean,
     )
 
     @OptIn(SymbolInternals::class)
@@ -282,7 +282,7 @@ class AccessBuildingVisitor(
             return VisitResult.unhandled(AccessTree.seq(callArgs.allArgTrees))
         }
 
-        val arguments = getArgumentMapping(functionCall, callArgs)
+        val arguments = buildArgumentMapping(functionCall, callArgs)
         val callTree = AccessTree.call(callee, arguments, functionCall.getSourceLocation())
         val source = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
         val callSource = ResolvedSource(source, currentFile)
@@ -676,7 +676,7 @@ class AccessBuildingVisitor(
         return VisitedCallArguments(argResults, extensionResult, dispatchResult, currentFile)
     }
 
-    private fun getArgumentMapping(
+    private fun buildArgumentMapping(
         call: FirFunctionCall,
         callArgs: VisitedCallArguments,
     ): CallArgumentMapping {
@@ -686,25 +686,18 @@ class AccessBuildingVisitor(
                 "NO_RESOLVED_CALLEE",
             )
 
-        val receivers = buildReceiverArguments(callee, callArgs.dispatchValue, callArgs.extensionValue)
+        val mapping =
+            mhpRequireNotNull(
+                call.resolvedArgumentMapping,
+                "NO_RESOLVED_ARGUMENT_MAPPING",
+            )
 
-        val valueParams =
-            buildMap {
-                val mapping =
-                    mhpRequireNotNull(
-                        call.resolvedArgumentMapping,
-                        "NO_RESOLVED_ARGUMENT_MAPPING",
-                    )
-
-                mapping.forEach { (arg, param) ->
-                    val value = callArgs.argsMap[arg] ?: ArgumentValue.Unhandled
-                    put(param.symbol, value)
-                }
+        return buildCallArgumentMapping {
+            buildReceiverArgumentsImpl(callee, callArgs.dispatchValue, callArgs.extensionValue)
+            mapping.forEach { (arg, param) ->
+                val value = callArgs.argsMap[arg] ?: ArgumentValue.Unhandled
+                put(param.symbol, value)
             }
-
-        return buildArgumentMapping {
-            putAll(receivers)
-            valueParams.forEach { (symbol, value) -> put(symbol, value) }
         }
     }
 
@@ -712,39 +705,37 @@ class AccessBuildingVisitor(
         callee: FirFunctionSymbol<*>,
         dispatchValue: ArgumentValue?,
         extensionValue: ArgumentValue?,
-    ): CallArgumentMapping {
-        val receiverParams =
-            buildMap {
-                extensionValue?.let {
-                    val receiverSymbol =
-                        mhpRequireNotNull(
-                            callee.receiverParameterSymbol,
-                            "NO_RECEIVER_PARAMETER",
-                        ) { callee.callableId.toString() }
-                    put(receiverSymbol, it)
-                }
-            }
+    ): CallArgumentMapping =
+        buildCallArgumentMapping {
+            buildReceiverArgumentsImpl(callee, dispatchValue, extensionValue)
+        }
 
-        val classThisParams =
-            buildMap {
-                dispatchValue?.let {
-                    val classTag =
-                        mhpRequireNotNull(
-                            callee.containingClassLookupTag(),
-                            "NO_CONTAINING_CLASS",
-                        ) { callee.callableId.toString() }
-                    val classSymbol =
-                        mhpRequireNotNull(
-                            classTag.toClassLikeSymbol(context.session),
-                            "UNRESOLVED_CLASS_SYMBOL",
-                        ) { callee.callableId.toString() }
-                    put(classSymbol, it)
-                }
-            }
+    private fun CallArgumentMapping.Builder.buildReceiverArgumentsImpl(
+        callee: FirFunctionSymbol<*>,
+        dispatchValue: ArgumentValue?,
+        extensionValue: ArgumentValue?,
+    ) {
+        extensionValue?.let {
+            val receiverSymbol =
+                mhpRequireNotNull(
+                    callee.receiverParameterSymbol,
+                    "NO_RECEIVER_PARAMETER",
+                ) { callee.callableId.toString() }
+            put(receiverSymbol, it)
+        }
 
-        return buildArgumentMapping {
-            receiverParams.forEach { (symbol, value) -> put(symbol, value) }
-            classThisParams.forEach { (symbol, value) -> put(symbol, value) }
+        dispatchValue?.let {
+            val classTag =
+                mhpRequireNotNull(
+                    callee.containingClassLookupTag(),
+                    "NO_CONTAINING_CLASS",
+                ) { callee.callableId.toString() }
+            val classSymbol =
+                mhpRequireNotNull(
+                    classTag.toClassLikeSymbol(context.session),
+                    "UNRESOLVED_CLASS_SYMBOL",
+                ) { callee.callableId.toString() }
+            put(classSymbol, it)
         }
     }
 
@@ -821,7 +812,7 @@ class AccessBuildingVisitor(
 
         return FunctionAccessTree(
             tree = info.pruned,
-            checkRecursion = !info.isSynthetic,
+            isSynthetic = info.isSynthetic,
         )
     }
 

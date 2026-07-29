@@ -42,7 +42,7 @@ class MhpAnalysisVisitor(
                 symbol = call.symbol,
                 arguments = call.arguments,
                 location = call.location,
-                checkRecursion = callee.checkRecursion,
+                isSynthetic = callee.isSynthetic,
             )
 
         return visit(callee.tree, callScope)

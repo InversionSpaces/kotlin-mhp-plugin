@@ -51,9 +51,10 @@ class AnalysisScope private constructor(
                     is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
                     is ArgumentValue.Scope -> CoroutineScope.Defined(value.scope)
                     is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Tree,
                     is ArgumentValue.Unhandled,
                     -> CoroutineScope.Unknown
+                    is ArgumentValue.Tree ->
+                        error("Coroutine scope reference ${scope.symbol.render()} resolved to a tree")
                 }
             CoroutineScope.Unknown -> scope
         }
@@ -65,10 +66,12 @@ class AnalysisScope private constructor(
                 when (val value = resolve(context.symbol).value) {
                     is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
                     is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Scope,
-                    is ArgumentValue.Tree,
                     is ArgumentValue.Unhandled,
                     -> CoroutineContext.Unknown
+                    is ArgumentValue.Scope ->
+                        error("Coroutine context reference ${context.symbol.render()} resolved to a scope")
+                    is ArgumentValue.Tree ->
+                        error("Coroutine context reference ${context.symbol.render()} resolved to a tree")
                 }
             CoroutineContext.Unknown -> context
         }
@@ -77,16 +80,17 @@ class AnalysisScope private constructor(
         symbol: FirFunctionSymbol<*>,
         arguments: CallArgumentMapping,
         location: Location,
-        checkRecursion: Boolean,
+        isSynthetic: Boolean,
     ): AnalysisScope {
-        if (checkRecursion && symbol in activeFunctions) {
+        // TODO: Refactor recursion tracking so synthetic functions do not require special handling here
+        if (!isSynthetic && symbol in activeFunctions) {
             throw MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString())
         }
         return materialize(
             arguments = arguments,
             parent = this,
             locations = locations + location,
-            activeFunctions = if (checkRecursion) activeFunctions + symbol else activeFunctions,
+            activeFunctions = if (isSynthetic) activeFunctions else activeFunctions + symbol,
         )
     }
 
@@ -126,16 +130,8 @@ class AnalysisScope private constructor(
     ): AnalysisScope =
         AnalysisScope(
             bindings =
-                buildMap {
-                    arguments.valueParams.forEach { (symbol, value) ->
-                        put(ValueSymbol.Value(symbol), resolve(value))
-                    }
-                    arguments.receiverParams.forEach { (symbol, value) ->
-                        put(ValueSymbol.Receiver(symbol), resolve(value))
-                    }
-                    arguments.classThisParams.forEach { (symbol, value) ->
-                        put(ValueSymbol.ClassThis(symbol), resolve(value))
-                    }
+                arguments.bindings.mapValues { (_, value) ->
+                    resolve(value)
                 },
             parent = parent,
             locations = locations,

@@ -98,24 +98,26 @@ class SExprSerializer {
     }
 
     private fun serializeArguments(arguments: CallArgumentMapping): String {
-        fun <K> serializeEntries(
-            entries: Map<K, ArgumentValue>,
-            symbol: (K) -> ValueSymbol,
-        ): String =
-            entries.entries.joinToString(" ") { (key, value) ->
-                "(${serializeValueSymbol(symbol(key))} ${serializeCallArgument(value)})"
-            }
+        fun serializeEntries(include: (ValueSymbol) -> Boolean): String =
+            arguments.bindings.entries
+                .filter { include(it.key) }
+                .joinToString(" ") { (symbol, value) ->
+                    "(${serializeValueSymbol(symbol)} ${serializeCallArgument(value)})"
+                }
 
         val entries =
             buildList {
-                if (arguments.valueParams.isNotEmpty()) {
-                    add("(values ${serializeEntries(arguments.valueParams) { ValueSymbol.Value(it) }})")
+                val values = serializeEntries { it is ValueSymbol.Value }
+                if (values.isNotEmpty()) {
+                    add("(values $values)")
                 }
-                if (arguments.receiverParams.isNotEmpty()) {
-                    add("(receivers ${serializeEntries(arguments.receiverParams) { ValueSymbol.Receiver(it) }})")
+                val receivers = serializeEntries { it is ValueSymbol.Receiver }
+                if (receivers.isNotEmpty()) {
+                    add("(receivers $receivers)")
                 }
-                if (arguments.classThisParams.isNotEmpty()) {
-                    add("(class-this ${serializeEntries(arguments.classThisParams) { ValueSymbol.ClassThis(it) }})")
+                val classThis = serializeEntries { it is ValueSymbol.ClassThis }
+                if (classThis.isNotEmpty()) {
+                    add("(class-this $classThis)")
                 }
             }
 

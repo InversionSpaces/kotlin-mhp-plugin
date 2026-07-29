@@ -5,38 +5,29 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 
 class CallArgumentMapping private constructor(
-    val valueParams: Map<FirValueParameterSymbol, ArgumentValue>,
-    val receiverParams: Map<FirReceiverParameterSymbol, ArgumentValue>,
-    val classThisParams: Map<FirClassLikeSymbol<*>, ArgumentValue>,
+    val bindings: Map<ValueSymbol, ArgumentValue>,
 ) {
     fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): CallArgumentMapping =
         buildArgumentMapping {
-            valueParams.forEach { (symbol, value) ->
-                put(symbol, value.pruneProperty(shouldPrune))
-            }
-            receiverParams.forEach { (symbol, value) ->
-                put(symbol, value.pruneProperty(shouldPrune))
-            }
-            classThisParams.forEach { (symbol, value) ->
+            bindings.forEach { (symbol, value) ->
                 put(symbol, value.pruneProperty(shouldPrune))
             }
         }
 
-    fun values(): List<ArgumentValue> = valueParams.values + receiverParams.values + classThisParams.values
+    fun values(): List<ArgumentValue> = bindings.values.toList()
 
     fun render(): String {
-        fun <K> renderEntries(
-            entries: Map<K, ArgumentValue>,
-            symbol: (K) -> ValueSymbol,
-        ): String =
-            entries.entries.joinToString(", ") { (key, value) ->
-                "${symbol(key).render()} -> ${value.render()}"
-            }
+        fun renderEntries(include: (ValueSymbol) -> Boolean): String =
+            bindings.entries
+                .filter { include(it.key) }
+                .joinToString(", ") { (symbol, value) ->
+                    "${symbol.render()} -> ${value.render()}"
+                }
 
         return listOf(
-            "values: [${renderEntries(valueParams) { ValueSymbol.Value(it) }}]",
-            "receivers: [${renderEntries(receiverParams) { ValueSymbol.Receiver(it) }}]",
-            "classThis: [${renderEntries(classThisParams) { ValueSymbol.ClassThis(it) }}]",
+            "values: [${renderEntries { it is ValueSymbol.Value }}]",
+            "receivers: [${renderEntries { it is ValueSymbol.Receiver }}]",
+            "classThis: [${renderEntries { it is ValueSymbol.ClassThis }}]",
         ).joinToString(", ", prefix = "{", postfix = "}")
     }
 
@@ -44,18 +35,17 @@ class CallArgumentMapping private constructor(
         if (this is ArgumentValue.Reference && shouldPrune(symbol)) ArgumentValue.Irrelevant else this
 
     class Builder {
-        private val valueParams = mutableMapOf<FirValueParameterSymbol, ArgumentValue>()
-        private val receiverParams = mutableMapOf<FirReceiverParameterSymbol, ArgumentValue>()
-        private val classThisParams = mutableMapOf<FirClassLikeSymbol<*>, ArgumentValue>()
+        private val bindings = mutableMapOf<ValueSymbol, ArgumentValue>()
 
         fun put(
             symbol: ValueSymbol,
             value: ArgumentValue,
         ) {
             when (symbol) {
-                is ValueSymbol.Value -> valueParams[symbol.symbol] = value
-                is ValueSymbol.Receiver -> receiverParams[symbol.symbol] = value
-                is ValueSymbol.ClassThis -> classThisParams[symbol.symbol] = value
+                is ValueSymbol.Value,
+                is ValueSymbol.Receiver,
+                is ValueSymbol.ClassThis,
+                -> bindings[symbol] = value
                 is ValueSymbol.Property -> error("Can't map property as a call argument")
                 is ValueSymbol.ClassRef -> error("Can't map class reference as a call argument")
             }
@@ -65,35 +55,24 @@ class CallArgumentMapping private constructor(
             symbol: FirValueParameterSymbol,
             value: ArgumentValue,
         ) {
-            valueParams[symbol] = value
+            put(ValueSymbol.Value(symbol), value)
         }
 
         fun put(
             symbol: FirReceiverParameterSymbol,
             value: ArgumentValue,
         ) {
-            receiverParams[symbol] = value
+            put(ValueSymbol.Receiver(symbol), value)
         }
 
         fun put(
             symbol: FirClassLikeSymbol<*>,
             value: ArgumentValue,
         ) {
-            classThisParams[symbol] = value
+            put(ValueSymbol.ClassThis(symbol), value)
         }
 
-        fun putAll(other: CallArgumentMapping) {
-            valueParams += other.valueParams
-            receiverParams += other.receiverParams
-            classThisParams += other.classThisParams
-        }
-
-        fun build(): CallArgumentMapping =
-            CallArgumentMapping(
-                valueParams = valueParams.toMap(),
-                receiverParams = receiverParams.toMap(),
-                classThisParams = classThisParams.toMap(),
-            )
+        fun build(): CallArgumentMapping = CallArgumentMapping(bindings.toMap())
     }
 }
 
