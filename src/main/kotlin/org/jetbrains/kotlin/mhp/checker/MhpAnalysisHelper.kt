@@ -79,45 +79,10 @@ object MhpAnalysisHelper {
         }
 
         val accessBuildingVisitor = AccessBuildingVisitor(context, messageCollector)
-        val tree =
+        val (tree, mhp) =
             try {
-                accessBuildingVisitor.getAccessTree(symbol, body)
-            } catch (e: MhpAnalysisException) {
-                collector.addFunction(
-                    FunctionInfo(
-                        fqName = fqName,
-                        location = locationInfo,
-                        status = "failed",
-                        errorKey = e.key,
-                        errorDetail = e.detail,
-                    ),
-                )
-
-                reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
-                return messageCollector.report(
-                    CompilerMessageSeverity.WARNING,
-                    "MHP analysis failed for $fqName: ${e.message}",
-                )
-            }
-
-        if (tree == null) {
-            collector.addFunction(
-                FunctionInfo(
-                    fqName = fqName,
-                    location = locationInfo,
-                    status = "skipped",
-                    skipReason = "access tree construction returned null",
-                ),
-            )
-            return messageCollector.report(
-                CompilerMessageSeverity.LOGGING,
-                "Function $fqName produced null access tree, skipping",
-            )
-        }
-
-        val mhp =
-            try {
-                MhpAnalysisVisitor(accessBuildingVisitor).analyze(symbol, tree)
+                val tree = accessBuildingVisitor.getAccessTree(symbol, body)
+                tree to MhpAnalysisVisitor(accessBuildingVisitor).analyze(symbol, tree)
             } catch (e: MhpAnalysisException) {
                 collector.addFunction(
                     FunctionInfo(

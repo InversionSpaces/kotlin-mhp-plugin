@@ -389,7 +389,7 @@ class AccessBuildingVisitor(
                 lambda.symbol.toString()
             }
 
-        val variants = analyzeFunction(lambda.symbol, lambdaBody)
+        val info = getFunctionInfo(lambda.symbol, lambdaBody)
 
         val args =
             buildList {
@@ -401,8 +401,7 @@ class AccessBuildingVisitor(
                 }
             }
 
-        val prunedTree = variants?.pruned ?: AccessTree.Empty
-        val inlinedTree = AccessTree.inlined(prunedTree)
+        val inlinedTree = AccessTree.inlined(info.pruned)
 
         return VisitResult.expression(ArgumentValue.Tree(inlinedTree, args))
     }
@@ -786,7 +785,7 @@ class AccessBuildingVisitor(
     private fun analyzeFunction(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): FunctionInfo? {
+    ): FunctionInfo {
         val savedFile = currentFile
         return try {
             if (!isSameFile(symbol)) {
@@ -815,14 +814,14 @@ class AccessBuildingVisitor(
     fun getAccessTree(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): AccessTree? = getFunctionInfo(symbol, body)?.tree
+    ): AccessTree = getFunctionInfo(symbol, body).tree
 
     @OptIn(SymbolInternals::class)
     fun getAccessTree(symbol: FirFunctionSymbol<*>): FunctionAccessTree? {
         val info =
-            getComputedOr(symbol) {
-                symbol.fir.body?.let { analyzeFunction(symbol, it) }
-            } ?: return null
+            getAvailableFunctionInfo(symbol)
+                ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
+                ?: return null
 
         return FunctionAccessTree(
             tree = info.pruned,
@@ -830,24 +829,18 @@ class AccessBuildingVisitor(
         )
     }
 
-    fun getFunctionInfo(
+    private fun getFunctionInfo(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): FunctionInfo? =
-        getComputedOr(symbol) {
-            analyzeFunction(symbol, body)
-        }
+    ): FunctionInfo = getAvailableFunctionInfo(symbol) ?: analyzeFunction(symbol, body)
 
-    private fun getComputedOr(
-        symbol: FirFunctionSymbol<*>,
-        otherwise: () -> FunctionInfo?,
-    ): FunctionInfo? {
+    private fun getAvailableFunctionInfo(symbol: FirFunctionSymbol<*>): FunctionInfo? {
         val storage = context.session.mhpFunctionInfoStorage
 
         return when (val result = storage.get(symbol)) {
             is FunctionInfoResult.Found -> result.info
             is FunctionInfoResult.Failed -> throw result.exception
-            is FunctionInfoResult.NotFound -> otherwise()
+            is FunctionInfoResult.NotFound -> null
         }
     }
 
