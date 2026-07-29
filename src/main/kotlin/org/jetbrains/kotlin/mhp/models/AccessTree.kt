@@ -32,8 +32,8 @@ sealed class AccessTree(
     ) : AccessTree(branches)
 
     class Repeat(
-        children: List<AccessTree>,
-    ) : AccessTree(children)
+        child: AccessTree,
+    ) : AccessTree(listOf(child))
 
     class Scope(
         val scope: ScopeId,
@@ -98,7 +98,7 @@ sealed class AccessTree(
 
             is Seq -> seq(newChildren)
             is Branch -> branch(newChildren)
-            is Repeat -> repeat(newChildren)
+            is Repeat -> repeat(newChildren.single())
             is Scope -> scope(newChildren.single(), scope)
             is Launch -> launch(newChildren.single(), scope)
             is Context -> context(newChildren.single(), context)
@@ -245,9 +245,7 @@ sealed class AccessTree(
 
         fun branch(children: List<AccessTree>): AccessTree = wrapNonEmpty(children) { Branch(it) }
 
-        fun repeat(vararg children: AccessTree): AccessTree = repeat(children.toList())
-
-        fun repeat(children: List<AccessTree>): AccessTree = wrapNonEmpty(children) { Repeat(it) }
+        fun repeat(child: AccessTree): AccessTree = child as? Empty ?: Repeat(child)
 
         fun seq(vararg children: AccessTree): AccessTree = seq(children.toList())
 

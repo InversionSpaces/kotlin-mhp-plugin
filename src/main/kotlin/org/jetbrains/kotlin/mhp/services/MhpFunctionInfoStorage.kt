@@ -147,32 +147,26 @@ class MhpFunctionInfoStorage(
                 // repeat(times) { action(index) } — index is unhandled
                 FunctionNames.repeat -> {
                     val actionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.Repeat(
-                        listOf(
-                            AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
-                        ),
+                    AccessTree.repeat(
+                        AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
                     )
                 }
 
                 // Iterable/Map/Iterator.forEach { action(element) } — element is unhandled
                 FunctionNames.forEach -> {
                     val actionParam = symbol.valueParameterSymbols.single()
-                    AccessTree.Repeat(
-                        listOf(
-                            AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
-                        ),
+                    AccessTree.repeat(
+                        AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
                     )
                 }
 
                 // Iterable/Map.map { transform(element) } — element is unhandled
                 FunctionNames.map -> {
                     val transformParam = symbol.valueParameterSymbols.single()
-                    AccessTree.Repeat(
-                        listOf(
-                            AccessTree.invoke(
-                                ValueSymbol.Value(transformParam),
-                                args = listOf(ArgumentValue.Unhandled),
-                            ),
+                    AccessTree.repeat(
+                        AccessTree.invoke(
+                            ValueSymbol.Value(transformParam),
+                            args = listOf(ArgumentValue.Unhandled),
                         ),
                     )
                 }
@@ -180,12 +174,10 @@ class MhpFunctionInfoStorage(
                 // Iterable/Map.filter { predicate(element) } — element is unhandled
                 FunctionNames.filter -> {
                     val predicateParam = symbol.valueParameterSymbols.single()
-                    AccessTree.Repeat(
-                        listOf(
-                            AccessTree.invoke(
-                                ValueSymbol.Value(predicateParam),
-                                args = listOf(ArgumentValue.Unhandled),
-                            ),
+                    AccessTree.repeat(
+                        AccessTree.invoke(
+                            ValueSymbol.Value(predicateParam),
+                            args = listOf(ArgumentValue.Unhandled),
                         ),
                     )
                 }
@@ -193,12 +185,10 @@ class MhpFunctionInfoStorage(
                 // Iterable/Map.flatMap { transform(element) } — element is unhandled
                 FunctionNames.flatMap -> {
                     val transformParam = symbol.valueParameterSymbols.single()
-                    AccessTree.Repeat(
-                        listOf(
-                            AccessTree.invoke(
-                                ValueSymbol.Value(transformParam),
-                                args = listOf(ArgumentValue.Unhandled),
-                            ),
+                    AccessTree.repeat(
+                        AccessTree.invoke(
+                            ValueSymbol.Value(transformParam),
+                            args = listOf(ArgumentValue.Unhandled),
                         ),
                     )
                 }
