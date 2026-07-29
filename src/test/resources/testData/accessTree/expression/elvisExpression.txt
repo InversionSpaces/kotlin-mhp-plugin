@@ -1,0 +1,8 @@
+(seq
+  (meta sources list
+    (call /left (arguments (values (list list))))
+  )
+  (meta sources list
+    (call /right (arguments (values (list list))))
+  )
+)

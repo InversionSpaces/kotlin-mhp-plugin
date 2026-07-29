@@ -439,11 +439,7 @@ class AccessBuildingVisitor(
     ): VisitResult {
         val lhsResult = elvisExpression.lhs.toVisitResult()
         val rhsResult = elvisExpression.rhs.toVisitResult()
-        val tree =
-            AccessTree.seq(
-                lhsResult.tree,
-                AccessTree.branch(listOf(lhsResult.tree, rhsResult.tree)),
-            )
+        val tree = AccessTree.seq(lhsResult.tree, rhsResult.tree)
 
         return VisitResult.unhandled(tree)
     }

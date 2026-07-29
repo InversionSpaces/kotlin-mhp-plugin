@@ -418,6 +418,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testElvisExpression() {
+        runTest("src/test/resources/testData/accessTree/expression/elvisExpression.kt")
+    }
+
+    @Test
     fun testTryCatchLaunch() {
         runTest("src/test/resources/testData/accessTree/expression/tryCatchLaunch.kt")
     }
