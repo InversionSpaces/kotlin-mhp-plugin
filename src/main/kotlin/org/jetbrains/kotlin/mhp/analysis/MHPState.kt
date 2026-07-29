@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.analysis
 
+import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
@@ -50,6 +51,19 @@ class MHPState(
         val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
         val newPar = par.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
         val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
+
+        return MHPState(newAcs, newPar, newMhp)
+    }
+
+    fun substitute(analysisScope: AnalysisScope): MHPState {
+        val newAcs = acs.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
+        val newPar = par.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
+        val newMhp =
+            mhp.mapNotNullTo(mutableSetOf()) { (left, right) ->
+                val resolvedLeft = left.substitute(analysisScope) ?: return@mapNotNullTo null
+                val resolvedRight = right.substitute(analysisScope) ?: return@mapNotNullTo null
+                resolvedLeft to resolvedRight
+            }
 
         return MHPState(newAcs, newPar, newMhp)
     }

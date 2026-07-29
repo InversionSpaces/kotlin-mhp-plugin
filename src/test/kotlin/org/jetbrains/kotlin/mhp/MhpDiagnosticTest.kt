@@ -135,4 +135,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testNestedHelperScopeIdentity() {
         runTest("src/test/resources/testData/mhpDiagnostic/nestedHelperScopeIdentity.kt")
     }
+
+    @Test
+    fun testHardcodedLaunchWithUnknownLambdas() {
+        runTest("src/test/resources/testData/mhpDiagnostic/hardcodedLaunchWithUnknownLambdas.kt")
+    }
 }

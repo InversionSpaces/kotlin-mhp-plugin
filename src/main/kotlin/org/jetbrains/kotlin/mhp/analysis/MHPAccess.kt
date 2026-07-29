@@ -1,6 +1,8 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.mhp.models.AnalysisScope
+import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
@@ -33,6 +35,27 @@ data class MHPAccess(
         if (context != CoroutineContext.Current) return this
         return preserveReportingSource {
             copy(context = target)
+        }
+    }
+
+    fun substitute(analysisScope: AnalysisScope): MHPAccess? {
+        val resolvedSymbol =
+            when (val value = analysisScope.resolve(symbol).value) {
+                is ArgumentValue.Reference -> value.toMHPAccess()?.symbol ?: return null
+                is ArgumentValue.Irrelevant,
+                is ArgumentValue.Scope,
+                is ArgumentValue.Unhandled,
+                -> return null
+                is ArgumentValue.Tree ->
+                    error("MHP access ${symbol.render()} resolved to a tree")
+            }
+
+        return preserveReportingSource {
+            copy(
+                symbol = resolvedSymbol,
+                scope = analysisScope.resolve(scope),
+                context = analysisScope.resolve(context),
+            )
         }
     }
 

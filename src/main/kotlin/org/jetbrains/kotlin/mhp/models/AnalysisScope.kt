@@ -11,15 +11,20 @@ class AnalysisScope private constructor(
 ) {
     sealed interface ResolvedValue {
         val value: ArgumentValue
+        val isTree: Boolean
 
         data class Value(
             override val value: ArgumentValue,
-        ) : ResolvedValue
+        ) : ResolvedValue {
+            override val isTree: Boolean = false
+        }
 
         data class Tree(
             override val value: ArgumentValue.Tree,
             val definitionScope: AnalysisScope,
-        ) : ResolvedValue
+        ) : ResolvedValue {
+            override val isTree: Boolean = true
+        }
     }
 
     fun resolve(argument: ArgumentValue): ResolvedValue =
@@ -36,6 +41,11 @@ class AnalysisScope private constructor(
         getLocal(symbol)
             ?: parent?.resolve(symbol)
             ?: ResolvedValue.Value(ArgumentValue.Reference(symbol))
+
+    fun resolve(arguments: CallArgumentMapping): Map<ValueSymbol, ResolvedValue> =
+        arguments.bindings.mapValues { (_, value) ->
+            resolve(value)
+        }
 
     fun resolve(scope: ScopeId): ScopeId =
         locations.foldRight(scope) { location, resolved ->
@@ -78,7 +88,7 @@ class AnalysisScope private constructor(
 
     fun enterCall(
         symbol: FirFunctionSymbol<*>,
-        arguments: CallArgumentMapping,
+        arguments: Map<ValueSymbol, ResolvedValue>,
         location: Location,
         isSynthetic: Boolean,
     ): AnalysisScope {
@@ -86,8 +96,8 @@ class AnalysisScope private constructor(
         if (!isSynthetic && symbol in activeFunctions) {
             throw MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString())
         }
-        return materialize(
-            arguments = arguments,
+        return AnalysisScope(
+            bindings = arguments,
             parent = this,
             locations = locations + location,
             activeFunctions = if (isSynthetic) activeFunctions else activeFunctions + symbol,
@@ -98,8 +108,8 @@ class AnalysisScope private constructor(
         definitionScope: AnalysisScope,
         arguments: CallArgumentMapping,
     ): AnalysisScope =
-        materialize(
-            arguments = arguments,
+        AnalysisScope(
+            bindings = resolve(arguments),
             parent = definitionScope,
             locations = locations,
             activeFunctions = activeFunctions,
@@ -121,22 +131,6 @@ class AnalysisScope private constructor(
             }
             is ValueSymbol.ClassRef -> null
         }
-
-    private fun materialize(
-        arguments: CallArgumentMapping,
-        parent: AnalysisScope,
-        locations: List<Location>,
-        activeFunctions: Set<FirFunctionSymbol<*>>,
-    ): AnalysisScope =
-        AnalysisScope(
-            bindings =
-                arguments.bindings.mapValues { (_, value) ->
-                    resolve(value)
-                },
-            parent = parent,
-            locations = locations,
-            activeFunctions = activeFunctions,
-        )
 
     companion object {
         fun root(symbol: FirFunctionSymbol<*>): AnalysisScope =

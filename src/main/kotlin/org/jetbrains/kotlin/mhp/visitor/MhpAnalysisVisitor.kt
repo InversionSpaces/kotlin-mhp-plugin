@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.visitor
 
+import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.foldM
@@ -8,8 +9,10 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.buildArgumentMapping
+import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
 class MhpAnalysisVisitor(
+    private val context: CheckerContext,
     private val accessBuildingVisitor: AccessBuildingVisitor,
 ) : AccessTree.Visitor<AnalysisScope, MHPState>() {
     fun analyze(
@@ -37,15 +40,23 @@ class MhpAnalysisVisitor(
             accessBuildingVisitor.getAccessTree(call.symbol)
                 ?: return analyzeValues(call.arguments.values(), data)
 
+        val resolvedArguments = data.resolve(call.arguments)
         val callScope =
             data.enterCall(
                 symbol = call.symbol,
-                arguments = call.arguments,
+                arguments = resolvedArguments,
                 location = call.location,
                 isSynthetic = callee.isSynthetic,
             )
 
-        return visit(callee.tree, callScope)
+        if (resolvedArguments.values.any { it.isTree }) {
+            return visit(callee.tree, callScope)
+        }
+
+        return context.session.mhpStateStorage
+            .getOrCompute(call.symbol) {
+                analyze(call.symbol, callee.tree)
+            }.substitute(callScope)
     }
 
     override fun visitContext(
