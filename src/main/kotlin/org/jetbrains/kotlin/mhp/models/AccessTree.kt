@@ -6,67 +6,153 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 sealed class AccessTree(
     val children: List<AccessTree>,
 ) {
+    sealed class Unary(
+        val child: AccessTree,
+    ) : AccessTree(listOf(child))
+
     data object Empty : AccessTree(emptyList())
 
-    class Invoke(
+    class Invoke private constructor(
         val symbol: ValueSymbol,
         val args: List<ArgumentValue>,
-    ) : AccessTree(emptyList())
+    ) : AccessTree(emptyList()) {
+        companion object {
+            internal fun create(
+                symbol: ValueSymbol,
+                args: List<ArgumentValue>,
+            ): Invoke = Invoke(symbol, args)
+        }
+    }
 
-    class Call(
+    class Call private constructor(
         val symbol: FirFunctionSymbol<*>,
         val arguments: CallArgumentMapping,
         val location: Location,
-    ) : AccessTree(emptyList())
+    ) : AccessTree(emptyList()) {
+        companion object {
+            internal fun create(
+                symbol: FirFunctionSymbol<*>,
+                arguments: CallArgumentMapping,
+                location: Location,
+            ): Call = Call(symbol, arguments, location)
+        }
+    }
 
-    class Access(
+    class Access private constructor(
         val vars: List<ArgumentValue>,
-    ) : AccessTree(emptyList())
+    ) : AccessTree(emptyList()) {
+        companion object {
+            internal fun create(vars: List<ArgumentValue>): AccessTree {
+                val tracked =
+                    vars.filter {
+                        it is ArgumentValue.Reference || it is ArgumentValue.Tree
+                    }
+                return if (tracked.isEmpty()) Empty else Access(tracked)
+            }
+        }
+    }
 
-    class Seq(
+    class Seq private constructor(
         children: List<AccessTree>,
-    ) : AccessTree(children)
+    ) : AccessTree(children) {
+        companion object {
+            internal fun create(children: List<AccessTree>): AccessTree = wrapOnlyMultiple(children) { Seq(it) }
+        }
+    }
 
-    class Branch(
+    class Branch private constructor(
         branches: List<AccessTree>,
-    ) : AccessTree(branches)
+    ) : AccessTree(branches) {
+        companion object {
+            internal fun create(branches: List<AccessTree>): AccessTree = wrapNonEmpty(branches) { Branch(it) }
+        }
+    }
 
-    class Repeat(
+    class Repeat private constructor(
         child: AccessTree,
-    ) : AccessTree(listOf(child))
+    ) : Unary(child) {
+        companion object {
+            internal fun create(child: AccessTree): AccessTree = child as? Empty ?: Repeat(child)
+        }
+    }
 
-    class Scope(
+    class Scope private constructor(
         val scope: ScopeId,
         child: AccessTree,
-    ) : AccessTree(listOf(child))
+    ) : Unary(child) {
+        companion object {
+            internal fun create(
+                child: AccessTree,
+                scope: ScopeId,
+            ): AccessTree = child as? Empty ?: Scope(scope, child)
+        }
+    }
 
-    class Launch(
+    class Launch private constructor(
         val scope: CoroutineScope,
         child: AccessTree,
-    ) : AccessTree(listOf(child))
+    ) : Unary(child) {
+        companion object {
+            internal fun create(
+                child: AccessTree,
+                scope: CoroutineScope,
+            ): AccessTree = child as? Empty ?: Launch(scope, child)
+        }
+    }
 
-    class Context(
+    class Context private constructor(
         val context: CoroutineContext,
         child: AccessTree,
-    ) : AccessTree(listOf(child))
+    ) : Unary(child) {
+        companion object {
+            internal fun create(
+                child: AccessTree,
+                context: CoroutineContext,
+            ): AccessTree = child as? Empty ?: Context(context, child)
+        }
+    }
 
     sealed class Meta(
         child: AccessTree,
-    ) : AccessTree(listOf(child)) {
-        class Sources(
+    ) : Unary(child) {
+        class Sources private constructor(
             val sources: Map<ValueSymbol, ResolvedSource>,
             val defaultSource: ResolvedSource,
             child: AccessTree,
-        ) : Meta(child)
+        ) : Meta(child) {
+            companion object {
+                internal fun create(
+                    child: AccessTree,
+                    sources: Map<ValueSymbol, ResolvedSource>,
+                    defaultSource: ResolvedSource,
+                ): AccessTree = child as? Empty ?: Sources(sources, defaultSource, child)
+            }
+        }
 
-        class Locals(
+        class Locals private constructor(
             val locals: Set<ValueSymbol>,
             child: AccessTree,
-        ) : Meta(child)
+        ) : Meta(child) {
+            companion object {
+                internal fun create(
+                    child: AccessTree,
+                    locals: Set<ValueSymbol>,
+                ): AccessTree =
+                    if (locals.isEmpty() || child is Empty) {
+                        child
+                    } else {
+                        Locals(locals, child)
+                    }
+            }
+        }
 
-        class Inlined(
+        class Inlined private constructor(
             child: AccessTree,
-        ) : Meta(child)
+        ) : Meta(child) {
+            companion object {
+                internal fun create(child: AccessTree): AccessTree = child as? Empty ?: Inlined(child)
+            }
+        }
     }
 
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
@@ -200,77 +286,49 @@ sealed class AccessTree(
     }
 
     companion object {
-        fun access(vars: List<ArgumentValue>): AccessTree {
-            val tracked =
-                vars.filter {
-                    it is ArgumentValue.Reference || it is ArgumentValue.Tree
-                }
-            return if (tracked.isEmpty()) Empty else Access(tracked)
-        }
+        fun access(vars: List<ArgumentValue>): AccessTree = Access.create(vars)
 
         fun invoke(
             symbol: ValueSymbol,
             args: List<ArgumentValue>,
-        ): AccessTree = Invoke(symbol, args)
+        ): AccessTree = Invoke.create(symbol, args)
 
         fun call(
             symbol: FirFunctionSymbol<*>,
             arguments: CallArgumentMapping,
             location: Location,
-        ): AccessTree = Call(symbol, arguments, location)
-
-        private fun filterChildren(children: List<AccessTree>): List<AccessTree> = children.filter { it !is Empty }
-
-        private fun wrapOnlyMultiple(
-            children: List<AccessTree>,
-            wrap: (List<AccessTree>) -> AccessTree,
-        ): AccessTree =
-            filterChildren(children).let {
-                when {
-                    it.isEmpty() -> Empty
-                    it.size == 1 -> it.single()
-                    else -> wrap(it)
-                }
-            }
-
-        private fun wrapNonEmpty(
-            children: List<AccessTree>,
-            wrap: (List<AccessTree>) -> AccessTree,
-        ): AccessTree =
-            filterChildren(children).let {
-                if (it.isEmpty()) Empty else wrap(it)
-            }
+        ): AccessTree = Call.create(symbol, arguments, location)
 
         fun access(vararg children: ArgumentValue): AccessTree = access(children.toList())
 
-        fun branch(children: List<AccessTree>): AccessTree = wrapNonEmpty(children) { Branch(it) }
+        fun branch(children: List<AccessTree>): AccessTree = Branch.create(children)
 
-        fun repeat(child: AccessTree): AccessTree = child as? Empty ?: Repeat(child)
+        fun repeat(child: AccessTree): AccessTree = Repeat.create(child)
 
         fun seq(vararg children: AccessTree): AccessTree = seq(children.toList())
 
-        fun seq(children: List<AccessTree>): AccessTree = wrapOnlyMultiple(children) { Seq(it) }
+        fun seq(children: List<AccessTree>): AccessTree = Seq.create(children)
 
         fun scope(
             child: AccessTree,
             scope: ScopeId,
-        ): AccessTree = child as? Empty ?: Scope(scope, child)
+        ): AccessTree = Scope.create(child, scope)
 
         fun launch(
             child: AccessTree,
             scope: CoroutineScope,
-        ): AccessTree = child as? Empty ?: Launch(scope, child)
+        ): AccessTree = Launch.create(child, scope)
 
         fun context(
             child: AccessTree,
             context: CoroutineContext,
-        ): AccessTree = child as? Empty ?: Context(context, child)
+        ): AccessTree = Context.create(child, context)
 
         fun sources(
             child: AccessTree,
             sources: Map<ValueSymbol, ResolvedSource>,
             defaultSource: ResolvedSource,
-        ): AccessTree = child as? Empty ?: Meta.Sources(sources, defaultSource, child)
+        ): AccessTree = Meta.Sources.create(child, sources, defaultSource)
 
         fun firLocals(
             child: AccessTree,
@@ -280,9 +338,9 @@ sealed class AccessTree(
         fun locals(
             child: AccessTree,
             locals: Set<ValueSymbol>,
-        ): AccessTree = if (locals.isEmpty() || child is Empty) child else Meta.Locals(locals, child)
+        ): AccessTree = Meta.Locals.create(child, locals)
 
-        fun inlined(child: AccessTree): AccessTree = child as? Empty ?: Meta.Inlined(child)
+        fun inlined(child: AccessTree): AccessTree = Meta.Inlined.create(child)
     }
 
     abstract class Visitor<D, R> {
@@ -369,3 +427,25 @@ sealed class AccessTree(
         ): R
     }
 }
+
+private fun filterChildren(children: List<AccessTree>): List<AccessTree> = children.filter { it !is AccessTree.Empty }
+
+private fun wrapOnlyMultiple(
+    children: List<AccessTree>,
+    wrap: (List<AccessTree>) -> AccessTree,
+): AccessTree =
+    filterChildren(children).let {
+        when {
+            it.isEmpty() -> AccessTree.Empty
+            it.size == 1 -> it.single()
+            else -> wrap(it)
+        }
+    }
+
+private fun wrapNonEmpty(
+    children: List<AccessTree>,
+    wrap: (List<AccessTree>) -> AccessTree,
+): AccessTree =
+    filterChildren(children).let {
+        if (it.isEmpty()) AccessTree.Empty else wrap(it)
+    }

@@ -52,7 +52,7 @@ class MhpAnalysisVisitor(
         context: AccessTree.Context,
         data: AnalysisScope,
     ): MHPState =
-        visit(context.children.single(), data)
+        visit(context.child, data)
             .contexted(data.resolve(context.context))
 
     override fun visitInvoke(
@@ -96,14 +96,14 @@ class MhpAnalysisVisitor(
         launch: AccessTree.Launch,
         data: AnalysisScope,
     ): MHPState =
-        visit(launch.children.single(), data)
+        visit(launch.child, data)
             .launch(data.resolve(launch.scope))
 
     override fun visitInlined(
         inlined: AccessTree.Meta.Inlined,
         data: AnalysisScope,
     ): MHPState {
-        val child = visit(inlined.children.single(), data)
+        val child = visit(inlined.child, data)
         return MHPState(child.acs, child.par, emptySet())
     }
 
@@ -111,7 +111,7 @@ class MhpAnalysisVisitor(
         locals: AccessTree.Meta.Locals,
         data: AnalysisScope,
     ): MHPState {
-        val child = visit(locals.children.single(), data)
+        val child = visit(locals.child, data)
         val resolvedLocals =
             locals.locals.mapNotNullTo(mutableSetOf()) {
                 (data.resolve(it).value as? ArgumentValue.Reference)?.symbol
@@ -134,20 +134,20 @@ class MhpAnalysisVisitor(
                     }
                 }
             }
-        return visit(sources.children.single(), data)
+        return visit(sources.child, data)
             .withInliningSources(resolvedSources, sources.defaultSource)
     }
 
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
         data: AnalysisScope,
-    ): MHPState = visit(repeat.children.single(), data).repeat()
+    ): MHPState = visit(repeat.child, data).repeat()
 
     override fun visitScope(
         scope: AccessTree.Scope,
         data: AnalysisScope,
     ): MHPState =
-        visit(scope.children.single(), data)
+        visit(scope.child, data)
             .scoped(data.resolve(scope.scope))
 
     override fun visitSeq(

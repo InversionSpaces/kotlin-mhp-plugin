@@ -38,7 +38,7 @@ class SExprSerializer {
 
             is AccessTree.Seq -> serializeBranching(tree, "seq", indent)
             is AccessTree.Branch -> serializeBranching(tree, "branch", indent)
-            is AccessTree.Repeat -> serializeBranching(tree, "repeat", indent)
+            is AccessTree.Repeat -> serializeWrapping(tree, "repeat", indent)
 
             is AccessTree.Scope -> {
                 val name = scopeName(tree.scope)
@@ -81,12 +81,11 @@ class SExprSerializer {
     }
 
     private fun serializeWrapping(
-        tree: AccessTree,
+        tree: AccessTree.Unary,
         header: String,
         indent: Int,
     ): String {
-        val child = tree.children.single()
-        val childStr = serializeNode(child, indent + 1)
+        val childStr = serializeNode(tree.child, indent + 1)
         return serializeWrapping(childStr, header, indent)
     }
 

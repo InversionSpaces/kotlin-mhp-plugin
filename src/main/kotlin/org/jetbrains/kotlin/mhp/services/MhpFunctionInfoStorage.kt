@@ -48,12 +48,10 @@ class MhpFunctionInfoStorage(
                     val blockParam = symbol.valueParameterSymbols.single()
                     val scope = ScopeId(Location.Special("<coroutine scope>"))
                     val arg = ArgumentValue.Scope(scope)
-                    AccessTree.Scope(
-                        scope,
-                        AccessTree.invoke(
-                            ValueSymbol.Value(blockParam),
-                            args = listOf(arg),
-                        ),
+                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                    AccessTree.scope(
+                        child = block,
+                        scope = scope,
                     )
                 }
 
@@ -66,12 +64,10 @@ class MhpFunctionInfoStorage(
                     val scopeSymbol = ValueSymbol.fromSymbol(receiverSymbol)
                     val scope = CoroutineScope.Reference(scopeSymbol)
                     val arg = ArgumentValue.Reference(scopeSymbol)
-                    AccessTree.Launch(
-                        scope,
-                        AccessTree.invoke(
-                            ValueSymbol.Value(blockParam),
-                            args = listOf(arg),
-                        ),
+                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                    AccessTree.launch(
+                        child = block,
+                        scope = scope,
                     )
                 }
 
@@ -81,12 +77,10 @@ class MhpFunctionInfoStorage(
                     val contextSymbol = ValueSymbol.Value(contextParam)
                     val context = CoroutineContext.Reference(contextSymbol)
                     val arg = ArgumentValue.Reference(contextSymbol)
-                    AccessTree.Context(
-                        context,
-                        AccessTree.invoke(
-                            ValueSymbol.Value(blockParam),
-                            args = listOf(arg),
-                        ),
+                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                    AccessTree.context(
+                        child = block,
+                        context = context,
                     )
                 }
 
