@@ -85,7 +85,7 @@ class MhpAnalysisVisitor(
 
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
-                        -> analyzeValues(invoke.args, data)
+                    -> analyzeValues(invoke.args, data)
 
                     is ArgumentValue.Scope -> error("Can't invoke coroutine scope")
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
@@ -160,17 +160,23 @@ class MhpAnalysisVisitor(
         scope: AnalysisScope,
     ): MHPState {
         val resolved = values.map { scope.resolve(it) }
-        val accesses = resolved.mapNotNullTo(mutableSetOf()) {
-            (it.value as? ArgumentValue.Reference)?.toMHPAccess()
-        }.let { MHPState.acs(it) }
-        val trees = resolved.filterIsInstance<AnalysisScope.ResolvedValue.Tree>().map { tree ->
-            val treeArguments = buildArgumentMapping {
-                tree.value.args.forEach {
-                    put(it, ArgumentValue.Unhandled)
+        val accesses =
+            resolved
+                .mapNotNullTo(mutableSetOf()) {
+                    (it.value as? ArgumentValue.Reference)?.toMHPAccess()
+                }.let { MHPState.acs(it) }
+        val trees =
+            resolved
+                .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
+                .map { tree ->
+                    val treeArguments =
+                        buildArgumentMapping {
+                            tree.value.args.forEach {
+                                put(it, ArgumentValue.Unhandled)
+                            }
+                        }
+                    visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
                 }
-            }
-            visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
-        }
 
         return (listOf(accesses) + trees).foldM(MHPState::seq)
     }

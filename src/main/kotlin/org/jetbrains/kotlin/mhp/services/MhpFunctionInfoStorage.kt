@@ -16,40 +16,30 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 class MhpFunctionInfoStorage(
     session: FirSession,
 ) : FirExtensionSessionComponent(session) {
-    private val states = mutableMapOf<FirFunctionSymbol<*>, FunctionInfoComputationState>()
+    private val results = mutableMapOf<FirFunctionSymbol<*>, FunctionInfoResult>()
 
-    fun computing(
+    fun compute(
         symbol: FirFunctionSymbol<*>,
         block: () -> FunctionInfo,
-    ): FunctionInfo? {
-        states[symbol] = FunctionInfoComputationState.Computing
-        return try {
+    ): FunctionInfo =
+        try {
             block().also {
-                states[symbol] = FunctionInfoComputationState.Computed(it)
+                results[symbol] = FunctionInfoResult.Found(it)
             }
         } catch (e: Exception) {
-            states[symbol] =
-                FunctionInfoComputationState.Failed(
+            results[symbol] =
+                FunctionInfoResult.Failed(
                     e as? MhpAnalysisException
                         ?: MhpAnalysisException("ANALYSIS_FAILED", "${e::class.simpleName}: ${e.message}"),
                 )
             throw e
         }
-    }
 
     fun get(symbol: FirFunctionSymbol<*>): FunctionInfoResult =
-        when (val state = states[symbol]) {
-            is FunctionInfoComputationState.Computing ->
-                FunctionInfoResult.Failed(
-                    MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString()),
-                )
-            is FunctionInfoComputationState.Computed -> FunctionInfoResult.Found(state.info)
-            is FunctionInfoComputationState.Failed -> FunctionInfoResult.Failed(state.exception)
-            null ->
-                getHardcodedTree(symbol)
-                    ?.let { FunctionInfoResult.Found(it) }
-                    ?: FunctionInfoResult.NotFound
-        }
+        results[symbol]
+            ?: getHardcodedTree(symbol)
+                ?.let { FunctionInfoResult.Found(it) }
+            ?: FunctionInfoResult.NotFound
 
     private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): FunctionInfo? {
         val tree =
@@ -241,18 +231,6 @@ class MhpFunctionInfoStorage(
             }
 
         return tree?.let { FunctionInfo.from(it, isSynthetic = true) }
-    }
-
-    private sealed interface FunctionInfoComputationState {
-        data object Computing : FunctionInfoComputationState
-
-        data class Computed(
-            val info: FunctionInfo,
-        ) : FunctionInfoComputationState
-
-        data class Failed(
-            val exception: MhpAnalysisException,
-        ) : FunctionInfoComputationState
     }
 
     sealed interface FunctionInfoResult {

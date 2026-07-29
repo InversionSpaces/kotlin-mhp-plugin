@@ -799,7 +799,7 @@ class AccessBuildingVisitor(
                     }
             }
 
-            context.session.mhpFunctionInfoStorage.computing(symbol) {
+            context.session.mhpFunctionInfoStorage.compute(symbol) {
                 val tree = body.toAccessTree()
                 val locals = ScopePropertiesCollector.collect(body)
                 FunctionInfo.from(tree, locals)
