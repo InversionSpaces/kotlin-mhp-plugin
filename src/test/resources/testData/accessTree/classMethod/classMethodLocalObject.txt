@@ -1,12 +1,8 @@
 (seq
   (meta sources obj
-    (meta sources obj.data
-      (access obj.data)
-    )
+    (call /MyClass.doWork (arguments (class-this (this@MyClass obj))))
   )
   (meta sources local
-    (meta sources local.data
-      (access local.data)
-    )
+    (call /MyClass.doWork (arguments (class-this (this@MyClass local))))
   )
 )

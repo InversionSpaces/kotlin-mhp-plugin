@@ -1,14 +1,8 @@
 (meta sources list
-  (meta sources list
-    (meta inlined
-      (meta sources list
-        (access list)
-      )
-    )
-  )
+  (call /helper (arguments (values (x list) (action <lambda>))))
 )
 
 -- lambda#0 --
 (meta sources it
-  (access it)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
 )

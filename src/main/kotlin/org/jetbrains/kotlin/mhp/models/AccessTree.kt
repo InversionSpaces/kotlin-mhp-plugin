@@ -1,7 +1,7 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
-import org.jetbrains.kotlin.mhp.models.Substitution.Companion.update
 
 sealed class AccessTree(
     val children: List<AccessTree>,
@@ -11,6 +11,12 @@ sealed class AccessTree(
     class Invoke(
         val symbol: ValueSymbol,
         val args: List<ArgumentValue>,
+    ) : AccessTree(emptyList())
+
+    class Call(
+        val symbol: FirFunctionSymbol<*>,
+        val arguments: CallArgumentMapping,
+        val location: Location,
     ) : AccessTree(emptyList())
 
     class Access(
@@ -85,6 +91,11 @@ sealed class AccessTree(
                     require(newChildren.isEmpty()) { "Invoke node cannot have children" }
                 }
 
+            is Call ->
+                this.also {
+                    require(newChildren.isEmpty()) { "Call node cannot have children" }
+                }
+
             is Seq -> seq(newChildren)
             is Branch -> branch(newChildren)
             is Repeat -> repeat(newChildren)
@@ -112,6 +123,8 @@ sealed class AccessTree(
                             val args = node.args.joinToString(", ") { it.render() }
                             "call ${node.symbol.render()}($args)"
                         }
+
+                        is Call -> "call ${node.symbol.callableId} ${node.arguments.render()}"
 
                         is Branch -> "branch"
                         is Launch -> "launch on ${node.scope.render()}"
@@ -148,118 +161,8 @@ sealed class AccessTree(
         return lines.joinToString("\n")
     }
 
-    fun substituteParameters(sub: Substitution): AccessTree =
-        fold { node, foldedChildren ->
-            when (node) {
-                is Empty -> Empty
-
-                is Access -> access(node.vars.map { sub.substitute(it) })
-
-                is Invoke -> {
-                    val argSubs =
-                        node.args.map {
-                            sub.substitute(it)
-                        }
-
-                    when (val result = sub.get(node.symbol)) {
-                        is ArgumentValue.Tree -> {
-                            // There can be fewer params if callable has defaults
-                            require(argSubs.size <= result.args.size) {
-                                "Expected ${argSubs.size} arguments, got ${result.args.size}"
-                            }
-
-                            val newSub =
-                                sub.update {
-                                    result.args.zip(argSubs).forEach { (ps, av) ->
-                                        put(ps, av)
-                                    }
-                                    result.args.drop(argSubs.size).forEach {
-                                        put(it, ArgumentValue.Unhandled)
-                                    }
-                                }
-
-                            result.tree.substituteParameters(newSub)
-                        }
-
-                        is ArgumentValue.Reference -> invoke(result.symbol, argSubs)
-                        is ArgumentValue.Unhandled -> access(argSubs)
-                        // Irrelevant may arise here from pruning locals
-                        is ArgumentValue.Irrelevant -> access(argSubs)
-
-                        is ArgumentValue.Scope -> error("Can't substitute invoke of scope")
-
-                        null -> invoke(node.symbol, argSubs)
-                    }
-                }
-
-                is Launch -> {
-                    val newScope = sub.substituteOrNull(node.scope)
-
-                    Launch(newScope ?: node.scope, foldedChildren.single())
-                }
-
-                is Context -> {
-                    val newContext = sub.substituteOrNull(node.context)
-
-                    Context(newContext ?: node.context, foldedChildren.single())
-                }
-
-                is Meta.Sources -> {
-                    val substitutedSources =
-                        buildMap {
-                            node.sources.forEach { (symbol, source) ->
-                                when (val result = sub.get(symbol)) {
-                                    null -> put(symbol, source)
-                                    is ArgumentValue.Reference -> put(result.symbol, source)
-                                    is ArgumentValue.Tree,
-                                    is ArgumentValue.Scope,
-                                    is ArgumentValue.Irrelevant,
-                                    is ArgumentValue.Unhandled,
-                                    -> {
-                                    }
-                                }
-                            }
-                        }
-                    sources(foldedChildren.single(), substitutedSources, node.defaultSource)
-                }
-
-                else -> node.updateChildren(foldedChildren)
-            }
-        }
-
-    fun prependScopeLocation(loc: Location): AccessTree =
-        fold { node, foldedChildren ->
-            when (node) {
-                is Empty -> Empty
-
-                is Scope ->
-                    Scope(
-                        node.scope.prepend(loc),
-                        foldedChildren.single(),
-                    )
-
-                is Launch ->
-                    Launch(
-                        node.scope.prependScopeLocation(loc),
-                        foldedChildren.single(),
-                    )
-
-                is Invoke ->
-                    invoke(
-                        node.symbol,
-                        node.args.map { it.prependScopeLocation(loc) },
-                    )
-
-                is Meta.Sources -> sources(foldedChildren.single(), node.sources, node.defaultSource)
-
-                else -> node.updateChildren(foldedChildren)
-            }
-        }
-
     fun pruneFirProperties(properties: Set<FirPropertySymbol>): AccessTree =
         pruneProperties { it.isPropertyIn(properties) }
-
-    fun pruneProperties(properties: Set<ValueSymbol>): AccessTree = pruneProperties { it in properties }
 
     private fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): AccessTree {
         fun ArgumentValue.shouldPrune(): Boolean = this is ArgumentValue.Reference && shouldPrune(this.symbol)
@@ -279,6 +182,8 @@ sealed class AccessTree(
                         },
                     )
 
+                is Call -> call(node.symbol, node.arguments.pruneProperties(shouldPrune), node.location)
+
                 is Meta.Sources -> {
                     val filtered = node.sources.filterKeys { !shouldPrune(it) }
                     sources(foldedChildren.single(), filtered, node.defaultSource)
@@ -296,20 +201,23 @@ sealed class AccessTree(
 
     companion object {
         fun access(vars: List<ArgumentValue>): AccessTree {
-            // Scope arguments are intentionally skipped.
-            val refs = vars.filterIsInstance<ArgumentValue.Reference>()
-            val trees = vars.filterIsInstance<ArgumentValue.Tree>()
-
-            val accessNode = if (refs.isEmpty()) Empty else Access(refs)
-            val treeBodies = trees.map { it.substituteUnhandled() }
-
-            return seq(listOf(accessNode) + treeBodies)
+            val tracked =
+                vars.filter {
+                    it is ArgumentValue.Reference || it is ArgumentValue.Tree
+                }
+            return if (tracked.isEmpty()) Empty else Access(tracked)
         }
 
         fun invoke(
             symbol: ValueSymbol,
             args: List<ArgumentValue>,
         ): AccessTree = Invoke(symbol, args)
+
+        fun call(
+            symbol: FirFunctionSymbol<*>,
+            arguments: CallArgumentMapping,
+            location: Location,
+        ): AccessTree = Call(symbol, arguments, location)
 
         private fun filterChildren(children: List<AccessTree>): List<AccessTree> = children.filter { it !is Empty }
 
@@ -348,17 +256,17 @@ sealed class AccessTree(
         fun scope(
             child: AccessTree,
             scope: ScopeId,
-        ): AccessTree = if (child is Empty) Empty else Scope(scope, child)
+        ): AccessTree = child as? Empty ?: Scope(scope, child)
 
         fun launch(
             child: AccessTree,
             scope: CoroutineScope,
-        ): AccessTree = if (child is Empty) Empty else Launch(scope, child)
+        ): AccessTree = child as? Empty ?: Launch(scope, child)
 
         fun context(
             child: AccessTree,
             context: CoroutineContext,
-        ): AccessTree = if (child is Empty) Empty else Context(context, child)
+        ): AccessTree = child as? Empty ?: Context(context, child)
 
         fun sources(
             child: AccessTree,
@@ -376,6 +284,90 @@ sealed class AccessTree(
             locals: Set<ValueSymbol>,
         ): AccessTree = if (locals.isEmpty() || child is Empty) child else Meta.Locals(locals, child)
 
-        fun inlined(child: AccessTree): AccessTree = if (child is Empty) Empty else Meta.Inlined(child)
+        fun inlined(child: AccessTree): AccessTree = child as? Empty ?: Meta.Inlined(child)
+    }
+
+    abstract class Visitor<D, R> {
+        fun visit(
+            tree: AccessTree,
+            data: D,
+        ): R =
+            when (tree) {
+                Empty -> visitEmpty(data)
+                is Access -> visitAccess(tree, data)
+                is Branch -> visitBranch(tree, data)
+                is Call -> visitCall(tree, data)
+                is Context -> visitContext(tree, data)
+                is Invoke -> visitInvoke(tree, data)
+                is Launch -> visitLaunch(tree, data)
+                is Meta.Inlined -> visitInlined(tree, data)
+                is Meta.Locals -> visitLocals(tree, data)
+                is Meta.Sources -> visitSources(tree, data)
+                is Repeat -> visitRepeat(tree, data)
+                is Scope -> visitScope(tree, data)
+                is Seq -> visitSeq(tree, data)
+            }
+
+        abstract fun visitEmpty(data: D): R
+
+        abstract fun visitAccess(
+            access: Access,
+            data: D,
+        ): R
+
+        abstract fun visitBranch(
+            branch: Branch,
+            data: D,
+        ): R
+
+        abstract fun visitCall(
+            call: Call,
+            data: D,
+        ): R
+
+        abstract fun visitContext(
+            context: Context,
+            data: D,
+        ): R
+
+        abstract fun visitInvoke(
+            invoke: Invoke,
+            data: D,
+        ): R
+
+        abstract fun visitLaunch(
+            launch: Launch,
+            data: D,
+        ): R
+
+        abstract fun visitInlined(
+            inlined: Meta.Inlined,
+            data: D,
+        ): R
+
+        abstract fun visitLocals(
+            locals: Meta.Locals,
+            data: D,
+        ): R
+
+        abstract fun visitSources(
+            sources: Meta.Sources,
+            data: D,
+        ): R
+
+        abstract fun visitRepeat(
+            repeat: Repeat,
+            data: D,
+        ): R
+
+        abstract fun visitScope(
+            scope: Scope,
+            data: D,
+        ): R
+
+        abstract fun visitSeq(
+            seq: Seq,
+            data: D,
+        ): R
     }
 }

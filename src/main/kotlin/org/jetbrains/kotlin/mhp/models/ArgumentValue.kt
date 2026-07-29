@@ -3,43 +3,34 @@ package org.jetbrains.kotlin.mhp.models
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 
 sealed interface ArgumentValue {
+    val isTree: Boolean
+
     class Reference(
         val symbol: ValueSymbol,
-    ) : ArgumentValue
+    ) : ArgumentValue {
+        override val isTree: Boolean get() = false
+    }
 
     class Scope(
         val scope: ScopeId,
-    ) : ArgumentValue
+    ) : ArgumentValue {
+        override val isTree: Boolean get() = false
+    }
 
     class Tree(
         val tree: AccessTree,
         val args: List<ValueSymbol>,
     ) : ArgumentValue {
-        fun substituteUnhandled(): AccessTree {
-            val sub =
-                Substitution(
-                    valueParams =
-                        args
-                            .filterIsInstance<ValueSymbol.Value>()
-                            .associate { it.symbol to Unhandled },
-                    receiverParams =
-                        args
-                            .filterIsInstance<ValueSymbol.Receiver>()
-                            .associate { it.symbol to Unhandled },
-                )
-            return tree.substituteParameters(sub)
-        }
+        override val isTree: Boolean get() = true
     }
 
-    object Irrelevant : ArgumentValue
+    object Irrelevant : ArgumentValue {
+        override val isTree: Boolean get() = false
+    }
 
-    object Unhandled : ArgumentValue
-
-    fun prependScopeLocation(loc: Location): ArgumentValue =
-        when (this) {
-            is Scope -> Scope(scope.prepend(loc))
-            else -> this
-        }
+    object Unhandled : ArgumentValue {
+        override val isTree: Boolean get() = false
+    }
 
     fun render(): String =
         when (this) {

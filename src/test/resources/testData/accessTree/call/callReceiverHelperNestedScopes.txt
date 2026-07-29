@@ -1,81 +1,18 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (seq
-        (meta sources list
-          (meta sources
-            (launch scope-0
-              (meta inlined
-                (meta sources list
-                  (access list)
-                )
-              )
-            )
-          )
-        )
-        (meta sources
-          (scope scope-1
-            (meta inlined
-              (meta sources list
-                (meta sources
-                  (launch scope-1
-                    (meta inlined
-                      (meta sources list
-                        (access list)
-                      )
-                    )
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
 (seq
   (meta sources list <receiver>
-    (meta sources <receiver>
-      (launch param:<receiver>
-        (meta inlined
-          (meta sources list
-            (access list)
-          )
-        )
-      )
-    )
+    (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
   )
   (meta sources
-    (scope scope-2
-      (meta inlined
-        (meta sources list
-          (meta sources
-            (launch scope-2
-              (meta inlined
-                (meta sources list
-                  (access list)
-                )
-              )
-            )
-          )
-        )
-      )
-    )
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
   )
 )
 
 -- lambda#1 --
 (meta sources list <receiver>
-  (meta sources <receiver>
-    (launch param:<receiver>
-      (meta inlined
-        (meta sources list
-          (access list)
-        )
-      )
-    )
-  )
+  (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )

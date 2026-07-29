@@ -1,5 +1,3 @@
 (meta sources list
-  (meta sources list
-    (access list)
-  )
+  (call /helper (arguments (values (x list))))
 )

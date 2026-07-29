@@ -1,58 +1,28 @@
-(meta sources
-  (scope scope-0
-    (meta inlined
-      (seq
-        (meta sources
-          (launch scope-0
-            (meta inlined
-              (meta sources list
-                (access list)
-              )
-            )
-          )
-        )
-        (meta sources
-          (launch scope-0
-            (meta inlined
-              (meta sources local
-                (access local)
-              )
-            )
-          )
-        )
-      )
-    )
+(seq
+  (meta sources
+    (call kotlin/collections/mutableListOf (arguments))
+  )
+  (meta sources
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
   )
 )
 
 -- lambda#0 --
 (seq
   (meta sources <receiver>
-    (launch param:<receiver>
-      (meta inlined
-        (meta sources list
-          (access list)
-        )
-      )
-    )
+    (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
   )
   (meta sources <receiver>
-    (launch param:<receiver>
-      (meta inlined
-        (meta sources local
-          (access local)
-        )
-      )
-    )
+    (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
   )
 )
 
 -- lambda#1 --
 (meta sources list
-  (access list)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
 -- lambda#2 --
 (meta sources local
-  (access local)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList local))))
 )

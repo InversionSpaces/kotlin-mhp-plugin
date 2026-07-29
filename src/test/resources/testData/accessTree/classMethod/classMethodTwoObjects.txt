@@ -1,36 +1,8 @@
 (seq
   (meta sources a
-    (meta sources
-      (scope scope-0
-        (meta inlined
-          (meta sources
-            (launch scope-0
-              (meta inlined
-                (meta sources a.data
-                  (access a.data)
-                )
-              )
-            )
-          )
-        )
-      )
-    )
+    (call /MyClass.doWork (arguments (class-this (this@MyClass a))))
   )
   (meta sources b
-    (meta sources
-      (scope scope-1
-        (meta inlined
-          (meta sources
-            (launch scope-1
-              (meta inlined
-                (meta sources b.data
-                  (access b.data)
-                )
-              )
-            )
-          )
-        )
-      )
-    )
+    (call /MyClass.doWork (arguments (class-this (this@MyClass b))))
   )
 )

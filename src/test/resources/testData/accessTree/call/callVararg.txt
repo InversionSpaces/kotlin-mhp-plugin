@@ -1,1 +1,3 @@
-(empty)
+(meta sources
+  (call /helper (arguments (values (items *))))
+)

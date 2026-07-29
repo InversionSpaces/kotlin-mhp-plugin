@@ -1,19 +1,16 @@
 (meta sources
-  (meta sources
-    (meta inlined
-      (meta sources list
-        (access list)
-      )
-    )
-  )
+  (call /higherOrder (arguments (values (action <lambda>))))
 )
 
 -- lambda#0 --
 (seq
+  (meta sources
+    (call kotlin/collections/mutableListOf (arguments))
+  )
   (meta sources list
-    (access list)
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
   )
   (meta sources local
-    (access local)
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList local))))
   )
 )

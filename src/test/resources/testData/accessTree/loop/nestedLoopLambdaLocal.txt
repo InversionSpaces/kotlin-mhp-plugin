@@ -1,30 +1,29 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (repeat
-        (meta locals i
-          (meta sources <iterator>
-            (access <iterator>)
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
-(repeat
-  (meta locals i
+(seq
+  (meta sources
+    (call kotlin/collections/mutableListOf (arguments))
+  )
+  (seq
     (seq
-      (meta sources <iterator>
-        (access <iterator>)
+      (meta sources
+        (call kotlin/Int.rangeTo (arguments (values (other *)) (class-this (this@Int *))))
       )
-      (meta sources <receiver>
-        (launch param:<receiver>
-          (meta inlined
-            (meta sources shared
-              (access shared)
-            )
+      (meta sources
+        (call kotlin/ranges/IntProgression.iterator (arguments (class-this (this@IntProgression ?))))
+      )
+    )
+    (repeat
+      (meta locals i
+        (seq
+          (meta sources <iterator>
+            (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
+          )
+          (meta sources <receiver>
+            (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
           )
         )
       )
@@ -34,5 +33,5 @@
 
 -- lambda#1 --
 (meta sources shared
-  (access shared)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList shared))))
 )

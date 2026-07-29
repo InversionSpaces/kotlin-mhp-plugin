@@ -125,4 +125,14 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testNestedLoopLaunchRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/nestedLoopLaunchRace.kt")
     }
+
+    @Test
+    fun testForwardedLambdaCaptureAndArgument() {
+        runTest("src/test/resources/testData/mhpDiagnostic/forwardedLambdaCaptureAndArgument.kt")
+    }
+
+    @Test
+    fun testNestedHelperScopeIdentity() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedHelperScopeIdentity.kt")
+    }
 }

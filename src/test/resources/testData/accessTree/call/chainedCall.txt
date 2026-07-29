@@ -1,22 +1,18 @@
 (seq
-  (meta sources a b
-    (seq
-      (meta sources a
-        (access a)
-      )
-      (meta sources b
-        (access b)
-      )
+  (seq
+    (meta sources a b
+      (call /makeList (arguments (values (a a) (b b))))
+    )
+    (meta sources extra
+      (call /process (arguments (values (extra extra)) (receivers (<receiver> ?))))
     )
   )
-  (meta sources extra
-    (meta sources extra
-      (access extra)
-    )
+  (meta sources
+    (call kotlin/collections/forEach (arguments (values (action <lambda>)) (receivers (<receiver> ?))))
   )
 )
 
 -- lambda#0 --
 (meta sources it
-  (access it)
+  (call kotlin/io/println (arguments (values (message it))))
 )

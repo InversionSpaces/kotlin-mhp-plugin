@@ -13,12 +13,6 @@ sealed interface CoroutineScope {
 
     object Unknown : CoroutineScope
 
-    fun prependScopeLocation(loc: Location): CoroutineScope =
-        when (this) {
-            is Defined -> Defined(id.prepend(loc))
-            else -> this
-        }
-
     fun render(): String =
         when (this) {
             is Current -> "<current>"

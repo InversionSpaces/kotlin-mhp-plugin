@@ -1,7 +1,3 @@
 (meta sources w
-  (meta sources w.container
-    (meta sources w.container.items
-      (access w.container.items)
-    )
-  )
+  (call /Wrapper.process (arguments (class-this (this@Wrapper w))))
 )

@@ -1,21 +1,7 @@
 (meta sources x
   (seq
     (meta sources list
-      (meta sources
-        (scope scope-0
-          (meta inlined
-            (meta sources
-              (launch scope-0
-                (meta inlined
-                  (meta sources list
-                    (access list)
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
+      (call /helper (arguments (values (list list))))
     )
     (access x)
   )

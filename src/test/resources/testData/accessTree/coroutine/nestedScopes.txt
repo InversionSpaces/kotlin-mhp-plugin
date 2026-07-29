@@ -1,41 +1,18 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (seq
-        (meta sources list
-          (access list)
-        )
-        (meta sources
-          (scope scope-1
-            (meta inlined
-              (meta sources list
-                (access list)
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
 (seq
   (meta sources list
-    (access list)
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
   )
   (meta sources
-    (scope scope-2
-      (meta inlined
-        (meta sources list
-          (access list)
-        )
-      )
-    )
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
   )
 )
 
 -- lambda#1 --
 (meta sources list
-  (access list)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )

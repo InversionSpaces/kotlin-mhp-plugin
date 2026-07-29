@@ -1,18 +1,5 @@
 (meta sources list
-  (seq
-    (meta sources list
-      (meta sources list
-        (meta sources list
-          (access list)
-        )
-      )
-    )
-    (meta sources list
-      (meta sources list
-        (meta sources list
-          (access list)
-        )
-      )
-    )
-  )
+  (call /applyTwice (arguments (values (action (meta sources
+  (call /process (arguments))
+)) (list list))))
 )

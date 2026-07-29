@@ -2,6 +2,7 @@ package org.jetbrains.kotlin.mhp.handlers
 
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ScopeId
@@ -19,7 +20,7 @@ class SExprSerializer {
         tree: AccessTree,
         indent: Int,
     ): String {
-        val prefix = "  ".repeat(indent)
+        val prefix = TAB.repeat(indent)
         return when (tree) {
             is AccessTree.Empty -> "$prefix(empty)"
 
@@ -33,6 +34,9 @@ class SExprSerializer {
                 val args = tree.args.joinToString(" ") { serializeArg(it) }
                 if (args.isEmpty()) "$prefix(call $name)" else "$prefix(call $name $args)"
             }
+
+            is AccessTree.Call ->
+                serializeCall(tree, indent)
 
             is AccessTree.Seq -> serializeBranching(tree, "seq", indent)
             is AccessTree.Branch -> serializeBranching(tree, "branch", indent)
@@ -73,7 +77,7 @@ class SExprSerializer {
         tag: String,
         indent: Int,
     ): String {
-        val prefix = "  ".repeat(indent)
+        val prefix = TAB.repeat(indent)
         val childrenStr = tree.children.joinToString("\n") { serializeNode(it, indent + 1) }
         return "$prefix($tag\n$childrenStr\n$prefix)"
     }
@@ -83,10 +87,51 @@ class SExprSerializer {
         header: String,
         indent: Int,
     ): String {
-        val prefix = "  ".repeat(indent)
         val child = tree.children.single()
         val childStr = serializeNode(child, indent + 1)
-        return "$prefix($header\n$childStr\n$prefix)"
+        return serializeWrapping(childStr, header, indent)
+    }
+
+    private fun serializeCall(
+        tree: AccessTree.Call,
+        indent: Int,
+    ): String {
+        val prefix = TAB.repeat(indent)
+        return "$prefix(call ${tree.symbol.callableId} ${serializeArguments(tree.arguments)})"
+    }
+
+    private fun serializeArguments(arguments: CallArgumentMapping): String {
+        fun <K> serializeEntries(
+            entries: Map<K, ArgumentValue>,
+            symbol: (K) -> ValueSymbol,
+        ): String =
+            entries.entries.joinToString(" ") { (key, value) ->
+                "(${serializeValueSymbol(symbol(key))} ${serializeCallArgument(value)})"
+            }
+
+        val entries =
+            buildList {
+                if (arguments.valueParams.isNotEmpty()) {
+                    add("(values ${serializeEntries(arguments.valueParams) { ValueSymbol.Value(it) }})")
+                }
+                if (arguments.receiverParams.isNotEmpty()) {
+                    add("(receivers ${serializeEntries(arguments.receiverParams) { ValueSymbol.Receiver(it) }})")
+                }
+                if (arguments.classThisParams.isNotEmpty()) {
+                    add("(class-this ${serializeEntries(arguments.classThisParams) { ValueSymbol.ClassThis(it) }})")
+                }
+            }
+
+        return if (entries.isEmpty()) "(arguments)" else "(arguments ${entries.joinToString(" ")})"
+    }
+
+    private fun serializeWrapping(
+        sub: String,
+        header: String,
+        indent: Int,
+    ): String {
+        val prefix = TAB.repeat(indent)
+        return "$prefix($header\n$sub\n$prefix)"
     }
 
     private fun scopeName(id: ScopeId): String = scopeNames.getOrPut(id) { "scope-${scopeCounter++}" }
@@ -128,4 +173,15 @@ class SExprSerializer {
             is ArgumentValue.Irrelevant -> "*"
             is ArgumentValue.Unhandled -> "?"
         }
+
+    private fun serializeCallArgument(arg: ArgumentValue): String =
+        if (arg is ArgumentValue.Tree && arg.tree is AccessTree.Meta.Inlined) {
+            "<lambda>"
+        } else {
+            serializeArg(arg)
+        }
+
+    companion object {
+        const val TAB = "  "
+    }
 }

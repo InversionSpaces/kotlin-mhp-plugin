@@ -1,7 +1,10 @@
-(meta sources
-  (repeat
-    (meta sources obj.data
-      (access obj.data)
-    )
+(seq
+  (meta sources
+    (call kotlin/collections/listOf (arguments (values (element *))))
+  )
+  (meta sources
+    (call kotlin/collections/forEach (arguments (values (action (meta sources
+  (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
+))) (receivers (<receiver> ?))))
   )
 )

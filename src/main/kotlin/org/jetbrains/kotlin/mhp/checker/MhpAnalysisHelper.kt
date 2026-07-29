@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
 import org.jetbrains.kotlin.mhp.analysis.MHPState
-import org.jetbrains.kotlin.mhp.analysis.mhpAnalyze
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.report.AccessInfo
@@ -26,6 +25,7 @@ import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.AccessBuildingVisitor
+import org.jetbrains.kotlin.mhp.visitor.MhpAnalysisVisitor
 
 object MhpAnalysisHelper {
     @OptIn(SymbolInternals::class)
@@ -78,10 +78,10 @@ object MhpAnalysisHelper {
             )
         }
 
+        val accessBuildingVisitor = AccessBuildingVisitor(context, messageCollector)
         val tree =
             try {
-                val visitor = AccessBuildingVisitor(context, messageCollector)
-                visitor.getAccessTree(symbol, body)
+                accessBuildingVisitor.getAccessTree(symbol, body)
             } catch (e: MhpAnalysisException) {
                 collector.addFunction(
                     FunctionInfo(
@@ -115,7 +115,26 @@ object MhpAnalysisHelper {
             )
         }
 
-        val mhp = tree.mhpAnalyze()
+        val mhp =
+            try {
+                MhpAnalysisVisitor(accessBuildingVisitor).analyze(symbol, tree)
+            } catch (e: MhpAnalysisException) {
+                collector.addFunction(
+                    FunctionInfo(
+                        fqName = fqName,
+                        location = locationInfo,
+                        status = "failed",
+                        errorKey = e.key,
+                        errorDetail = e.detail,
+                    ),
+                )
+
+                reporter.reportOn(symbol.source, MHP_ANALYSIS_FAILED, e.message ?: e.key)
+                return messageCollector.report(
+                    CompilerMessageSeverity.WARNING,
+                    "MHP analysis failed for $fqName: ${e.message}",
+                )
+            }
         val racePairs = filterRacePairs(mhp)
 
         if (file != null) {

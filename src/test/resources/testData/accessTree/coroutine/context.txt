@@ -1,31 +1,13 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (meta sources Dispatchers.Default
-        (context Dispatchers.Default
-          (meta inlined
-            (meta sources list
-              (access list)
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
 (meta sources Dispatchers.Default
-  (context Dispatchers.Default
-    (meta inlined
-      (meta sources list
-        (access list)
-      )
-    )
-  )
+  (call kotlinx/coroutines/withContext (arguments (values (context Dispatchers.Default) (block <lambda>))))
 )
 
 -- lambda#1 --
 (meta sources list
-  (access list)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )

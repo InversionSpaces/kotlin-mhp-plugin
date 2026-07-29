@@ -1,28 +1,10 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (meta sources
-        (launch scope-0
-          (meta inlined
-            (meta sources obj.value
-              (access obj.value)
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
 (meta sources <receiver>
-  (launch param:<receiver>
-    (meta inlined
-      (meta sources obj.value
-        (access obj.value)
-      )
-    )
-  )
+  (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
 )
 
 -- lambda#1 --

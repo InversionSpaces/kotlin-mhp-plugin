@@ -1,9 +1,3 @@
 (meta sources obj
-  (meta sources obj
-    (meta sources obj
-      (meta sources obj.data
-        (access obj.data)
-      )
-    )
-  )
+  (call /MyClass.a (arguments (class-this (this@MyClass obj))))
 )

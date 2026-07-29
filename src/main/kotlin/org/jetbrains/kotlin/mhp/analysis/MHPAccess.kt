@@ -16,11 +16,6 @@ data class MHPAccess(
     var reportingSource: ResolvedSource? = null
         private set
 
-    private fun setReportingSource(source: ResolvedSource?): MHPAccess = this.also { it.reportingSource = source }
-
-    private fun preservingReportingSource(f: MHPAccess.() -> MHPAccess): MHPAccess =
-        f().setReportingSource(reportingSource)
-
     fun render(): String {
         val base = "(${symbol.render()}, ${scope.render()}, ${context.render()})"
         if (trace.isEmpty()) return base
@@ -36,14 +31,16 @@ data class MHPAccess(
 
     fun replaceCurrentScope(target: CoroutineScope): MHPAccess {
         if (scope != CoroutineScope.Current) return this
-        val saved = reportingSource
-        return preservingReportingSource { copy(scope = target) }
+        return preserveReportingSource {
+            copy(scope = target)
+        }
     }
 
     fun replaceCurrentContext(target: CoroutineContext): MHPAccess {
         if (context != CoroutineContext.Current) return this
-        val saved = reportingSource
-        return preservingReportingSource { copy(context = target) }
+        return preserveReportingSource {
+            copy(context = target)
+        }
     }
 
     fun withInliningSources(
@@ -54,14 +51,14 @@ data class MHPAccess(
         while (true) {
             val source = sources[current]
             if (source != null) {
-                return copy(
-                    trace = listOf(source) + trace,
-                ).setReportingSource(source)
+                return copy(trace = listOf(source) + trace).also {
+                    it.reportingSource = source
+                }
             }
             if (current is ValueSymbol.Property && current.root != null) {
                 current = current.root
             } else {
-                return preservingReportingSource {
+                return preserveReportingSource {
                     copy(trace = listOf(defaultSource) + trace)
                 }
             }
@@ -70,12 +67,16 @@ data class MHPAccess(
 
     fun resolveReportingSource(currentFile: FirFile): ResolvedSource {
         require(trace.isNotEmpty()) { "MHPAccess trace is empty for ${symbol.render()}" }
-        if (reportingSource != null && reportingSource?.file == currentFile) {
-            return reportingSource!!
+        val reporting = reportingSource
+        if (reporting?.file == currentFile) {
+            return reporting
         }
         return trace.firstOrNull { it.file == currentFile }
             ?: error("No source in current file ${currentFile.name} for ${symbol.render()}")
     }
+
+    private fun preserveReportingSource(f: MHPAccess.() -> MHPAccess): MHPAccess =
+        f().also { it.reportingSource = reportingSource }
 
     companion object {
         fun current(symbol: ValueSymbol) = MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)

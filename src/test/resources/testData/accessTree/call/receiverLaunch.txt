@@ -1,14 +1,8 @@
 (meta sources <receiver>
-  (launch param:<receiver>
-    (meta inlined
-      (meta sources list
-        (access list)
-      )
-    )
-  )
+  (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
 )
 
 -- lambda#0 --
 (meta sources list
-  (access list)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )

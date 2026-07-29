@@ -1,58 +1,23 @@
 (meta sources
-  (scope scope-0
-    (meta inlined
-      (branch
-        (meta sources
-          (launch scope-0
-            (meta inlined
-              (meta sources x
-                (access x)
-              )
-            )
-          )
-        )
-        (meta sources Dispatchers.Default
-          (context Dispatchers.Default
-            (meta inlined
-              (meta sources y
-                (access y)
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#0 --
 (branch
   (meta sources <receiver>
-    (launch param:<receiver>
-      (meta inlined
-        (meta sources x
-          (access x)
-        )
-      )
-    )
+    (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
   )
   (meta sources Dispatchers.Default
-    (context Dispatchers.Default
-      (meta inlined
-        (meta sources y
-          (access y)
-        )
-      )
-    )
+    (call kotlinx/coroutines/withContext (arguments (values (context Dispatchers.Default) (block <lambda>))))
   )
 )
 
 -- lambda#1 --
 (meta sources x
-  (access x)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList x))))
 )
 
 -- lambda#2 --
 (meta sources y
-  (access y)
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList y))))
 )

@@ -1,11 +1,5 @@
 (meta sources list
-  (meta sources list
-    (meta inlined
-      (meta sources list
-        (access list)
-      )
-    )
-  )
+  (call /withLocal (arguments (values (action <lambda>) (list list))))
 )
 
 -- lambda#0 --

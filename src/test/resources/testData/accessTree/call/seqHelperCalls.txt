@@ -1,12 +1,8 @@
 (seq
   (meta sources a
-    (meta sources a
-      (access a)
-    )
+    (call /readList (arguments (values (x a))))
   )
   (meta sources b
-    (meta sources b
-      (access b)
-    )
+    (call /writeList (arguments (values (x b))))
   )
 )

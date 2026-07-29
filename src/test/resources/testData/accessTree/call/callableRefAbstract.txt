@@ -1,5 +1,5 @@
 (meta sources list
-  (meta sources list
-    (access base list)
-  )
+  (call /invoker (arguments (values (action (meta sources
+  (call /Base.doSomething (arguments (class-this (this@Base base))))
+)) (list list))))
 )

@@ -1,3 +1,10 @@
-(meta sources list
-  (access list)
+(seq
+  (meta sources list
+    (call kotlin/collections/listOf (arguments (values (element list))))
+  )
+  (meta sources
+    (call kotlin/collections/forEach (arguments (values (action (meta sources
+  (call /helper (arguments))
+))) (receivers (<receiver> ?))))
+  )
 )

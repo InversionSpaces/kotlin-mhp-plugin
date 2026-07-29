@@ -1,4 +1,13 @@
-(empty)
+(meta sources
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+)
 
 -- lambda#0 --
-(empty)
+(seq
+  (meta sources <receiver>
+    (call /helper (arguments (receivers (<receiver> <receiver>))))
+  )
+  (meta sources <receiver>
+    (call /helper (arguments (receivers (<receiver> <receiver>))))
+  )
+)

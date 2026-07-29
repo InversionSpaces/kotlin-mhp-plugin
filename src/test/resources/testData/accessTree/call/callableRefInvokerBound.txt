@@ -1,7 +1,5 @@
 (meta sources
-  (meta sources
-    (meta sources obj.data
-      (access obj.data)
-    )
-  )
+  (call /invoker (arguments (values (action (meta sources
+  (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
+)))))
 )

@@ -1,92 +1,18 @@
 (meta sources obj
-  (meta inlined
-    (meta sources
-      (scope scope-0
-        (meta inlined
-          (seq
-            (meta sources obj
-              (meta sources
-                (launch scope-0
-                  (meta inlined
-                    (meta sources obj.data
-                      (access obj.data)
-                    )
-                  )
-                )
-              )
-            )
-            (meta sources obj
-              (meta sources
-                (launch scope-0
-                  (meta inlined
-                    (meta sources obj.data
-                      (access obj.data)
-                    )
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlin/with (arguments (values (receiver obj) (block <lambda>))))
 )
 
 -- lambda#0 --
 (meta sources
-  (scope scope-1
-    (meta inlined
-      (seq
-        (meta sources <receiver>
-          (meta sources
-            (launch scope-1
-              (meta inlined
-                (meta sources <receiver>.data
-                  (access <receiver>.data)
-                )
-              )
-            )
-          )
-        )
-        (meta sources <receiver>
-          (meta sources
-            (launch scope-1
-              (meta inlined
-                (meta sources <receiver>.data
-                  (access <receiver>.data)
-                )
-              )
-            )
-          )
-        )
-      )
-    )
-  )
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
 )
 
 -- lambda#1 --
 (seq
   (meta sources <receiver> <receiver>
-    (meta sources <receiver>
-      (launch param:<receiver>
-        (meta inlined
-          (meta sources <receiver>.data
-            (access <receiver>.data)
-          )
-        )
-      )
-    )
+    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
   )
   (meta sources <receiver> <receiver>
-    (meta sources <receiver>
-      (launch param:<receiver>
-        (meta inlined
-          (meta sources <receiver>.data
-            (access <receiver>.data)
-          )
-        )
-      )
-    )
+    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
   )
 )
