@@ -76,11 +76,16 @@ class MhpFunctionInfoStorage(
                     val blockParam = symbol.valueParameterSymbols.last()
                     val contextSymbol = ValueSymbol.Value(contextParam)
                     val context = CoroutineContext.Reference(contextSymbol)
-                    val arg = ArgumentValue.Reference(contextSymbol)
+                    val scope = ScopeId(Location.Special("<with context>"))
+                    val arg = ArgumentValue.Scope(scope)
                     val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
-                    AccessTree.context(
-                        child = block,
-                        context = context,
+                    AccessTree.scope(
+                        child =
+                            AccessTree.context(
+                                child = block,
+                                context = context,
+                            ),
+                        scope = scope,
                     )
                 }
 

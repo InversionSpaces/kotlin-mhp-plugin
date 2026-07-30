@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallSiteId
-import org.jetbrains.kotlin.mhp.models.buildArgumentMapping
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
@@ -87,15 +86,7 @@ class MhpAnalysisVisitor(
         when (val resolved = data.resolve(invoke.symbol)) {
             is AnalysisScope.ResolvedValue.Tree -> {
                 val value = resolved.value
-                val arguments =
-                    buildArgumentMapping {
-                        value.args.zip(invoke.args).forEach { (parameter, argument) ->
-                            put(parameter, argument)
-                        }
-                        value.args.drop(invoke.args.size).forEach {
-                            put(it, ArgumentValue.Unhandled)
-                        }
-                    }
+                val arguments = value.bind(invoke.args)
                 val invokeScope = data.enterInvoke(resolved.definitionScope, arguments)
                 visit(value.tree, invokeScope)
             }
@@ -194,12 +185,7 @@ class MhpAnalysisVisitor(
             resolved
                 .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
                 .map { tree ->
-                    val treeArguments =
-                        buildArgumentMapping {
-                            tree.value.args.forEach {
-                                put(it, ArgumentValue.Unhandled)
-                            }
-                        }
+                    val treeArguments = tree.value.bind(emptyList())
                     visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
                 }
 

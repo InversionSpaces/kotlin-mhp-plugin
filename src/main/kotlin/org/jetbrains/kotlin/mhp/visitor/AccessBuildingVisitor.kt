@@ -386,7 +386,7 @@ class AccessBuildingVisitor(
 
         val info = getFunctionInfo(lambda.symbol, lambdaBody)
 
-        val args =
+        val parameters =
             buildList {
                 lambda.receiverParameter?.let {
                     add(ValueSymbol.Receiver(it.symbol))
@@ -397,8 +397,9 @@ class AccessBuildingVisitor(
             }
 
         val inlinedTree = AccessTree.inlined(info.pruned)
+        val value = ArgumentValue.Tree(inlinedTree, parameters)
 
-        return VisitResult.expression(ArgumentValue.Tree(inlinedTree, args))
+        return VisitResult.expression(value)
     }
 
     // TODO: handle anonymous object init blocks and property initializers
@@ -528,7 +529,7 @@ class AccessBuildingVisitor(
         val callSource = ResolvedSource(source, currentFile)
         val locationTree = AccessTree.sources(callTree, emptyMap(), callSource)
 
-        val unboundParams =
+        val parameters =
             buildList {
                 if (dispatchValue == null) {
                     val classTag = calleeSymbol.containingClassLookupTag()
@@ -547,7 +548,7 @@ class AccessBuildingVisitor(
 
         return VisitResult.expression(
             receiverTree,
-            ArgumentValue.Tree(locationTree, unboundParams),
+            ArgumentValue.Tree(locationTree, parameters),
         )
     }
 

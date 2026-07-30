@@ -40,6 +40,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testWithContextJoinsChildren() {
+        runTest("src/test/resources/testData/mhpDiagnostic/withContextJoinsChildren.kt")
+    }
+
+    @Test
     fun testLambdaLocalRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/lambdaLocalRace.kt")
     }

@@ -4,7 +4,9 @@ suspend fun test(list: MutableList<String>) {
     coroutineScope {
         launch {
             withContext(Dispatchers.Default) {
-                <!POSSIBLE_DATA_RACE!>list<!>.add("a")
+                launch {
+                    <!POSSIBLE_DATA_RACE!>list<!>.add("a")
+                }
             }
         }
         launch {
