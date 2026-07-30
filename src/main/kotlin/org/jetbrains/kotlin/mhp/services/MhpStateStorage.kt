@@ -30,9 +30,8 @@ class MhpStateStorage(
                 results[symbol] = StateResult.Found(it)
             }
         } catch (e: Exception) {
-            val exception =
-                e as? MhpAnalysisException
-                    ?: MhpAnalysisException("ANALYSIS_FAILED", "${e::class.simpleName}: ${e.message}")
+            val exception = e as? MhpAnalysisException
+                ?: MhpAnalysisException("ANALYSIS_FAILED", "${e::class.simpleName}: ${e.message}")
             results[symbol] = StateResult.Failed(exception)
             throw exception
         }

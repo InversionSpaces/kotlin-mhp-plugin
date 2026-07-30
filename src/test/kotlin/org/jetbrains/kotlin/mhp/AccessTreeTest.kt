@@ -408,6 +408,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testAccessTypes() {
+        runTest("src/test/resources/testData/accessTree/expression/accessTypes.kt")
+    }
+
+    @Test
     fun testConstructorCall() {
         runTest("src/test/resources/testData/accessTree/expression/constructorCall.kt")
     }

@@ -1,6 +1,7 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.mhp.analysis.MHPState.Companion.empty
+import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
@@ -24,13 +25,13 @@ fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
 
 fun Iterable<MHPState>.foldM(combine: (MHPState, MHPState) -> MHPState): MHPState = fold(empty, combine)
 
-fun ValueSymbol.toMHPAccess(): MHPAccess? =
+fun ValueSymbol.toMHPAccess(type: AccessType): MHPAccess? =
     when (this) {
-        is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(this)
+        is ValueSymbol.Value, is ValueSymbol.Property -> MHPAccess.current(this, type)
         is ValueSymbol.Receiver, is ValueSymbol.ClassRef, is ValueSymbol.ClassThis -> null
     }
 
-fun ArgumentValue.toMHPAccess(): MHPAccess? {
+fun ArgumentValue.toMHPAccess(type: AccessType): MHPAccess? {
     val param = this as? ArgumentValue.Reference ?: return null
-    return param.symbol.toMHPAccess()
+    return param.symbol.toMHPAccess(type)
 }

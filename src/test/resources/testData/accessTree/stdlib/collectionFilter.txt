@@ -1,18 +1,39 @@
 (meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources list
+    (call kotlin/collections/filter (arguments (values (predicate <tree-argument#1>)) (receivers (<receiver> list))))
+  )
+)
+
+-- tree argument#1 --
+(meta inlined
+  (meta sources <receiver>
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+  )
+)
+
+-- tree argument#2 --
+(meta inlined
+  (meta sources item list
+    (call kotlin/collections/MutableList.add (arguments (values (element item)) (class-this (this@MutableList list))))
+  )
+)
+
+-- lambda --
 (meta sources list
-  (call kotlin/collections/filter (arguments (values (predicate <lambda>)) (receivers (<receiver> list))))
+  (call kotlin/collections/filter (arguments (values (predicate <tree-argument#1>)) (receivers (<receiver> list))))
 )
 
--- lambda#1 --
+-- lambda --
 (meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
+  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
 )
 
--- lambda#2 --
+-- lambda --
 (meta sources item list
   (call kotlin/collections/MutableList.add (arguments (values (element item)) (class-this (this@MutableList list))))
 )

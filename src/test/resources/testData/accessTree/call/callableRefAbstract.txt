@@ -1,5 +1,13 @@
-(meta sources list
-  (call /invoker (arguments (values (action (meta sources
+(seq
+  (meta sources base
+    (read base)
+  )
+  (meta sources list
+    (call /invoker (arguments (values (action <tree-argument#0>) (list list))))
+  )
+)
+
+-- tree argument#0 --
+(meta sources
   (call /Base.doSomething (arguments (class-this (this@Base base))))
-)) (list list))))
 )

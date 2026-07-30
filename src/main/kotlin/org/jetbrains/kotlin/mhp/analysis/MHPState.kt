@@ -58,12 +58,11 @@ class MHPState(
     fun substitute(analysisScope: AnalysisScope): MHPState {
         val newAcs = acs.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
         val newPar = par.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
-        val newMhp =
-            mhp.mapNotNullTo(mutableSetOf()) { (left, right) ->
-                val resolvedLeft = left.substitute(analysisScope) ?: return@mapNotNullTo null
-                val resolvedRight = right.substitute(analysisScope) ?: return@mapNotNullTo null
-                resolvedLeft to resolvedRight
-            }
+        val newMhp = mhp.mapNotNullTo(mutableSetOf()) { (left, right) ->
+            val resolvedLeft = left.substitute(analysisScope) ?: return@mapNotNullTo null
+            val resolvedRight = right.substitute(analysisScope) ?: return@mapNotNullTo null
+            resolvedLeft to resolvedRight
+        }
 
         return MHPState(newAcs, newPar, newMhp)
     }

@@ -1,8 +1,23 @@
 (meta sources
-  (call /higherOrder (arguments (values (action <lambda>))))
+  (call /higherOrder (arguments (values (action <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (seq
+    (meta sources
+      (call kotlin/collections/mutableListOf (arguments))
+    )
+    (meta sources list
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+    )
+    (meta sources
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
+    )
+  )
+)
+
+-- lambda --
 (seq
   (meta sources
     (call kotlin/collections/mutableListOf (arguments))

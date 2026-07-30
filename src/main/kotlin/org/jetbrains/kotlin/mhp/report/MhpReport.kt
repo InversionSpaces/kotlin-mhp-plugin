@@ -1,5 +1,7 @@
 package org.jetbrains.kotlin.mhp.report
 
+import org.jetbrains.kotlin.mhp.models.AccessType
+
 data class MhpReport(
     val version: String = "1.0",
     val tool: ToolInfo,
@@ -44,6 +46,7 @@ data class AccessInfo(
     val trace: List<TraceEntry>,
     val scope: String,
     val context: String,
+    val type: AccessType,
 )
 
 data class LocationInfo(

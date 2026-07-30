@@ -1,28 +1,61 @@
 (meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources list
+    (call kotlin/apply (arguments (values (block <tree-argument#1>)) (receivers (<receiver> list))))
+  )
+)
+
+-- tree argument#1 --
+(meta inlined
+  (seq
+    (meta sources <receiver>
+      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+    )
+    (meta sources <receiver>
+      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#3>)) (receivers (<receiver> <receiver>))))
+    )
+  )
+)
+
+-- tree argument#2 --
+(meta inlined
+  (meta sources <receiver>
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList <receiver>))))
+  )
+)
+
+-- tree argument#3 --
+(meta inlined
+  (meta sources <receiver>
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList <receiver>))))
+  )
+)
+
+-- lambda --
 (meta sources list
-  (call kotlin/apply (arguments (values (block <lambda>)) (receivers (<receiver> list))))
+  (call kotlin/apply (arguments (values (block <tree-argument#1>)) (receivers (<receiver> list))))
 )
 
--- lambda#1 --
+-- lambda --
 (seq
   (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
   )
   (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#3>)) (receivers (<receiver> <receiver>))))
   )
 )
 
--- lambda#2 --
+-- lambda --
 (meta sources <receiver>
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList <receiver>))))
 )
 
--- lambda#3 --
+-- lambda --
 (meta sources <receiver>
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList <receiver>))))
 )

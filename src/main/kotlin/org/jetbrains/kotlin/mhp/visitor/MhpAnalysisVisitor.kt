@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
 import org.jetbrains.kotlin.mhp.models.AccessTree
+import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallSiteId
@@ -24,7 +25,7 @@ class MhpAnalysisVisitor(
     override fun visitAccess(
         access: AccessTree.Access,
         data: AnalysisScope,
-    ): MHPState = analyzeValues(access.vars, data)
+    ): MHPState = analyzeValues(access.vars, access.type, data)
 
     override fun visitBranch(
         branch: AccessTree.Branch,
@@ -35,9 +36,8 @@ class MhpAnalysisVisitor(
         call: AccessTree.Call,
         data: AnalysisScope,
     ): MHPState {
-        val callee =
-            accessBuildingVisitor.getAccessTree(call.symbol)
-                ?: return analyzeValues(call.arguments.values(), data)
+        val callee = accessBuildingVisitor.getAccessTree(call.symbol)
+            ?: return analyzeValues(call.arguments.values(), AccessType.UNKNOWN, data)
 
         if (!activeCallSites.add(call.siteId)) {
             return approximateRecursiveCall(call.siteId)
@@ -56,11 +56,10 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState {
         val resolvedArguments = data.resolve(call.arguments)
-        val callScope =
-            data.enterCall(
-                arguments = resolvedArguments,
-                location = call.location,
-            )
+        val callScope = data.enterCall(
+            arguments = resolvedArguments,
+            location = call.location,
+        )
 
         if (resolvedArguments.values.any { it.isTree }) {
             return visit(callee, callScope)
@@ -96,12 +95,13 @@ class MhpAnalysisVisitor(
                     is ArgumentValue.Reference ->
                         analyzeValues(
                             listOf(value) + invoke.args,
+                            AccessType.UNKNOWN,
                             data,
                         )
 
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
-                    -> analyzeValues(invoke.args, data)
+                    -> analyzeValues(invoke.args, AccessType.UNKNOWN, data)
 
                     is ArgumentValue.Scope -> error("Can't invoke coroutine scope")
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
@@ -128,10 +128,9 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState {
         val child = visit(locals.child, data)
-        val resolvedLocals =
-            locals.locals.mapNotNullTo(mutableSetOf()) {
-                (data.resolve(it).value as? ArgumentValue.Reference)?.symbol
-            }
+        val resolvedLocals = locals.locals.mapNotNullTo(mutableSetOf()) {
+            (data.resolve(it).value as? ArgumentValue.Reference)?.symbol
+        }
         val newAcs = child.acs.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
         val newPar = child.par.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
         return MHPState(newAcs, newPar, child.mhp)
@@ -141,15 +140,14 @@ class MhpAnalysisVisitor(
         sources: AccessTree.Meta.Sources,
         data: AnalysisScope,
     ): MHPState {
-        val resolvedSources =
-            buildMap {
-                sources.sources.forEach { (symbol, source) ->
-                    val value = data.resolve(symbol).value
-                    if (value is ArgumentValue.Reference) {
-                        put(value.symbol, source)
-                    }
+        val resolvedSources = buildMap {
+            sources.sources.forEach { (symbol, source) ->
+                val value = data.resolve(symbol).value
+                if (value is ArgumentValue.Reference) {
+                    put(value.symbol, source)
                 }
             }
+        }
         return visit(sources.child, data)
             .withInliningSources(resolvedSources, sources.defaultSource)
     }
@@ -173,21 +171,20 @@ class MhpAnalysisVisitor(
 
     private fun analyzeValues(
         values: List<ArgumentValue>,
+        type: AccessType,
         scope: AnalysisScope,
     ): MHPState {
         val resolved = values.map { scope.resolve(it) }
-        val accesses =
-            resolved
-                .mapNotNullTo(mutableSetOf()) {
-                    (it.value as? ArgumentValue.Reference)?.toMHPAccess()
-                }.let { MHPState.acs(it) }
-        val trees =
-            resolved
-                .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
-                .map { tree ->
-                    val treeArguments = tree.value.bind(emptyList())
-                    visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
-                }
+        val accesses = resolved
+            .mapNotNullTo(mutableSetOf()) {
+                (it.value as? ArgumentValue.Reference)?.toMHPAccess(type)
+            }.let { MHPState.acs(it) }
+        val trees = resolved
+            .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
+            .map { tree ->
+                val treeArguments = tree.value.bind(emptyList())
+                visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
+            }
 
         return (listOf(accesses) + trees).foldM(MHPState::seq)
     }

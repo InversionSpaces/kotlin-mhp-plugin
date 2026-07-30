@@ -2,9 +2,15 @@
   (meta sources
     (call kotlin/collections/listOf (arguments (values (element *))))
   )
-  (meta sources
-    (call kotlin/collections/forEach (arguments (values (action (meta sources
-  (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
-))) (receivers (<receiver> ?))))
+  (meta sources obj
+    (read obj)
   )
+  (meta sources
+    (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
+  )
+)
+
+-- tree argument#0 --
+(meta sources
+  (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
 )

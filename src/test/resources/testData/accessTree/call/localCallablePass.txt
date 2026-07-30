@@ -1,8 +1,15 @@
 (meta sources list
-  (call /withLocal (arguments (values (action <lambda>) (list list))))
+  (call /withLocal (arguments (values (action <tree-argument#0>) (list list))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources l a
+    (call a l)
+  )
+)
+
+-- lambda --
 (meta sources l a
   (call a l)
 )

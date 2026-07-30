@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
 import org.jetbrains.kotlin.mhp.analysis.MHPState
+import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.report.AccessInfo
@@ -43,24 +44,23 @@ object MhpAnalysisHelper {
 
         val file = context.containingFileSymbol?.fir
         val source = symbol.source
-        val locationInfo =
-            if (file == null) {
-                null.also {
-                    messageCollector.report(
-                        CompilerMessageSeverity.LOGGING,
-                        "Function $fqName has no containing file",
-                    )
-                }
-            } else if (source == null) {
-                null.also {
-                    messageCollector.report(
-                        CompilerMessageSeverity.LOGGING,
-                        "Function $fqName has no source",
-                    )
-                }
-            } else {
-                extractLocation(file, source)
+        val locationInfo = if (file == null) {
+            null.also {
+                messageCollector.report(
+                    CompilerMessageSeverity.LOGGING,
+                    "Function $fqName has no containing file",
+                )
             }
+        } else if (source == null) {
+            null.also {
+                messageCollector.report(
+                    CompilerMessageSeverity.LOGGING,
+                    "Function $fqName has no source",
+                )
+            }
+        } else {
+            extractLocation(file, source)
+        }
 
         if (body == null) {
             collector.addFunction(
@@ -127,6 +127,7 @@ object MhpAnalysisHelper {
         state.mhp.filter { (left, right) ->
             // left.scope == right.scope &&
             left.symbol == right.symbol &&
+                !(left.type == AccessType.READ && right.type == AccessType.READ) &&
                 contextsCanRace(left.context, right.context)
         }
 
@@ -140,13 +141,13 @@ object MhpAnalysisHelper {
                 left.resolveReportingSource(currentFile).source,
                 POSSIBLE_DATA_RACE,
                 left.symbol.name,
-                "accessed in ${left.context.render()}",
+                "${left.type.name} access in ${left.context.render()}",
             )
             reporter.reportOn(
                 right.resolveReportingSource(currentFile).source,
                 POSSIBLE_DATA_RACE,
                 right.symbol.name,
-                "accessed in ${right.context.render()}",
+                "${right.type.name} access in ${right.context.render()}",
             )
         }
     }
@@ -173,14 +174,14 @@ object MhpAnalysisHelper {
         access: MHPAccess,
         currentFile: FirFile?,
     ): AccessInfo {
-        val location =
-            if (currentFile != null) {
-                access.resolveReportingSource(currentFile).extractLocation()
-            } else {
-                access.trace.first().extractLocation()
-            }
+        val location = if (currentFile != null) {
+            access.resolveReportingSource(currentFile).extractLocation()
+        } else {
+            access.trace.first().extractLocation()
+        }
         return AccessInfo(
-            message = access.context.render(),
+            type = access.type,
+            message = "${access.type.name} access in ${access.context.render()}",
             location = location,
             trace = access.trace.map { TraceEntry(location = it.extractLocation()) },
             scope = access.scope.render(),

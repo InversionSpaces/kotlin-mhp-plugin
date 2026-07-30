@@ -1,8 +1,46 @@
 (meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (seq
+    (meta sources
+      (call kotlin/collections/mutableListOf (arguments))
+    )
+    (seq
+      (seq
+        (meta sources
+          (call kotlin/Int.rangeTo (arguments (values (other *)) (class-this (this@Int *))))
+        )
+        (meta sources
+          (call kotlin/ranges/IntProgression.iterator (arguments (class-this (this@IntProgression ?))))
+        )
+      )
+      (repeat
+        (meta locals i
+          (seq
+            (meta sources <iterator>
+              (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
+            )
+            (meta sources <receiver>
+              (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
+-- tree argument#1 --
+(meta inlined
+  (meta sources shared
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList shared))))
+  )
+)
+
+-- lambda --
 (seq
   (meta sources
     (call kotlin/collections/mutableListOf (arguments))
@@ -23,7 +61,7 @@
             (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
           )
           (meta sources <receiver>
-            (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
+            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
           )
         )
       )
@@ -31,7 +69,7 @@
   )
 )
 
--- lambda#1 --
+-- lambda --
 (meta sources shared
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList shared))))
 )

@@ -1,13 +1,32 @@
 (meta sources obj
-  (call kotlin/with (arguments (values (receiver obj) (block <lambda>))))
+  (call kotlin/with (arguments (values (receiver obj) (block <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
+  )
+)
+
+-- tree argument#1 --
+(meta inlined
+  (seq
+    (meta sources <receiver> <receiver>
+      (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
+    )
+    (meta sources <receiver> <receiver>
+      (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
+    )
+  )
+)
+
+-- lambda --
 (meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
 )
 
--- lambda#1 --
+-- lambda --
 (seq
   (meta sources <receiver> <receiver>
     (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))

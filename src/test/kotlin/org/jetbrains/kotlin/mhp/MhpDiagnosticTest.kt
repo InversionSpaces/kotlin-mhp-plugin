@@ -35,6 +35,16 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testReadReadNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/readReadNoRace.kt")
+    }
+
+    @Test
+    fun testReadWriteRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/readWriteRace.kt")
+    }
+
+    @Test
     fun testContextRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/contextRace.kt")
     }

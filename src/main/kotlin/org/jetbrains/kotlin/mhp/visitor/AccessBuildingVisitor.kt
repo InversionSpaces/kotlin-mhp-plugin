@@ -63,6 +63,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.AccessTree
+import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.Location
@@ -78,20 +79,20 @@ import org.jetbrains.kotlin.mhp.models.buildArgumentMapping as buildCallArgument
 class AccessBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
-) : FirVisitor<VisitResult, Unit>() {
+) : FirVisitor<VisitResult, AccessType?>() {
     @OptIn(SymbolInternals::class)
-    private var currentFile: FirFile =
-        mhpRequireNotNull(
-            context.containingFileSymbol?.fir,
-            "NO_FILE_SYMBOL",
-        )
+    private var currentFile: FirFile = mhpRequireNotNull(
+        context.containingFileSymbol?.fir,
+        "NO_FILE_SYMBOL",
+    )
 
-    private fun FirElement.toVisitResult(): VisitResult = accept(this@AccessBuildingVisitor, Unit)
+    private fun FirElement.toVisitResult(accessType: AccessType? = null): VisitResult =
+        accept(this@AccessBuildingVisitor, accessType)
 
-    private fun FirElement.toAccessTree(): AccessTree = toVisitResult().tree
+    private fun FirElement.toAccessTree(): AccessTree = toVisitResult(AccessType.READ).tree
 
-    private fun FirExpression.toExpressionResult(): ExpressionResult {
-        val res = toVisitResult()
+    private fun FirExpression.toExpressionResult(accessType: AccessType? = null): ExpressionResult {
+        val res = accept(this@AccessBuildingVisitor, accessType)
         return res as ExpressionResult
     }
 
@@ -99,7 +100,7 @@ class AccessBuildingVisitor(
 
     override fun visitElement(
         element: FirElement,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         when (element) {
             is FirUnitExpression -> return VisitResult.empty
@@ -121,28 +122,28 @@ class AccessBuildingVisitor(
 
     override fun visitSmartCastExpression(
         smartCastExpression: FirSmartCastExpression,
-        data: Unit,
-    ): VisitResult = smartCastExpression.originalExpression.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = smartCastExpression.originalExpression.toVisitResult(data)
 
     override fun visitCheckedSafeCallSubject(
         checkedSafeCallSubject: FirCheckedSafeCallSubject,
-        data: Unit,
-    ): VisitResult = checkedSafeCallSubject.originalReceiverRef.value.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = checkedSafeCallSubject.originalReceiverRef.value.toVisitResult(data)
 
     override fun visitCheckNotNullCall(
         checkNotNullCall: FirCheckNotNullCall,
-        data: Unit,
-    ): VisitResult = checkNotNullCall.argument.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = checkNotNullCall.argument.toVisitResult(data)
 
     override fun visitDesugaredAssignmentValueReferenceExpression(
         desugaredAssignmentValueReferenceExpression: FirDesugaredAssignmentValueReferenceExpression,
-        data: Unit,
-    ): VisitResult = desugaredAssignmentValueReferenceExpression.expressionRef.value.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = desugaredAssignmentValueReferenceExpression.expressionRef.value.toVisitResult(data)
 
     override fun visitSpreadArgumentExpression(
         spreadArgumentExpression: FirSpreadArgumentExpression,
-        data: Unit,
-    ): VisitResult = spreadArgumentExpression.expression.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = spreadArgumentExpression.expression.toVisitResult(data)
 
     // endregion
 
@@ -150,25 +151,25 @@ class AccessBuildingVisitor(
 
     override fun visitBlock(
         block: FirBlock,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val children = block.statements.map { it.toVisitResult().tree }
+        val children = block.statements.map { it.toVisitResult(AccessType.READ).tree }
 
         return VisitResult.unhandled(AccessTree.seq(children))
     }
 
     override fun visitWhileLoop(
         whileLoop: FirWhileLoop,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult = visitLoopImpl(whileLoop)
 
     override fun visitDoWhileLoop(
         doWhileLoop: FirDoWhileLoop,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult = visitLoopImpl(doWhileLoop)
 
     private fun visitLoopImpl(loop: FirLoop): VisitResult {
-        val block = loop.block.toVisitResult().tree
+        val block = loop.block.toVisitResult(AccessType.READ).tree
 
         val localProperties = ScopePropertiesCollector.collect(loop.block)
         val localsTree = AccessTree.firLocals(block, localProperties)
@@ -178,67 +179,62 @@ class AccessBuildingVisitor(
 
     override fun visitWhenExpression(
         whenExpression: FirWhenExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val branches =
-            whenExpression.branches.map {
-                val branchTree = it.result.toVisitResult().tree
+        val branches = whenExpression.branches.map {
+            val branchTree = it.result.toVisitResult(AccessType.READ).tree
 
-                val localProperties = ScopePropertiesCollector.collect(it.result)
+            val localProperties = ScopePropertiesCollector.collect(it.result)
 
-                AccessTree.firLocals(branchTree, localProperties)
-            }
+            AccessTree.firLocals(branchTree, localProperties)
+        }
 
         return VisitResult.unhandled(AccessTree.branch(branches))
     }
 
     override fun visitReturnExpression(
         returnExpression: FirReturnExpression,
-        data: Unit,
-    ): VisitResult = returnExpression.result.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = returnExpression.result.toVisitResult(AccessType.READ)
 
     // TODO: model try/catch as branch instead of seq
     override fun visitTryExpression(
         tryExpression: FirTryExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val trees =
-            buildList {
-                add(tryExpression.tryBlock.toVisitResult().tree)
-                tryExpression.catches.forEach {
-                    add(it.block.toVisitResult().tree)
-                }
-                tryExpression.finallyBlock?.let {
-                    add(it.toVisitResult().tree)
-                }
+        val trees = buildList {
+            add(tryExpression.tryBlock.toVisitResult(AccessType.READ).tree)
+            tryExpression.catches.forEach {
+                add(it.block.toVisitResult(AccessType.READ).tree)
             }
+            tryExpression.finallyBlock?.let {
+                add(it.toVisitResult(AccessType.READ).tree)
+            }
+        }
 
         return VisitResult.unhandled(AccessTree.seq(trees))
     }
 
     override fun visitProperty(
         property: FirProperty,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val initializer = property.initializer ?: return VisitResult.empty
-        return VisitResult.statement(initializer.toVisitResult().tree)
+        return VisitResult.statement(initializer.toVisitResult(AccessType.READ).tree)
     }
 
     override fun visitVariableAssignment(
         variableAssignment: FirVariableAssignment,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val lValueResult = variableAssignment.lValue.toExpressionResult()
-        val rValueResult = variableAssignment.rValue.toVisitResult()
-        val writeTree = AccessTree.access(lValueResult.value)
+        val rValueResult = variableAssignment.rValue.toVisitResult(AccessType.READ)
+        val writeTree = lValueResult.value.makeAccess(
+            variableAssignment,
+            AccessType.WRITE,
+        )
         val tree = AccessTree.seq(lValueResult.tree, rValueResult.tree, writeTree)
-        val source = ResolvedSource(mhpRequireNotNull(variableAssignment.source, "NO_SOURCE"), currentFile)
-        val sources =
-            (lValueResult.value as? ArgumentValue.Reference)?.let {
-                mapOf(it.symbol to source)
-            } ?: emptyMap()
-        val wrapped = AccessTree.sources(tree, sources, source)
-        return VisitResult.statement(wrapped)
+        return VisitResult.statement(tree)
     }
 
     // endregion
@@ -247,13 +243,12 @@ class AccessBuildingVisitor(
 
     override fun visitImplicitInvokeCall(
         implicitInvokeCall: FirImplicitInvokeCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val callArgs = visitCallArguments(implicitInvokeCall)
-        val child =
-            callArgs.dispatchSymbol?.let {
-                AccessTree.invoke(it, callArgs.argValues)
-            } ?: AccessTree.access(callArgs.argValues)
+        val child = callArgs.dispatchSymbol?.let {
+            AccessTree.invoke(it, callArgs.argValues)
+        } ?: AccessTree.access(callArgs.argValues, AccessType.UNKNOWN)
         val rawSource = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
         val meta = AccessTree.sources(child, callArgs.inliningSources, ResolvedSource(rawSource, currentFile))
         val result = AccessTree.seq(callArgs.allArgTrees + listOf(meta))
@@ -263,15 +258,14 @@ class AccessBuildingVisitor(
 
     override fun visitFunctionCall(
         functionCall: FirFunctionCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val callArgs = visitCallArguments(functionCall)
 
-        val callee =
-            mhpRequireNotNull(
-                functionCall.calleeReference.toResolvedFunctionSymbol(),
-                "NO_RESOLVED_CALLEE",
-            )
+        val callee = mhpRequireNotNull(
+            functionCall.calleeReference.toResolvedFunctionSymbol(),
+            "NO_RESOLVED_CALLEE",
+        )
 
         if (callee is FirConstructorSymbol) {
             return VisitResult.unhandled(AccessTree.seq(callArgs.allArgTrees))
@@ -293,46 +287,51 @@ class AccessBuildingVisitor(
 
     override fun visitComponentCall(
         componentCall: FirComponentCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val receiverResult = componentCall.explicitReceiver.toExpressionResult()
+        val receiverResult = componentCall.explicitReceiver.toExpressionResult(AccessType.READ)
         return receiverResult.mapValue { ArgumentValue.Unhandled }
     }
 
     override fun visitThisReceiverExpression(
         thisReceiverExpression: FirThisReceiverExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val boundSymbol =
-            mhpRequireNotNull(
-                thisReceiverExpression.calleeReference.boundSymbol,
-                "NO_BOUND_SYMBOL",
-            ) { thisReceiverExpression.render() }
+        val boundSymbol = mhpRequireNotNull(
+            thisReceiverExpression.calleeReference.boundSymbol,
+            "NO_BOUND_SYMBOL",
+        ) { thisReceiverExpression.render() }
 
-        val value =
-            ArgumentValue.fromSymbol(boundSymbol)
-                ?: logUnhandled("UNHANDLED_ARGUMENT_VALUE", "this receiver", thisReceiverExpression.render())
+        val value = ArgumentValue.fromSymbol(boundSymbol)
+            ?: logUnhandled("UNHANDLED_ARGUMENT_VALUE", "this receiver", thisReceiverExpression.render())
         return VisitResult.expression(value)
     }
 
     override fun visitPropertyAccessExpression(
         propertyAccessExpression: FirPropertyAccessExpression,
-        data: Unit,
-    ): VisitResult {
-        val symbol =
-            mhpRequireNotNull(
-                propertyAccessExpression.toResolvedCallableSymbol(),
-                "NO_PROPERTY_SYMBOL",
-            ) { propertyAccessExpression.render() }
+        data: AccessType?,
+    ): ExpressionResult {
+        val result = propertyAccessExpression.toExpressionResult()
+
+        if (data == null) return result
+
+        val access = result.value.makeAccess(propertyAccessExpression, data)
+        val tree = AccessTree.seq(result.tree, access)
+
+        return VisitResult.expression(tree, result.value)
+    }
+
+    private fun FirPropertyAccessExpression.toExpressionResult(): ExpressionResult {
+        val symbol = mhpRequireNotNull(
+            toResolvedCallableSymbol(),
+            "NO_PROPERTY_SYMBOL",
+        ) { render() }
 
         return when (symbol) {
             is FirPropertySymbol -> {
-                val receiver =
-                    propertyAccessExpression.dispatchReceiver ?: return run {
-                        VisitResult.reference(ValueSymbol.rootProperty(symbol))
-                    }
+                val receiver = dispatchReceiver ?: return VisitResult.reference(ValueSymbol.rootProperty(symbol))
 
-                receiver.toExpressionResult().mapValue { value ->
+                receiver.toExpressionResult(AccessType.READ).mapValue { value ->
                     when (value) {
                         is ArgumentValue.Unhandled -> value
 
@@ -341,60 +340,61 @@ class AccessBuildingVisitor(
                             ArgumentValue.Reference(prop)
                         }
 
-                        else ->
-                            logUnhandled(
-                                "UNHANDLED_ARGUMENT_VALUE",
-                                "property receiver",
-                                propertyAccessExpression.render(),
-                            )
+                        else -> logUnhandled(
+                            "UNHANDLED_ARGUMENT_VALUE",
+                            "property receiver",
+                            render(),
+                        )
                     }
                 }
             }
 
-            is FirValueParameterSymbol -> VisitResult.reference(ValueSymbol.Value(symbol))
-            else ->
-                VisitResult.expression(
-                    logUnhandled("UNHANDLED_ARGUMENT_VALUE", "property access", propertyAccessExpression.render()),
-                )
+            is FirValueParameterSymbol ->
+                VisitResult.reference(ValueSymbol.Value(symbol))
+
+            else -> VisitResult.expression(
+                logUnhandled(
+                    "UNHANDLED_ARGUMENT_VALUE",
+                    "property access",
+                    render(),
+                ),
+            )
         }
     }
 
     override fun visitResolvedQualifier(
         resolvedQualifier: FirResolvedQualifier,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val classSymbol = resolvedQualifier.symbol
-        val value =
-            if (classSymbol == null) {
-                logUnhandled("UNHANDLED_ARGUMENT_VALUE", "resolved qualifier", resolvedQualifier.render())
-            } else {
-                ArgumentValue.Reference(ValueSymbol.ClassRef(classSymbol))
-            }
+        val value = if (classSymbol == null) {
+            logUnhandled("UNHANDLED_ARGUMENT_VALUE", "resolved qualifier", resolvedQualifier.render())
+        } else {
+            ArgumentValue.Reference(ValueSymbol.ClassRef(classSymbol))
+        }
 
         return VisitResult.expression(value)
     }
 
     override fun visitAnonymousFunctionExpression(
         anonymousFunctionExpression: FirAnonymousFunctionExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
         val lambda = anonymousFunctionExpression.anonymousFunction
-        val lambdaBody =
-            mhpRequireNotNull(lambda.body, "LAMBDA_NO_BODY") {
-                lambda.symbol.toString()
-            }
+        val lambdaBody = mhpRequireNotNull(lambda.body, "LAMBDA_NO_BODY") {
+            lambda.symbol.toString()
+        }
 
         val info = getFunctionInfo(lambda.symbol, lambdaBody)
 
-        val parameters =
-            buildList {
-                lambda.receiverParameter?.let {
-                    add(ValueSymbol.Receiver(it.symbol))
-                }
-                lambda.valueParameters.forEach {
-                    add(ValueSymbol.Value(it.symbol))
-                }
+        val parameters = buildList {
+            lambda.receiverParameter?.let {
+                add(ValueSymbol.Receiver(it.symbol))
             }
+            lambda.valueParameters.forEach {
+                add(ValueSymbol.Value(it.symbol))
+            }
+        }
 
         val inlinedTree = AccessTree.inlined(info.pruned)
         val value = ArgumentValue.Tree(inlinedTree, parameters)
@@ -405,25 +405,25 @@ class AccessBuildingVisitor(
     // TODO: handle anonymous object init blocks and property initializers
     override fun visitAnonymousObjectExpression(
         anonymousObjectExpression: FirAnonymousObjectExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult = VisitResult.unhandled()
 
     override fun visitLiteralExpression(
         literalExpression: FirLiteralExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult = VisitResult.irrelevant()
 
     override fun visitIntegerLiteralOperatorCall(
         integerLiteralOperatorCall: FirIntegerLiteralOperatorCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult = VisitResult.irrelevant()
 
     override fun visitSafeCallExpression(
         safeCallExpression: FirSafeCallExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val receiverResult = safeCallExpression.receiver.toVisitResult()
-        val selectorResult = safeCallExpression.selector.toVisitResult()
+        val receiverResult = safeCallExpression.receiver.toVisitResult(AccessType.READ)
+        val selectorResult = safeCallExpression.selector.toVisitResult(AccessType.READ)
         val tree = AccessTree.seq(receiverResult.tree, selectorResult.tree)
 
         return VisitResult.unhandled(tree)
@@ -431,10 +431,10 @@ class AccessBuildingVisitor(
 
     override fun visitElvisExpression(
         elvisExpression: FirElvisExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val lhsResult = elvisExpression.lhs.toVisitResult()
-        val rhsResult = elvisExpression.rhs.toVisitResult()
+        val lhsResult = elvisExpression.lhs.toVisitResult(AccessType.READ)
+        val rhsResult = elvisExpression.rhs.toVisitResult(AccessType.READ)
         val tree = AccessTree.seq(lhsResult.tree, rhsResult.tree)
 
         return VisitResult.unhandled(tree)
@@ -442,21 +442,20 @@ class AccessBuildingVisitor(
 
     override fun visitTypeOperatorCall(
         typeOperatorCall: FirTypeOperatorCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val argResult =
-            typeOperatorCall.arguments.firstOrNull()?.toExpressionResult()
-                ?: return VisitResult.irrelevant()
+        val argResult = typeOperatorCall.arguments.firstOrNull()?.toExpressionResult(data)
+            ?: return VisitResult.irrelevant()
 
         return VisitResult.expression(argResult.tree, argResult.value)
     }
 
     override fun visitBooleanOperatorExpression(
         booleanOperatorExpression: FirBooleanOperatorExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val lhsResult = booleanOperatorExpression.leftOperand.toVisitResult()
-        val rhsResult = booleanOperatorExpression.rightOperand.toVisitResult()
+        val lhsResult = booleanOperatorExpression.leftOperand.toVisitResult(AccessType.READ)
+        val rhsResult = booleanOperatorExpression.rightOperand.toVisitResult(AccessType.READ)
         val tree = AccessTree.seq(lhsResult.tree, rhsResult.tree)
 
         return VisitResult.irrelevant(tree)
@@ -464,9 +463,9 @@ class AccessBuildingVisitor(
 
     override fun visitEqualityOperatorCall(
         equalityOperatorCall: FirEqualityOperatorCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val trees = equalityOperatorCall.arguments.map { it.toVisitResult().tree }
+        val trees = equalityOperatorCall.arguments.map { it.toVisitResult(AccessType.READ).tree }
         val tree = AccessTree.seq(trees)
 
         return VisitResult.irrelevant(tree)
@@ -474,17 +473,17 @@ class AccessBuildingVisitor(
 
     override fun visitComparisonExpression(
         comparisonExpression: FirComparisonExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult =
-        comparisonExpression.compareToCall.toVisitResult().let {
+        comparisonExpression.compareToCall.toVisitResult(AccessType.READ).let {
             VisitResult.irrelevant(it.tree)
         }
 
     override fun visitStringConcatenationCall(
         stringConcatenationCall: FirStringConcatenationCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val trees = stringConcatenationCall.arguments.map { it.toVisitResult().tree }
+        val trees = stringConcatenationCall.arguments.map { it.toVisitResult(AccessType.READ).tree }
         val tree = AccessTree.seq(trees)
 
         return VisitResult.irrelevant(tree)
@@ -492,17 +491,14 @@ class AccessBuildingVisitor(
 
     override fun visitCallableReferenceAccess(
         callableReferenceAccess: FirCallableReferenceAccess,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val dispatchResult =
-            callableReferenceAccess.dispatchReceiver?.toExpressionResult()
-        val extensionResult =
-            callableReferenceAccess.extensionReceiver?.toExpressionResult()
-        val receiverTrees =
-            listOfNotNull(
-                dispatchResult?.tree,
-                extensionResult?.tree,
-            )
+        val dispatchResult = callableReferenceAccess.dispatchReceiver?.toExpressionResult(AccessType.READ)
+        val extensionResult = callableReferenceAccess.extensionReceiver?.toExpressionResult(AccessType.READ)
+        val receiverTrees = listOfNotNull(
+            dispatchResult?.tree,
+            extensionResult?.tree,
+        )
         val receiverTree = AccessTree.seq(receiverTrees)
 
         val calleeSymbol = callableReferenceAccess.toResolvedCallableSymbol()
@@ -510,17 +506,16 @@ class AccessBuildingVisitor(
             return VisitResult.unhandled(receiverTree)
         }
 
-        val dispatchValue =
-            dispatchResult?.value ?: run {
-                // ::method inside a class - no explicit receiver means implicit this
-                if (callableReferenceAccess.explicitReceiver == null) {
-                    val classTag = calleeSymbol.containingClassLookupTag()
-                    val classSymbol = classTag?.toClassLikeSymbol(context.session)
-                    classSymbol?.let { ArgumentValue.Reference(ValueSymbol.ClassThis(it)) }
-                } else {
-                    null
-                }
+        val dispatchValue = dispatchResult?.value ?: run {
+            // ::method inside a class - no explicit receiver means implicit this
+            if (callableReferenceAccess.explicitReceiver == null) {
+                val classTag = calleeSymbol.containingClassLookupTag()
+                val classSymbol = classTag?.toClassLikeSymbol(context.session)
+                classSymbol?.let { ArgumentValue.Reference(ValueSymbol.ClassThis(it)) }
+            } else {
+                null
             }
+        }
         val extensionValue = extensionResult?.value
 
         val arguments = buildReceiverArguments(calleeSymbol, dispatchValue, extensionValue)
@@ -529,22 +524,21 @@ class AccessBuildingVisitor(
         val callSource = ResolvedSource(source, currentFile)
         val locationTree = AccessTree.sources(callTree, emptyMap(), callSource)
 
-        val parameters =
-            buildList {
-                if (dispatchValue == null) {
-                    val classTag = calleeSymbol.containingClassLookupTag()
-                    val classSymbol = classTag?.toClassLikeSymbol(context.session)
-                    classSymbol?.let { add(ValueSymbol.ClassThis(it)) }
-                }
-                if (extensionValue == null) {
-                    calleeSymbol.receiverParameterSymbol?.let {
-                        add(ValueSymbol.Receiver(it))
-                    }
-                }
-                calleeSymbol.valueParameterSymbols.forEach {
-                    add(ValueSymbol.Value(it))
+        val parameters = buildList {
+            if (dispatchValue == null) {
+                val classTag = calleeSymbol.containingClassLookupTag()
+                val classSymbol = classTag?.toClassLikeSymbol(context.session)
+                classSymbol?.let { add(ValueSymbol.ClassThis(it)) }
+            }
+            if (extensionValue == null) {
+                calleeSymbol.receiverParameterSymbol?.let {
+                    add(ValueSymbol.Receiver(it))
                 }
             }
+            calleeSymbol.valueParameterSymbols.forEach {
+                add(ValueSymbol.Value(it))
+            }
+        }
 
         return VisitResult.expression(
             receiverTree,
@@ -554,44 +548,48 @@ class AccessBuildingVisitor(
 
     override fun visitGetClassCall(
         getClassCall: FirGetClassCall,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val argResult = getClassCall.arguments.firstOrNull()?.toVisitResult()
+        val argResult = getClassCall.arguments.firstOrNull()?.toVisitResult(AccessType.READ)
 
         return VisitResult.irrelevant(argResult?.tree ?: AccessTree.Empty)
     }
 
     override fun visitIncrementDecrementExpression(
         incrementDecrementExpression: FirIncrementDecrementExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val operandResult = incrementDecrementExpression.expression.toVisitResult()
+        val operandResult = incrementDecrementExpression.expression.toExpressionResult(AccessType.READ)
+        val writeTree = operandResult.value.makeAccess(
+            incrementDecrementExpression,
+            AccessType.WRITE,
+        )
 
-        return VisitResult.unhandled(operandResult.tree)
+        return VisitResult.unhandled(AccessTree.seq(operandResult.tree, writeTree))
     }
 
     override fun visitThrowExpression(
         throwExpression: FirThrowExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val exceptionResult = throwExpression.exception.toVisitResult()
+        val exceptionResult = throwExpression.exception.toVisitResult(AccessType.READ)
 
         return VisitResult.irrelevant(exceptionResult.tree)
     }
 
     override fun visitVarargArgumentsExpression(
         varargArgumentsExpression: FirVarargArgumentsExpression,
-        data: Unit,
+        data: AccessType?,
     ): VisitResult {
-        val trees = varargArgumentsExpression.arguments.map { it.toVisitResult().tree }
+        val trees = varargArgumentsExpression.arguments.map { it.toVisitResult(data).tree }
 
-        return VisitResult.irrelevant(AccessTree.seq(trees))
+        return VisitResult.unhandled(AccessTree.seq(trees))
     }
 
     override fun visitSamConversionExpression(
         samConversionExpression: FirSamConversionExpression,
-        data: Unit,
-    ): VisitResult = samConversionExpression.expression.toVisitResult()
+        data: AccessType?,
+    ): VisitResult = samConversionExpression.expression.toVisitResult(data)
 
     // endregion
 
@@ -656,37 +654,44 @@ class AccessBuildingVisitor(
     }
 
     private fun visitCallArguments(call: FirFunctionCall): VisitedCallArguments {
-        val argResults =
-            call.arguments.map {
-                it to it.toExpressionResult()
-            }
-        val extensionResult =
-            call.extensionReceiver?.let {
-                it to it.toExpressionResult()
-            }
-        val dispatchResult =
-            call.dispatchReceiver?.let {
-                it to it.toExpressionResult()
-            }
+        val argResults = call.arguments.map {
+            it to it.toExpressionResult()
+        }
+        val extensionResult = call.extensionReceiver?.let {
+            it to it.toExpressionResult()
+        }
+        val dispatchResult = call.dispatchReceiver?.let {
+            it to it.toExpressionResult()
+        }
 
         return VisitedCallArguments(argResults, extensionResult, dispatchResult, currentFile)
+    }
+
+    private fun ArgumentValue.makeAccess(
+        element: FirElement,
+        type: AccessType,
+    ): AccessTree {
+        val reference = this as? ArgumentValue.Reference ?: return AccessTree.Empty
+        val elementSource = mhpRequireNotNull(element.source, "NO_SOURCE")
+        val source = ResolvedSource(elementSource, currentFile)
+        val sources = mapOf(reference.symbol to source)
+        val access = AccessTree.access(listOf(reference), type)
+        return AccessTree.sources(access, sources, source)
     }
 
     private fun buildArgumentMapping(
         call: FirFunctionCall,
         callArgs: VisitedCallArguments,
     ): CallArgumentMapping {
-        val callee =
-            mhpRequireNotNull(
-                call.calleeReference.toResolvedFunctionSymbol(),
-                "NO_RESOLVED_CALLEE",
-            )
+        val callee = mhpRequireNotNull(
+            call.calleeReference.toResolvedFunctionSymbol(),
+            "NO_RESOLVED_CALLEE",
+        )
 
-        val mapping =
-            mhpRequireNotNull(
-                call.resolvedArgumentMapping,
-                "NO_RESOLVED_ARGUMENT_MAPPING",
-            )
+        val mapping = mhpRequireNotNull(
+            call.resolvedArgumentMapping,
+            "NO_RESOLVED_ARGUMENT_MAPPING",
+        )
 
         return buildCallArgumentMapping {
             buildReceiverArgumentsImpl(callee, callArgs.dispatchValue, callArgs.extensionValue)
@@ -712,25 +717,22 @@ class AccessBuildingVisitor(
         extensionValue: ArgumentValue?,
     ) {
         extensionValue?.let {
-            val receiverSymbol =
-                mhpRequireNotNull(
-                    callee.receiverParameterSymbol,
-                    "NO_RECEIVER_PARAMETER",
-                ) { callee.callableId.toString() }
+            val receiverSymbol = mhpRequireNotNull(
+                callee.receiverParameterSymbol,
+                "NO_RECEIVER_PARAMETER",
+            ) { callee.callableId.toString() }
             put(receiverSymbol, it)
         }
 
         dispatchValue?.let {
-            val classTag =
-                mhpRequireNotNull(
-                    callee.containingClassLookupTag(),
-                    "NO_CONTAINING_CLASS",
-                ) { callee.callableId.toString() }
-            val classSymbol =
-                mhpRequireNotNull(
-                    classTag.toClassLikeSymbol(context.session),
-                    "UNRESOLVED_CLASS_SYMBOL",
-                ) { callee.callableId.toString() }
+            val classTag = mhpRequireNotNull(
+                callee.containingClassLookupTag(),
+                "NO_CONTAINING_CLASS",
+            ) { callee.callableId.toString() }
+            val classSymbol = mhpRequireNotNull(
+                classTag.toClassLikeSymbol(context.session),
+                "UNRESOLVED_CLASS_SYMBOL",
+            ) { callee.callableId.toString() }
             put(classSymbol, it)
         }
     }
@@ -772,9 +774,8 @@ class AccessBuildingVisitor(
         val savedFile = currentFile
         return try {
             if (!isSameFile(symbol)) {
-                val symbolFile =
-                    symbol.moduleData.session.firProvider
-                        .getContainingFile(symbol)
+                val symbolFile = symbol.moduleData.session.firProvider
+                    .getContainingFile(symbol)
                 currentFile =
                     mhpRequireNotNull(symbolFile, "NO_FILE") {
                         "No file for ${symbol.callableId}"
@@ -801,10 +802,9 @@ class AccessBuildingVisitor(
 
     @OptIn(SymbolInternals::class)
     fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? {
-        val info =
-            getAvailableFunctionInfo(symbol)
-                ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
-                ?: return null
+        val info = getAvailableFunctionInfo(symbol)
+            ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
+            ?: return null
 
         return info.pruned
     }

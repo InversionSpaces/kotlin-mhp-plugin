@@ -1,8 +1,15 @@
 (meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <lambda>)) (receivers (<receiver> <receiver>))))
+  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#0>)) (receivers (<receiver> <receiver>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources list
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+  )
+)
+
+-- lambda --
 (meta sources list
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )

@@ -8,76 +8,99 @@ import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ScopeId
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
-class SExprSerializer {
+class SExprSerializer(
+    private val treeArgumentNumber: (ArgumentValue.Tree) -> Int,
+) : AccessTree.Visitor<Int, String>() {
     private val scopeNames: MutableMap<ScopeId, String> = mutableMapOf()
     private var scopeCounter: Int = 0
 
-    fun serialize(tree: AccessTree): String = serializeNode(tree, indent = 0)
+    fun serialize(tree: AccessTree): String = visit(tree, 0)
 
-    private fun serializeNode(
-        tree: AccessTree,
-        indent: Int,
+    override fun visitEmpty(data: Int): String = "${prefix(data)}(empty)"
+
+    override fun visitAccess(
+        access: AccessTree.Access,
+        data: Int,
     ): String {
-        val prefix = TAB.repeat(indent)
-        return when (tree) {
-            is AccessTree.Empty -> "$prefix(empty)"
-
-            is AccessTree.Access -> {
-                val vars = tree.vars.joinToString(" ") { serializeArg(it) }
-                if (vars.isEmpty()) "$prefix(access)" else "$prefix(access $vars)"
-            }
-
-            is AccessTree.Invoke -> {
-                val name = serializeValueSymbol(tree.symbol)
-                val args = tree.args.joinToString(" ") { serializeArg(it) }
-                if (args.isEmpty()) "$prefix(call $name)" else "$prefix(call $name $args)"
-            }
-
-            is AccessTree.Call ->
-                serializeCall(tree, indent)
-
-            is AccessTree.Seq -> serializeBranching(tree, "seq", indent)
-            is AccessTree.Branch -> serializeBranching(tree, "branch", indent)
-            is AccessTree.Repeat -> serializeWrapping(tree, "repeat", indent)
-
-            is AccessTree.Scope -> {
-                val name = scopeName(tree.scope)
-                serializeWrapping(tree, "scope $name", indent)
-            }
-
-            is AccessTree.Launch -> {
-                val scope = serializeScope(tree.scope)
-                serializeWrapping(tree, "launch $scope", indent)
-            }
-
-            is AccessTree.Context -> {
-                val ctx = serializeContext(tree.context)
-                serializeWrapping(tree, "context $ctx", indent)
-            }
-
-            is AccessTree.Meta.Sources -> {
-                val keys = tree.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
-                val suffix = if (keys.isEmpty()) "" else " $keys"
-                serializeWrapping(tree, "meta sources$suffix", indent)
-            }
-
-            is AccessTree.Meta.Locals -> {
-                val symbols = tree.locals.joinToString(" ") { serializeValueSymbol(it) }
-                serializeWrapping(tree, "meta locals $symbols", indent)
-            }
-
-            is AccessTree.Meta.Inlined -> serializeWrapping(tree, "meta inlined", indent)
-        }
+        val vars = access.vars.joinToString(" ") { serializeArgument(it) }
+        val type = access.type.name.lowercase()
+        return if (vars.isEmpty()) "${prefix(data)}($type)" else "${prefix(data)}($type $vars)"
     }
+
+    override fun visitBranch(
+        branch: AccessTree.Branch,
+        data: Int,
+    ): String = serializeBranching(branch, "branch", data)
+
+    override fun visitCall(
+        call: AccessTree.Call,
+        data: Int,
+    ): String = "${prefix(data)}(call ${call.symbol.callableId} ${serializeArguments(call.arguments)})"
+
+    override fun visitContext(
+        context: AccessTree.Context,
+        data: Int,
+    ): String = serializeWrapping(context, "context ${serializeContext(context.context)}", data)
+
+    override fun visitInvoke(
+        invoke: AccessTree.Invoke,
+        data: Int,
+    ): String {
+        val name = serializeValueSymbol(invoke.symbol)
+        val args = invoke.args.joinToString(" ") { serializeArgument(it) }
+        return if (args.isEmpty()) "${prefix(data)}(call $name)" else "${prefix(data)}(call $name $args)"
+    }
+
+    override fun visitLaunch(
+        launch: AccessTree.Launch,
+        data: Int,
+    ): String = serializeWrapping(launch, "launch ${serializeScope(launch.scope)}", data)
+
+    override fun visitInlined(
+        inlined: AccessTree.Meta.Inlined,
+        data: Int,
+    ): String = serializeWrapping(inlined, "meta inlined", data)
+
+    override fun visitLocals(
+        locals: AccessTree.Meta.Locals,
+        data: Int,
+    ): String {
+        val symbols = locals.locals.joinToString(" ") { serializeValueSymbol(it) }
+        return serializeWrapping(locals, "meta locals $symbols", data)
+    }
+
+    override fun visitSources(
+        sources: AccessTree.Meta.Sources,
+        data: Int,
+    ): String {
+        val keys = sources.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
+        val suffix = if (keys.isEmpty()) "" else " $keys"
+        return serializeWrapping(sources, "meta sources$suffix", data)
+    }
+
+    override fun visitRepeat(
+        repeat: AccessTree.Repeat,
+        data: Int,
+    ): String = serializeWrapping(repeat, "repeat", data)
+
+    override fun visitScope(
+        scope: AccessTree.Scope,
+        data: Int,
+    ): String = serializeWrapping(scope, "scope ${scopeName(scope.scope)}", data)
+
+    override fun visitSeq(
+        seq: AccessTree.Seq,
+        data: Int,
+    ): String = serializeBranching(seq, "seq", data)
 
     private fun serializeBranching(
         tree: AccessTree,
         tag: String,
         indent: Int,
     ): String {
-        val prefix = TAB.repeat(indent)
-        val childrenStr = tree.children.joinToString("\n") { serializeNode(it, indent + 1) }
-        return "$prefix($tag\n$childrenStr\n$prefix)"
+        val prefix = prefix(indent)
+        val children = tree.children.joinToString("\n") { visit(it, indent + 1) }
+        return "$prefix($tag\n$children\n$prefix)"
     }
 
     private fun serializeWrapping(
@@ -85,16 +108,9 @@ class SExprSerializer {
         header: String,
         indent: Int,
     ): String {
-        val childStr = serializeNode(tree.child, indent + 1)
-        return serializeWrapping(childStr, header, indent)
-    }
-
-    private fun serializeCall(
-        tree: AccessTree.Call,
-        indent: Int,
-    ): String {
-        val prefix = TAB.repeat(indent)
-        return "$prefix(call ${tree.symbol.callableId} ${serializeArguments(tree.arguments)})"
+        val child = visit(tree.child, indent + 1)
+        val prefix = prefix(indent)
+        return "$prefix($header\n$child\n$prefix)"
     }
 
     private fun serializeArguments(arguments: CallArgumentMapping): String {
@@ -102,51 +118,41 @@ class SExprSerializer {
             arguments.bindings.entries
                 .filter { include(it.key) }
                 .joinToString(" ") { (symbol, value) ->
-                    "(${serializeValueSymbol(symbol)} ${serializeCallArgument(value)})"
+                    "(${serializeValueSymbol(symbol)} ${serializeArgument(value)})"
                 }
 
-        val entries =
-            buildList {
-                val values = serializeEntries { it is ValueSymbol.Value }
-                if (values.isNotEmpty()) {
-                    add("(values $values)")
-                }
-                val receivers = serializeEntries { it is ValueSymbol.Receiver }
-                if (receivers.isNotEmpty()) {
-                    add("(receivers $receivers)")
-                }
-                val classThis = serializeEntries { it is ValueSymbol.ClassThis }
-                if (classThis.isNotEmpty()) {
-                    add("(class-this $classThis)")
-                }
+        val entries = buildList {
+            val values = serializeEntries { it is ValueSymbol.Value }
+            if (values.isNotEmpty()) {
+                add("(values $values)")
             }
+            val receivers = serializeEntries { it is ValueSymbol.Receiver }
+            if (receivers.isNotEmpty()) {
+                add("(receivers $receivers)")
+            }
+            val classThis = serializeEntries { it is ValueSymbol.ClassThis }
+            if (classThis.isNotEmpty()) {
+                add("(class-this $classThis)")
+            }
+        }
 
         return if (entries.isEmpty()) "(arguments)" else "(arguments ${entries.joinToString(" ")})"
     }
 
-    private fun serializeWrapping(
-        sub: String,
-        header: String,
-        indent: Int,
-    ): String {
-        val prefix = TAB.repeat(indent)
-        return "$prefix($header\n$sub\n$prefix)"
-    }
-
     private fun scopeName(id: ScopeId): String = scopeNames.getOrPut(id) { "scope-${scopeCounter++}" }
 
-    private fun serializeValueSymbol(vs: ValueSymbol): String =
-        when (vs) {
-            is ValueSymbol.Value -> vs.symbol.name.asString()
+    private fun serializeValueSymbol(symbol: ValueSymbol): String =
+        when (symbol) {
+            is ValueSymbol.Value -> symbol.symbol.name.asString()
             is ValueSymbol.Receiver -> "<receiver>"
             is ValueSymbol.Property -> {
-                val rootStr = vs.root?.let { serializeValueSymbol(it) + "." } ?: ""
-                rootStr + vs.symbol.name.asString()
+                val root = symbol.root?.let { serializeValueSymbol(it) + "." } ?: ""
+                root + symbol.symbol.name.asString()
             }
             is ValueSymbol.ClassRef ->
-                vs.symbol.classId.shortClassName
+                symbol.symbol.classId.shortClassName
                     .asString()
-            is ValueSymbol.ClassThis -> "this@${vs.symbol.classId.shortClassName.asString()}"
+            is ValueSymbol.ClassThis -> "this@${symbol.symbol.classId.shortClassName.asString()}"
         }
 
     private fun serializeScope(scope: CoroutineScope): String =
@@ -157,28 +163,23 @@ class SExprSerializer {
             is CoroutineScope.Unknown -> "unknown-scope"
         }
 
-    private fun serializeContext(ctx: CoroutineContext): String =
-        when (ctx) {
+    private fun serializeContext(context: CoroutineContext): String =
+        when (context) {
             is CoroutineContext.Current -> "current-context"
-            is CoroutineContext.Reference -> serializeValueSymbol(ctx.symbol)
+            is CoroutineContext.Reference -> serializeValueSymbol(context.symbol)
             is CoroutineContext.Unknown -> "unknown-context"
         }
 
-    private fun serializeArg(arg: ArgumentValue): String =
-        when (arg) {
-            is ArgumentValue.Reference -> serializeValueSymbol(arg.symbol)
-            is ArgumentValue.Scope -> scopeName(arg.scope)
-            is ArgumentValue.Tree -> serialize(arg.tree)
+    private fun serializeArgument(argument: ArgumentValue): String =
+        when (argument) {
+            is ArgumentValue.Reference -> serializeValueSymbol(argument.symbol)
+            is ArgumentValue.Scope -> scopeName(argument.scope)
+            is ArgumentValue.Tree -> "<tree-argument#${treeArgumentNumber(argument)}>"
             is ArgumentValue.Irrelevant -> "*"
             is ArgumentValue.Unhandled -> "?"
         }
 
-    private fun serializeCallArgument(arg: ArgumentValue): String =
-        if (arg is ArgumentValue.Tree && arg.tree is AccessTree.Meta.Inlined) {
-            "<lambda>"
-        } else {
-            serializeArg(arg)
-        }
+    private fun prefix(indent: Int): String = TAB.repeat(indent)
 
     companion object {
         const val TAB = "  "

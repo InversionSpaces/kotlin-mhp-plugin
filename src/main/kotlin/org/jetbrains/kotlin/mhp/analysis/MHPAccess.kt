@@ -1,6 +1,7 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
@@ -11,6 +12,7 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 data class MHPAccess(
     val symbol: ValueSymbol,
+    val type: AccessType,
     val scope: CoroutineScope,
     val context: CoroutineContext = CoroutineContext.Current,
     val trace: List<ResolvedSource> = emptyList(),
@@ -39,16 +41,15 @@ data class MHPAccess(
     }
 
     fun substitute(analysisScope: AnalysisScope): MHPAccess? {
-        val resolvedSymbol =
-            when (val value = analysisScope.resolve(symbol).value) {
-                is ArgumentValue.Reference -> value.toMHPAccess()?.symbol ?: return null
-                is ArgumentValue.Irrelevant,
-                is ArgumentValue.Scope,
-                is ArgumentValue.Unhandled,
-                -> return null
-                is ArgumentValue.Tree ->
-                    error("MHP access ${symbol.render()} resolved to a tree")
-            }
+        val resolvedSymbol = when (val value = analysisScope.resolve(symbol).value) {
+            is ArgumentValue.Reference -> value.toMHPAccess(type)?.symbol ?: return null
+            is ArgumentValue.Irrelevant,
+            is ArgumentValue.Scope,
+            is ArgumentValue.Unhandled,
+            -> return null
+            is ArgumentValue.Tree ->
+                error("MHP access ${symbol.render()} resolved to a tree")
+        }
 
         return preserveReportingSource {
             copy(
@@ -95,6 +96,9 @@ data class MHPAccess(
         f().also { it.reportingSource = reportingSource }
 
     companion object {
-        fun current(symbol: ValueSymbol) = MHPAccess(symbol, CoroutineScope.Current, CoroutineContext.Current)
+        fun current(
+            symbol: ValueSymbol,
+            type: AccessType,
+        ) = MHPAccess(symbol, type, CoroutineScope.Current, CoroutineContext.Current)
     }
 }

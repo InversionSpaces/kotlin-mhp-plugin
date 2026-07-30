@@ -1,8 +1,15 @@
 (meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <lambda>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources list <receiver>
+    (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
+  )
+)
+
+-- lambda --
 (meta sources list <receiver>
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )

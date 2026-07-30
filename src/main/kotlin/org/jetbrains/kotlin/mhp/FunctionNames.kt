@@ -5,23 +5,20 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 object FunctionNames {
-    val coroutineScope =
-        CallableId(
-            FqName("kotlinx.coroutines"),
-            Name.identifier("coroutineScope"),
-        )
+    val coroutineScope = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("coroutineScope"),
+    )
 
-    val launch =
-        CallableId(
-            FqName("kotlinx.coroutines"),
-            Name.identifier("launch"),
-        )
+    val launch = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("launch"),
+    )
 
-    val withContext =
-        CallableId(
-            FqName("kotlinx.coroutines"),
-            Name.identifier("withContext"),
-        )
+    val withContext = CallableId(
+        FqName("kotlinx.coroutines"),
+        Name.identifier("withContext"),
+    )
 
     // kotlin scope functions
     val let = CallableId(FqName("kotlin"), Name.identifier("let"))

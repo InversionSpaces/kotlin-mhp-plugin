@@ -18,11 +18,10 @@ class MhpCompilerPluginRegistrar : CompilerPluginRegistrar() {
         get() = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
-        val messageCollector =
-            configuration.get(
-                CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY,
-                MessageCollector.NONE,
-            )
+        val messageCollector = configuration.get(
+            CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY,
+            MessageCollector.NONE,
+        )
 
         val collector = MhpFindingsCollector()
 

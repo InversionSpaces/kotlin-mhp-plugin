@@ -49,14 +49,17 @@ sealed class AccessTree(
 
     class Access private constructor(
         val vars: List<ArgumentValue>,
+        val type: AccessType,
     ) : AccessTree(emptyList()) {
         companion object {
-            internal fun create(vars: List<ArgumentValue>): AccessTree {
-                val tracked =
-                    vars.filter {
-                        it is ArgumentValue.Reference || it is ArgumentValue.Tree
-                    }
-                return if (tracked.isEmpty()) Empty else Access(tracked)
+            internal fun create(
+                vars: List<ArgumentValue>,
+                type: AccessType,
+            ): AccessTree {
+                val tracked = vars.filter {
+                    it is ArgumentValue.Reference || it is ArgumentValue.Tree
+                }
+                return if (tracked.isEmpty()) Empty else Access(tracked, type)
             }
         }
     }
@@ -203,55 +206,51 @@ sealed class AccessTree(
         }
 
     fun render(): String {
-        val lines: List<String> =
-            fold { node, foldedChildren ->
-                val marker =
-                    when (node) {
-                        is Empty -> "empty"
+        val lines: List<String> = fold { node, foldedChildren ->
+            val marker = when (node) {
+                is Empty -> "empty"
 
-                        is Access -> {
-                            val vars = node.vars.joinToString(", ") { it.render() }
-                            "access ($vars)"
-                        }
+                is Access -> {
+                    val vars = node.vars.joinToString(", ") { it.render() }
+                    "${node.type.name} access ($vars)"
+                }
 
-                        is Invoke -> {
-                            val args = node.args.joinToString(", ") { it.render() }
-                            "call ${node.symbol.render()}($args)"
-                        }
+                is Invoke -> {
+                    val args = node.args.joinToString(", ") { it.render() }
+                    "call ${node.symbol.render()}($args)"
+                }
 
-                        is Call -> "call ${node.symbol.callableId} ${node.arguments.render()}"
+                is Call -> "call ${node.symbol.callableId} ${node.arguments.render()}"
 
-                        is Branch -> "branch"
-                        is Launch -> "launch on ${node.scope.render()}"
-                        is Repeat -> "repeat"
-                        is Scope -> "scope ${node.scope.render()}"
-                        is Seq -> "seq"
-                        is Context -> "context ${node.context.render()}"
-                        is Meta.Sources -> {
-                            val entries =
-                                node.sources.entries.joinToString(", ") {
-                                    "${it.key.render()} -> ${it.value.source}"
-                                }
-                            "meta sources [$entries] @ ${node.defaultSource.source}"
-                        }
-
-                        is Meta.Locals -> {
-                            val symbols = node.locals.joinToString(", ") { it.render() }
-                            "meta locals [$symbols]"
-                        }
-
-                        is Meta.Inlined -> "meta inlined"
+                is Branch -> "branch"
+                is Launch -> "launch on ${node.scope.render()}"
+                is Repeat -> "repeat"
+                is Scope -> "scope ${node.scope.render()}"
+                is Seq -> "seq"
+                is Context -> "context ${node.context.render()}"
+                is Meta.Sources -> {
+                    val entries = node.sources.entries.joinToString(", ") {
+                        "${it.key.render()} -> ${it.value.source}"
                     }
+                    "meta sources [$entries] @ ${node.defaultSource.source}"
+                }
 
-                val children =
-                    foldedChildren.flatMap {
-                        it.mapIndexed { index, child ->
-                            if (index == 0) "|-> $child" else "|   $child"
-                        }
-                    }
+                is Meta.Locals -> {
+                    val symbols = node.locals.joinToString(", ") { it.render() }
+                    "meta locals [$symbols]"
+                }
 
-                listOf(marker) + children
+                is Meta.Inlined -> "meta inlined"
             }
+
+            val children = foldedChildren.flatMap {
+                it.mapIndexed { index, child ->
+                    if (index == 0) "|-> $child" else "|   $child"
+                }
+            }
+
+            listOf(marker) + children
+        }
 
         return lines.joinToString("\n")
     }
@@ -264,7 +263,7 @@ sealed class AccessTree(
 
         return fold { node, foldedChildren ->
             when (node) {
-                is Access -> access(node.vars.filterNot { it.shouldPrune() })
+                is Access -> access(node.vars.filterNot { it.shouldPrune() }, node.type)
                 is Invoke ->
                     invoke(
                         node.symbol,
@@ -295,7 +294,10 @@ sealed class AccessTree(
     }
 
     companion object {
-        fun access(vars: List<ArgumentValue>): AccessTree = Access.create(vars)
+        fun access(
+            vars: List<ArgumentValue>,
+            type: AccessType,
+        ): AccessTree = Access.create(vars, type)
 
         fun invoke(
             symbol: ValueSymbol,
@@ -308,7 +310,10 @@ sealed class AccessTree(
             location: Location,
         ): AccessTree = Call.create(symbol, arguments, location)
 
-        fun access(vararg children: ArgumentValue): AccessTree = access(children.toList())
+        fun access(
+            vararg children: ArgumentValue,
+            type: AccessType,
+        ): AccessTree = access(children.toList(), type)
 
         fun branch(children: List<AccessTree>): AccessTree = Branch.create(children)
 

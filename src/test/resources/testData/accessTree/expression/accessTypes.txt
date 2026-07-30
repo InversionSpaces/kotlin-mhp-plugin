@@ -1,0 +1,24 @@
+(seq
+  (seq
+    (meta sources read
+      (read read)
+    )
+    (meta sources read.value
+      (read read.value)
+    )
+  )
+  (seq
+    (meta sources write
+      (read write)
+    )
+    (meta sources copy
+      (read copy)
+    )
+    (meta sources write.value
+      (write write.value)
+    )
+  )
+  (meta sources unknown
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList unknown))))
+  )
+)

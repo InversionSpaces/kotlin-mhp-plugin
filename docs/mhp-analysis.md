@@ -56,9 +56,9 @@ Simplified access tree (meta nodes omitted for clarity):
   (seq
     (launch scope-0
       (repeat
-        (access list)))
+        (unknown list)))
     (launch scope-0
-      (access list))))
+      (unknown list))))
 ```
 
 ### Node Types
@@ -73,12 +73,14 @@ Mostly for algebraic completeness.
 
 #### `Access`
 
-Contains a list of references identifying which variables are accessed. 
-Does not distinguish reads from writes.
+Contains an `AccessType` and a list of references identifying which variables
+are accessed. The enum values are `READ`, `WRITE`, and `UNKNOWN`. `UNKNOWN` is
+used when a call may access an argument but its implementation is unavailable.
 
 ```kotlin
-x = 1           // (access x)
-list.add("a")   // (access list)
+val y = x       // (read x)
+x = 1           // (write x)
+list.add("a")   // (unknown list), if the callee cannot be analyzed
 ```
 
 #### `Invoke`
@@ -102,7 +104,7 @@ Produced from blocks and statement sequences.
 ```kotlin
 list.add("a")
 list.add("b")
-// (seq (access list) (access list))
+// (seq (unknown list) (unknown list))
 ```
 
 #### `Branch`
@@ -113,7 +115,7 @@ Each branch is a child.
 
 ```kotlin
 if (flag) list.add("a") else list.add("b")
-// (branch (access list) (access list))
+// (branch (unknown list) (unknown list))
 ```
 
 #### `Repeat`
@@ -250,6 +252,7 @@ An `MHPAccess` represents single variable access with its concurrency context.
 It has the following fields:
 
 - `symbol`: which variable is accessed 
+- `type`: the `AccessType` enum value (`READ`, `WRITE`, or `UNKNOWN`)
 - `scope`: which coroutine scope this access belongs to
 - `context`: which coroutine context it happens in
 - `trace`: source locations for diagnostic reporting across inlined calls
@@ -301,8 +304,8 @@ Empty:
 #### `Access`
 
 ```
-Access(vars):
-    acs = vars.map { MHPAccess(it) }
+Access(type, vars):
+    acs = vars.map { MHPAccess(it, type) }
     par = {}
     mhp = {}
 ```
@@ -592,7 +595,7 @@ After analysis of a function body is done and `MHPState` is obtained,
 the `mhp` set can be examined to find potential data races.
 If the set contains a pair of accesses to the same variable
 in different coroutine contexts or in the same non-single-threaded one,
-it is a potential data race.
+it is a potential data race unless both accesses have type `READ`.
 
 The MHP analysis can be extended here with an aliasing analysis,
 to search for potentially aliased variables in the `mhp` set

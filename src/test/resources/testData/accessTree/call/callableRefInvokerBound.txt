@@ -1,5 +1,13 @@
+(seq
+  (meta sources obj
+    (read obj)
+  )
+  (meta sources
+    (call /invoker (arguments (values (action <tree-argument#0>))))
+  )
+)
+
+-- tree argument#0 --
 (meta sources
-  (call /invoker (arguments (values (action (meta sources
   (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
-)))))
 )

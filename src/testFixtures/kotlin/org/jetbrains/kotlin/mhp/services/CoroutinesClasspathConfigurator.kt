@@ -20,12 +20,11 @@ class CoroutinesClasspathConfigurator(
 
     private fun findCoroutinesJar(): File {
         val classpath = System.getProperty("java.class.path")
-        val coroutinesJar =
-            classpath
-                .split(File.pathSeparator)
-                .map { File(it) }
-                .find { it.name.startsWith("kotlinx-coroutines-core") && it.extension == "jar" }
-                ?: error("kotlinx-coroutines-core not found on classpath. Make sure it's added as a test dependency.")
+        val coroutinesJar = classpath
+            .split(File.pathSeparator)
+            .map { File(it) }
+            .find { it.name.startsWith("kotlinx-coroutines-core") && it.extension == "jar" }
+            ?: error("kotlinx-coroutines-core not found on classpath. Make sure it's added as a test dependency.")
 
         return coroutinesJar
     }

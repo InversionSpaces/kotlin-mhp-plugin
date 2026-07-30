@@ -1,8 +1,8 @@
-(meta sources x
-  (seq
-    (meta sources list
-      (call /helper (arguments (values (list list))))
-    )
-    (access x)
+(seq
+  (meta sources list
+    (call /helper (arguments (values (list list))))
+  )
+  (meta sources x
+    (write x)
   )
 )

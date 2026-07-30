@@ -3,19 +3,33 @@
     (call kotlin/collections/mutableListOf (arguments))
   )
   (meta sources local
-    (call /helper (arguments (values (x local) (action <lambda>))))
+    (call /helper (arguments (values (x local) (action <tree-argument#0>))))
   )
   (meta sources list
-    (call /helper (arguments (values (x list) (action <lambda>))))
+    (call /helper (arguments (values (x list) (action <tree-argument#1>))))
   )
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources it
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
+  )
+)
+
+-- tree argument#1 --
+(meta inlined
+  (meta sources it
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
+  )
+)
+
+-- lambda --
 (meta sources it
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
 )
 
--- lambda#1 --
+-- lambda --
 (meta sources it
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
 )

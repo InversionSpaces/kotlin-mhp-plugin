@@ -42,182 +42,181 @@ class MhpFunctionInfoStorage(
             ?: FunctionInfoResult.NotFound
 
     private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): FunctionInfo? {
-        val tree =
-            when (symbol.callableId) {
-                FunctionNames.coroutineScope -> {
-                    val blockParam = symbol.valueParameterSymbols.single()
-                    val scope = ScopeId(Location.Special("<coroutine scope>"))
-                    val arg = ArgumentValue.Scope(scope)
-                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
-                    AccessTree.scope(
-                        child = block,
-                        scope = scope,
-                    )
-                }
+        val tree = when (symbol.callableId) {
+            FunctionNames.coroutineScope -> {
+                val blockParam = symbol.valueParameterSymbols.single()
+                val scope = ScopeId(Location.Special("<coroutine scope>"))
+                val arg = ArgumentValue.Scope(scope)
+                val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                AccessTree.scope(
+                    child = block,
+                    scope = scope,
+                )
+            }
 
-                FunctionNames.launch -> {
-                    val receiverSymbol = symbol.receiverParameterSymbol
-                    requireNotNull(receiverSymbol) {
-                        "launch function should have a receiver parameter"
-                    }
-                    val blockParam = symbol.valueParameterSymbols.last()
-                    val scopeSymbol = ValueSymbol.fromSymbol(receiverSymbol)
-                    val scope = CoroutineScope.Reference(scopeSymbol)
-                    val arg = ArgumentValue.Reference(scopeSymbol)
-                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
-                    AccessTree.launch(
-                        child = block,
-                        scope = scope,
-                    )
+            FunctionNames.launch -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) {
+                    "launch function should have a receiver parameter"
                 }
+                val blockParam = symbol.valueParameterSymbols.last()
+                val scopeSymbol = ValueSymbol.fromSymbol(receiverSymbol)
+                val scope = CoroutineScope.Reference(scopeSymbol)
+                val arg = ArgumentValue.Reference(scopeSymbol)
+                val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                AccessTree.launch(
+                    child = block,
+                    scope = scope,
+                )
+            }
 
-                FunctionNames.withContext -> {
-                    val contextParam = symbol.valueParameterSymbols.first()
-                    val blockParam = symbol.valueParameterSymbols.last()
-                    val contextSymbol = ValueSymbol.Value(contextParam)
-                    val context = CoroutineContext.Reference(contextSymbol)
-                    val scope = ScopeId(Location.Special("<with context>"))
-                    val arg = ArgumentValue.Scope(scope)
-                    val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
-                    AccessTree.scope(
-                        child =
-                            AccessTree.context(
-                                child = block,
-                                context = context,
-                            ),
-                        scope = scope,
-                    )
-                }
+            FunctionNames.withContext -> {
+                val contextParam = symbol.valueParameterSymbols.first()
+                val blockParam = symbol.valueParameterSymbols.last()
+                val contextSymbol = ValueSymbol.Value(contextParam)
+                val context = CoroutineContext.Reference(contextSymbol)
+                val scope = ScopeId(Location.Special("<with context>"))
+                val arg = ArgumentValue.Scope(scope)
+                val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
+                AccessTree.scope(
+                    child =
+                        AccessTree.context(
+                            child = block,
+                            context = context,
+                        ),
+                    scope = scope,
+                )
+            }
 
-                // T.let { block(this) } — receiver flows as regular parameter
-                FunctionNames.let -> {
-                    val receiverSymbol = symbol.receiverParameterSymbol
-                    requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
-                    val blockParam = symbol.valueParameterSymbols.single()
+            // T.let { block(this) } — receiver flows as regular parameter
+            FunctionNames.let -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
+            }
+
+            // T.also { block(this) } — receiver flows as regular parameter
+            FunctionNames.also -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
+            }
+
+            // T.run { this.block() } — receiver flows as lambda receiver
+            // run { block() } — no receiver, no args
+            FunctionNames.run -> {
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverSymbol = symbol.receiverParameterSymbol
+                if (receiverSymbol != null) {
                     val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
                     AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
-                }
-
-                // T.also { block(this) } — receiver flows as regular parameter
-                FunctionNames.also -> {
-                    val receiverSymbol = symbol.receiverParameterSymbol
-                    requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
-                    val blockParam = symbol.valueParameterSymbols.single()
-                    val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                    AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
-                }
-
-                // T.run { this.block() } — receiver flows as lambda receiver
-                // run { block() } — no receiver, no args
-                FunctionNames.run -> {
-                    val blockParam = symbol.valueParameterSymbols.single()
-                    val receiverSymbol = symbol.receiverParameterSymbol
-                    if (receiverSymbol != null) {
-                        val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                        AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
-                    } else {
-                        AccessTree.invoke(ValueSymbol.Value(blockParam), args = emptyList())
-                    }
-                }
-
-                // T.apply { this.block() } — receiver flows as lambda receiver
-                FunctionNames.apply -> {
-                    val receiverSymbol = symbol.receiverParameterSymbol
-                    requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
-                    val blockParam = symbol.valueParameterSymbols.single()
-                    val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
-                    AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
-                }
-
-                // with(receiver) { receiver.block() } — first param flows as lambda receiver
-                FunctionNames.with -> {
-                    val receiverParam = symbol.valueParameterSymbols.first()
-                    val blockParam = symbol.valueParameterSymbols.last()
-                    val receiverRef = ArgumentValue.Reference(ValueSymbol.Value(receiverParam))
-                    AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
-                }
-
-                // synchronized(lock) { block() } — lock not passed to block
-                FunctionNames.synchronized -> {
-                    val blockParam = symbol.valueParameterSymbols.last()
+                } else {
                     AccessTree.invoke(ValueSymbol.Value(blockParam), args = emptyList())
                 }
-
-                // repeat(times) { action(index) } — index is unhandled
-                FunctionNames.repeat -> {
-                    val actionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.repeat(
-                        AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
-                    )
-                }
-
-                // Iterable/Map/Iterator.forEach { action(element) } — element is unhandled
-                FunctionNames.forEach -> {
-                    val actionParam = symbol.valueParameterSymbols.single()
-                    AccessTree.repeat(
-                        AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
-                    )
-                }
-
-                // Iterable/Map.map { transform(element) } — element is unhandled
-                FunctionNames.map -> {
-                    val transformParam = symbol.valueParameterSymbols.single()
-                    AccessTree.repeat(
-                        AccessTree.invoke(
-                            ValueSymbol.Value(transformParam),
-                            args = listOf(ArgumentValue.Unhandled),
-                        ),
-                    )
-                }
-
-                // Iterable/Map.filter { predicate(element) } — element is unhandled
-                FunctionNames.filter -> {
-                    val predicateParam = symbol.valueParameterSymbols.single()
-                    AccessTree.repeat(
-                        AccessTree.invoke(
-                            ValueSymbol.Value(predicateParam),
-                            args = listOf(ArgumentValue.Unhandled),
-                        ),
-                    )
-                }
-
-                // Iterable/Map.flatMap { transform(element) } — element is unhandled
-                FunctionNames.flatMap -> {
-                    val transformParam = symbol.valueParameterSymbols.single()
-                    AccessTree.repeat(
-                        AccessTree.invoke(
-                            ValueSymbol.Value(transformParam),
-                            args = listOf(ArgumentValue.Unhandled),
-                        ),
-                    )
-                }
-
-                // buildList { builderAction(this) } — builder is unhandled
-                FunctionNames.buildList -> {
-                    val builderActionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
-                }
-
-                // buildSet { builderAction(this) } — builder is unhandled
-                FunctionNames.buildSet -> {
-                    val builderActionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
-                }
-
-                // buildMap { builderAction(this) } — builder is unhandled
-                FunctionNames.buildMap -> {
-                    val builderActionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
-                }
-
-                // buildString { builderAction(this) } — builder is unhandled
-                FunctionNames.buildString -> {
-                    val builderActionParam = symbol.valueParameterSymbols.last()
-                    AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
-                }
-
-                else -> null
             }
+
+            // T.apply { this.block() } — receiver flows as lambda receiver
+            FunctionNames.apply -> {
+                val receiverSymbol = symbol.receiverParameterSymbol
+                requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
+                val blockParam = symbol.valueParameterSymbols.single()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.fromSymbol(receiverSymbol))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
+            }
+
+            // with(receiver) { receiver.block() } — first param flows as lambda receiver
+            FunctionNames.with -> {
+                val receiverParam = symbol.valueParameterSymbols.first()
+                val blockParam = symbol.valueParameterSymbols.last()
+                val receiverRef = ArgumentValue.Reference(ValueSymbol.Value(receiverParam))
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(receiverRef))
+            }
+
+            // synchronized(lock) { block() } — lock not passed to block
+            FunctionNames.synchronized -> {
+                val blockParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(ValueSymbol.Value(blockParam), args = emptyList())
+            }
+
+            // repeat(times) { action(index) } — index is unhandled
+            FunctionNames.repeat -> {
+                val actionParam = symbol.valueParameterSymbols.last()
+                AccessTree.repeat(
+                    AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
+                )
+            }
+
+            // Iterable/Map/Iterator.forEach { action(element) } — element is unhandled
+            FunctionNames.forEach -> {
+                val actionParam = symbol.valueParameterSymbols.single()
+                AccessTree.repeat(
+                    AccessTree.invoke(ValueSymbol.Value(actionParam), args = listOf(ArgumentValue.Unhandled)),
+                )
+            }
+
+            // Iterable/Map.map { transform(element) } — element is unhandled
+            FunctionNames.map -> {
+                val transformParam = symbol.valueParameterSymbols.single()
+                AccessTree.repeat(
+                    AccessTree.invoke(
+                        ValueSymbol.Value(transformParam),
+                        args = listOf(ArgumentValue.Unhandled),
+                    ),
+                )
+            }
+
+            // Iterable/Map.filter { predicate(element) } — element is unhandled
+            FunctionNames.filter -> {
+                val predicateParam = symbol.valueParameterSymbols.single()
+                AccessTree.repeat(
+                    AccessTree.invoke(
+                        ValueSymbol.Value(predicateParam),
+                        args = listOf(ArgumentValue.Unhandled),
+                    ),
+                )
+            }
+
+            // Iterable/Map.flatMap { transform(element) } — element is unhandled
+            FunctionNames.flatMap -> {
+                val transformParam = symbol.valueParameterSymbols.single()
+                AccessTree.repeat(
+                    AccessTree.invoke(
+                        ValueSymbol.Value(transformParam),
+                        args = listOf(ArgumentValue.Unhandled),
+                    ),
+                )
+            }
+
+            // buildList { builderAction(this) } — builder is unhandled
+            FunctionNames.buildList -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
+            }
+
+            // buildSet { builderAction(this) } — builder is unhandled
+            FunctionNames.buildSet -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
+            }
+
+            // buildMap { builderAction(this) } — builder is unhandled
+            FunctionNames.buildMap -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
+            }
+
+            // buildString { builderAction(this) } — builder is unhandled
+            FunctionNames.buildString -> {
+                val builderActionParam = symbol.valueParameterSymbols.last()
+                AccessTree.invoke(ValueSymbol.Value(builderActionParam), args = listOf(ArgumentValue.Unhandled))
+            }
+
+            else -> null
+        }
 
         return tree?.let { FunctionInfo.from(it) }
     }

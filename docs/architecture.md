@@ -116,6 +116,7 @@ MHP model in details: [mhp-analysis.md](mhp-analysis.md)
 
 The resulting MHP pairs are filtered to get possible data races:
 - The same variable has to be accessed in the pair
+- At least one access has to be `WRITE` or `UNKNOWN`; two `READ` accesses cannot race
 - Coroutine contexts where accesses happen are different, or it is the same, but without single-thread confinement (not implemented yet)
 
 Here the plugin can be extended with aliasing analysis to ease
@@ -132,4 +133,3 @@ Note that the plugin is rerun for each compilation target individually,
 so a report is generated also for each target.
 Reports can contain duplicate results.
 Use tool scripts to analyze them: [TODO]
-

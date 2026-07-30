@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.report
 
+import org.jetbrains.kotlin.mhp.models.AccessType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -207,6 +208,7 @@ class MhpFindingsCollectorTest {
                     trace = listOf(TraceEntry()),
                     scope = "defined (Test.kt:5:1)",
                     context = "<current context>",
+                    type = AccessType.UNKNOWN,
                 ),
             second =
                 AccessInfo(
@@ -222,6 +224,7 @@ class MhpFindingsCollectorTest {
                     trace = listOf(TraceEntry()),
                     scope = "defined (Test.kt:5:1)",
                     context = "<current context>",
+                    type = AccessType.UNKNOWN,
                 ),
         )
 }

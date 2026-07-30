@@ -13,13 +13,12 @@ class FirMhpAdditionalCheckersExtension(
     session: FirSession,
     messageCollector: MessageCollector,
 ) : FirAdditionalCheckersExtension(session) {
-    override val declarationCheckers =
-        object : DeclarationCheckers() {
-            override val simpleFunctionCheckers: Set<FirSimpleFunctionChecker>
-                get() = setOf(FirMhpFunctionChecker(messageCollector))
-            override val anonymousFunctionCheckers: Set<FirAnonymousFunctionChecker>
-                get() = setOf(FirMhpAnonymousFunctionChecker(messageCollector))
-        }
+    override val declarationCheckers = object : DeclarationCheckers() {
+        override val simpleFunctionCheckers: Set<FirSimpleFunctionChecker>
+            get() = setOf(FirMhpFunctionChecker(messageCollector))
+        override val anonymousFunctionCheckers: Set<FirAnonymousFunctionChecker>
+            get() = setOf(FirMhpAnonymousFunctionChecker(messageCollector))
+    }
 
     companion object {
         fun getFactory(messageCollector: MessageCollector): Factory =

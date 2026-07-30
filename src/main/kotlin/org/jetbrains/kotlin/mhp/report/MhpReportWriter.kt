@@ -74,6 +74,7 @@ private fun JsonBuilder.write(info: AccessInfo) {
     }
     "scope" string info.scope
     "context" string info.context
+    "type" string info.type.name
 }
 
 private fun JsonBuilder.write(location: LocationInfo) {

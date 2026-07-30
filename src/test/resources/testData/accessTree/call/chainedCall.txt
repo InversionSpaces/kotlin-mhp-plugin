@@ -8,11 +8,18 @@
     )
   )
   (meta sources
-    (call kotlin/collections/forEach (arguments (values (action <lambda>)) (receivers (<receiver> ?))))
+    (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
   )
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources it
+    (call kotlin/io/println (arguments (values (message it))))
+  )
+)
+
+-- lambda --
 (meta sources it
   (call kotlin/io/println (arguments (values (message it))))
 )

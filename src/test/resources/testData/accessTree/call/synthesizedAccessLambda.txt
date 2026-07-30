@@ -1,8 +1,15 @@
 (meta sources runner
-  (call /Runner.run (arguments (values (block <lambda>)) (class-this (this@Runner runner))))
+  (call /Runner.run (arguments (values (block <tree-argument#0>)) (class-this (this@Runner runner))))
 )
 
--- lambda#0 --
+-- tree argument#0 --
+(meta inlined
+  (meta sources list
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+  )
+)
+
+-- lambda --
 (meta sources list
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
