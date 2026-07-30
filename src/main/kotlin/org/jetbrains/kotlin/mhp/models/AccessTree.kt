@@ -25,16 +25,25 @@ sealed class AccessTree(
     }
 
     class Call private constructor(
+        val siteId: CallSiteId,
         val symbol: FirFunctionSymbol<*>,
         val arguments: CallArgumentMapping,
         val location: Location,
     ) : AccessTree(emptyList()) {
+        internal fun replaceArguments(arguments: CallArgumentMapping): Call = Call(siteId, symbol, arguments, location)
+
         companion object {
             internal fun create(
                 symbol: FirFunctionSymbol<*>,
                 arguments: CallArgumentMapping,
                 location: Location,
-            ): Call = Call(symbol, arguments, location)
+            ): Call =
+                Call(
+                    CallSiteId.create(symbol, location),
+                    symbol,
+                    arguments,
+                    location,
+                )
         }
     }
 
@@ -268,7 +277,7 @@ sealed class AccessTree(
                         },
                     )
 
-                is Call -> call(node.symbol, node.arguments.pruneProperties(shouldPrune), node.location)
+                is Call -> node.replaceArguments(node.arguments.pruneProperties(shouldPrune))
 
                 is Meta.Sources -> {
                     val filtered = node.sources.filterKeys { !shouldPrune(it) }

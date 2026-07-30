@@ -214,7 +214,7 @@ class MhpFunctionInfoStorage(
                 else -> null
             }
 
-        return tree?.let { FunctionInfo.from(it, isSynthetic = true) }
+        return tree?.let { FunctionInfo.from(it) }
     }
 
     sealed interface FunctionInfoResult {

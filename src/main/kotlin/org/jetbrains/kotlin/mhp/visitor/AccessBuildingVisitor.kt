@@ -79,11 +79,6 @@ class AccessBuildingVisitor(
     private val context: CheckerContext,
     private val messageCollector: MessageCollector,
 ) : FirVisitor<VisitResult, Unit>() {
-    data class FunctionAccessTree(
-        val tree: AccessTree,
-        val isSynthetic: Boolean,
-    )
-
     @OptIn(SymbolInternals::class)
     private var currentFile: FirFile =
         mhpRequireNotNull(
@@ -804,16 +799,13 @@ class AccessBuildingVisitor(
     ): AccessTree = getFunctionInfo(symbol, body).tree
 
     @OptIn(SymbolInternals::class)
-    fun getAccessTree(symbol: FirFunctionSymbol<*>): FunctionAccessTree? {
+    fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? {
         val info =
             getAvailableFunctionInfo(symbol)
                 ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
                 ?: return null
 
-        return FunctionAccessTree(
-            tree = info.pruned,
-            isSynthetic = info.isSynthetic,
-        )
+        return info.pruned
     }
 
     private fun getFunctionInfo(

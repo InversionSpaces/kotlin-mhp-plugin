@@ -1,24 +1,24 @@
 package org.jetbrains.kotlin.mhp.visitor
 
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.CallSiteId
 import org.jetbrains.kotlin.mhp.models.buildArgumentMapping
+import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
 class MhpAnalysisVisitor(
     private val context: CheckerContext,
     private val accessBuildingVisitor: AccessBuildingVisitor,
 ) : AccessTree.Visitor<AnalysisScope, MHPState>() {
-    fun analyze(
-        symbol: FirFunctionSymbol<*>,
-        tree: AccessTree,
-    ): MHPState = visit(tree, AnalysisScope.root(symbol))
+    private val activeCallSites = mutableSetOf<CallSiteId>()
+
+    fun analyze(tree: AccessTree): MHPState = visit(tree, AnalysisScope.root())
 
     override fun visitEmpty(data: AnalysisScope): MHPState = MHPState.empty
 
@@ -40,22 +40,36 @@ class MhpAnalysisVisitor(
             accessBuildingVisitor.getAccessTree(call.symbol)
                 ?: return analyzeValues(call.arguments.values(), data)
 
+        if (!activeCallSites.add(call.siteId)) {
+            return approximateRecursiveCall(call.siteId)
+        }
+
+        return try {
+            visitCallImpl(call, callee, data)
+        } finally {
+            activeCallSites.remove(call.siteId)
+        }
+    }
+
+    private fun visitCallImpl(
+        call: AccessTree.Call,
+        callee: AccessTree,
+        data: AnalysisScope,
+    ): MHPState {
         val resolvedArguments = data.resolve(call.arguments)
         val callScope =
             data.enterCall(
-                symbol = call.symbol,
                 arguments = resolvedArguments,
                 location = call.location,
-                isSynthetic = callee.isSynthetic,
             )
 
         if (resolvedArguments.values.any { it.isTree }) {
-            return visit(callee.tree, callScope)
+            return visit(callee, callScope)
         }
 
         return context.session.mhpStateStorage
             .getOrCompute(call.symbol) {
-                analyze(call.symbol, callee.tree)
+                analyze(callee)
             }.substitute(callScope)
     }
 
@@ -190,5 +204,13 @@ class MhpAnalysisVisitor(
                 }
 
         return (listOf(accesses) + trees).foldM(MHPState::seq)
+    }
+
+    private fun approximateRecursiveCall(siteId: CallSiteId): MHPState {
+        context.session.mhpFindingsCollector.addWarning(
+            key = "RECURSIVE_CALL_APPROXIMATED",
+            detail = "${siteId.callee.callableId} at ${siteId.location}",
+        )
+        return MHPState.empty
     }
 }

@@ -140,4 +140,19 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testHardcodedLaunchWithUnknownLambdas() {
         runTest("src/test/resources/testData/mhpDiagnostic/hardcodedLaunchWithUnknownLambdas.kt")
     }
+
+    @Test
+    fun testNestedUserScopeFunction() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedUserScopeFunction.kt")
+    }
+
+    @Test
+    fun testDirectRecursionApproximated() {
+        runTest("src/test/resources/testData/mhpDiagnostic/directRecursionApproximated.kt")
+    }
+
+    @Test
+    fun testMutualRecursionApproximated() {
+        runTest("src/test/resources/testData/mhpDiagnostic/mutualRecursionApproximated.kt")
+    }
 }

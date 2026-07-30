@@ -18,17 +18,14 @@ class MhpStateStorage(
         when (val result = results[symbol]) {
             is StateResult.Found -> result.state
             is StateResult.Failed -> throw result.exception
-            StateResult.Computing ->
-                throw MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString())
             null -> compute(symbol, block)
         }
 
     private fun compute(
         symbol: FirFunctionSymbol<*>,
         block: () -> MHPState,
-    ): MHPState {
-        results[symbol] = StateResult.Computing
-        return try {
+    ): MHPState =
+        try {
             block().also {
                 results[symbol] = StateResult.Found(it)
             }
@@ -39,14 +36,11 @@ class MhpStateStorage(
             results[symbol] = StateResult.Failed(exception)
             throw exception
         }
-    }
 
     private sealed interface StateResult {
         data class Found(
             val state: MHPState,
         ) : StateResult
-
-        data object Computing : StateResult
 
         data class Failed(
             val exception: MhpAnalysisException,

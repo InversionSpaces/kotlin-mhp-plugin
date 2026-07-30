@@ -1,13 +1,9 @@
 package org.jetbrains.kotlin.mhp.models
 
-import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.mhp.MhpAnalysisException
-
 class AnalysisScope private constructor(
     private val bindings: Map<ValueSymbol, ResolvedValue>,
     private val parent: AnalysisScope?,
     private val locations: List<Location>,
-    private val activeFunctions: Set<FirFunctionSymbol<*>>,
 ) {
     sealed interface ResolvedValue {
         val value: ArgumentValue
@@ -87,22 +83,14 @@ class AnalysisScope private constructor(
         }
 
     fun enterCall(
-        symbol: FirFunctionSymbol<*>,
         arguments: Map<ValueSymbol, ResolvedValue>,
         location: Location,
-        isSynthetic: Boolean,
-    ): AnalysisScope {
-        // TODO: Refactor recursion tracking so synthetic functions do not require special handling here
-        if (!isSynthetic && symbol in activeFunctions) {
-            throw MhpAnalysisException("RECURSIVE_FUNCTION", symbol.callableId.toString())
-        }
-        return AnalysisScope(
+    ): AnalysisScope =
+        AnalysisScope(
             bindings = arguments,
             parent = this,
             locations = locations + location,
-            activeFunctions = if (isSynthetic) activeFunctions else activeFunctions + symbol,
         )
-    }
 
     fun enterInvoke(
         definitionScope: AnalysisScope,
@@ -112,7 +100,6 @@ class AnalysisScope private constructor(
             bindings = resolve(arguments),
             parent = definitionScope,
             locations = locations,
-            activeFunctions = activeFunctions,
         )
 
     private fun getLocal(symbol: ValueSymbol): ResolvedValue? =
@@ -133,12 +120,11 @@ class AnalysisScope private constructor(
         }
 
     companion object {
-        fun root(symbol: FirFunctionSymbol<*>): AnalysisScope =
+        fun root(): AnalysisScope =
             AnalysisScope(
                 bindings = emptyMap(),
                 parent = null,
                 locations = emptyList(),
-                activeFunctions = setOf(symbol),
             )
     }
 }

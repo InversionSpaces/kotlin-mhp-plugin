@@ -83,7 +83,7 @@ object MhpAnalysisHelper {
         val (tree, mhp) =
             try {
                 val tree = accessBuildingVisitor.getAccessTree(symbol, body)
-                tree to analysisVisitor.analyze(symbol, tree)
+                tree to analysisVisitor.analyze(tree)
             } catch (e: MhpAnalysisException) {
                 collector.addFunction(
                     FunctionInfo(
