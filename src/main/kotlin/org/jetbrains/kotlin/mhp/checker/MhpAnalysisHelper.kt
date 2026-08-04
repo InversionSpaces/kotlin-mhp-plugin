@@ -127,7 +127,7 @@ object MhpAnalysisHelper {
         state.mhp.filter { (left, right) ->
             // left.scope == right.scope &&
             left.symbol == right.symbol &&
-                !(left.type == AccessType.READ && right.type == AccessType.READ) &&
+                left.type.canRaceWith(right.type) &&
                 contextsCanRace(left.context, right.context)
         }
 

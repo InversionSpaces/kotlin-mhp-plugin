@@ -7,12 +7,21 @@ class AnalysisScope private constructor(
 ) {
     sealed interface ResolvedValue {
         val value: ArgumentValue
-        val isTree: Boolean
+        val isTree: Boolean get() = tree != null
+
+        val reference: ArgumentValue.Reference?
+
+        val tree: ArgumentValue.Tree?
 
         data class Value(
             override val value: ArgumentValue,
         ) : ResolvedValue {
             override val isTree: Boolean = false
+
+            override val reference: ArgumentValue.Reference?
+                get() = value as? ArgumentValue.Reference
+
+            override val tree: ArgumentValue.Tree? get() = null
         }
 
         data class Tree(
@@ -20,6 +29,10 @@ class AnalysisScope private constructor(
             val definitionScope: AnalysisScope,
         ) : ResolvedValue {
             override val isTree: Boolean = true
+
+            override val reference: ArgumentValue.Reference? get() = null
+
+            override val tree: ArgumentValue.Tree? get() = value
         }
     }
 

@@ -1,10 +1,14 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.types.classId
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 
@@ -72,6 +76,15 @@ sealed interface ValueSymbol {
         when (this) {
             is Property -> root?.isPropertyIn(properties) ?: (symbol in properties)
             is Value, is Receiver, is ClassRef, is ClassThis -> false
+        }
+
+    fun classId(session: FirSession): ClassId? =
+        when (this) {
+            is Value -> symbol.resolvedReturnType.fullyExpandedType(session).classId
+            is Receiver -> symbol.resolvedType.fullyExpandedType(session).classId
+            is Property -> symbol.resolvedReturnType.fullyExpandedType(session).classId
+            is ClassRef -> symbol.classId
+            is ClassThis -> symbol.classId
         }
 
     companion object {

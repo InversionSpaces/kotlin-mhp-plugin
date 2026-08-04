@@ -132,6 +132,26 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testThreadSafeNullableTypeAliasNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadSafeNullableTypeAliasNoRace.kt")
+    }
+
+    @Test
+    fun testThreadSafeUnknownReceiverNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadSafeUnknownReceiverNoRace.kt")
+    }
+
+    @Test
+    fun testThreadSafeMixedArgumentRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadSafeMixedArgumentRace.kt")
+    }
+
+    @Test
+    fun testThreadSafeWriteRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadSafeWriteRace.kt")
+    }
+
+    @Test
     fun testEventHandlerPattern() {
         runTest("src/test/resources/testData/mhpDiagnostic/eventHandlerPattern.kt")
     }

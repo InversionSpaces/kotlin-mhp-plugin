@@ -4,11 +4,13 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
+import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallSiteId
+import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
@@ -25,7 +27,7 @@ class MhpAnalysisVisitor(
     override fun visitAccess(
         access: AccessTree.Access,
         data: AnalysisScope,
-    ): MHPState = analyzeValues(access.vars, access.type, data)
+    ): MHPState = accessValues(access.vars, access.type, data)
 
     override fun visitBranch(
         branch: AccessTree.Branch,
@@ -37,7 +39,7 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState {
         val callee = accessBuildingVisitor.getAccessTree(call.symbol)
-            ?: return analyzeValues(call.arguments.values(), AccessType.UNKNOWN, data)
+            ?: return accessValues(call.arguments.values(), data)
 
         if (!activeCallSites.add(call.siteId)) {
             return approximateRecursiveCall(call.siteId)
@@ -93,15 +95,11 @@ class MhpAnalysisVisitor(
             is AnalysisScope.ResolvedValue.Value ->
                 when (val value = resolved.value) {
                     is ArgumentValue.Reference ->
-                        analyzeValues(
-                            listOf(value) + invoke.args,
-                            AccessType.UNKNOWN,
-                            data,
-                        )
+                        accessValues(listOf(value) + invoke.args, data)
 
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
-                    -> analyzeValues(invoke.args, AccessType.UNKNOWN, data)
+                    -> accessValues(invoke.args, data)
 
                     is ArgumentValue.Scope -> error("Can't invoke coroutine scope")
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
@@ -169,16 +167,35 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState = seq.children.map { visit(it, data) }.foldM(MHPState::seq)
 
-    private fun analyzeValues(
+    private fun accessValues(
         values: List<ArgumentValue>,
         type: AccessType,
         scope: AnalysisScope,
+    ): MHPState = accessValues(values, scope) { type }
+
+    private fun accessValues(
+        values: List<ArgumentValue>,
+        scope: AnalysisScope,
+    ): MHPState =
+        accessValues(values, scope) {
+            if (it.symbol.classSemantics(context.session) != null) {
+                AccessType.THREAD_SAFE
+            } else {
+                AccessType.UNKNOWN
+            }
+        }
+
+    private fun accessValues(
+        values: List<ArgumentValue>,
+        scope: AnalysisScope,
+        accessType: (ArgumentValue.Reference) -> AccessType,
     ): MHPState {
         val resolved = values.map { scope.resolve(it) }
+        // Do not report a race if a reference is passed in multiple function arguments
         val accesses = resolved
-            .mapNotNullTo(mutableSetOf()) {
-                (it.value as? ArgumentValue.Reference)?.toMHPAccess(type)
-            }.let { MHPState.acs(it) }
+            .mapNotNullToSet { it.reference }
+            .mapNotNullToSet { it.toMHPAccess(accessType(it)) }
+            .let { MHPState.acs(it) }
         val trees = resolved
             .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
             .map { tree ->

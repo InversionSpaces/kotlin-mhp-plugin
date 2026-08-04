@@ -18,7 +18,7 @@ ktlint_standard_multiline-expression-wrapping = disabled
 [*.md]
 trim_trailing_whitespace = false
 
-[src/main/kotlin/org/jetbrains/kotlin/mhp/analysis/{mhp,utils}.kt]
+[**/utils.kt]
 ktlint_standard_filename = disabled
 
 [**/generated/**/*.kt]
