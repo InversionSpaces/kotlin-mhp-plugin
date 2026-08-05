@@ -35,7 +35,7 @@ Add the plugin to your project's `build.gradle.kts`:
 ```kotlin
 plugins {
     kotlin("jvm") version "2.3.0"
-    id("org.jetbrains.kotlin.mhp") version "1.5-SNAPSHOT"
+    id("org.jetbrains.kotlin.mhp") version "1.9-SNAPSHOT"
 }
 
 repositories {
@@ -51,7 +51,7 @@ The Gradle plugin automatically attaches the compiler plugin to all Kotlin compi
 If you prefer not to use the Gradle plugin, you can pass the compiler plugin JAR directly:
 
 ```bash
-kotlinc -Xplugin=path/to/mhp-plugin-1.5-SNAPSHOT.jar MyFile.kt
+kotlinc -Xplugin=path/to/mhp-plugin-1.9-SNAPSHOT.jar MyFile.kt
 ```
 
 ## Configuration

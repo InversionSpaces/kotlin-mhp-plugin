@@ -1,135 +1,62 @@
 # Architecture Overview
 
-FIR checker runs on each function declaration (including anonymous functions).
-The following stages are performed:
+The plugin analyzes every named and anonymous function through three stages:
 
-1. **FIR Traversal** - builds an `AccessTree` modeling the function
-2. **MHP Analysis** - folds `AccessTree` producing may-happen-in-parallel pairs of variable accesses
-3. **Diagnostics Generation** - filters may-happen-in-parallel pairs, emits diagnostics
+1. **FIR traversal** builds a simplified access tree.
+2. **MHP analysis** finds accesses that may happen in parallel.
+3. **Diagnostics** reports pairs that may represent data races.
 
-After the whole compilation, the plugin dumps the overall report to a JSON file.
+When configured, the collected results are written to a JSON report after compilation.
 
 ## FIR Traversal
 
 [`AccessBuildingVisitor`](../src/main/kotlin/org/jetbrains/kotlin/mhp/visitor/AccessBuildingVisitor.kt)
-traverses FIR of the function body, building an `AccessTree` which captures only
-the following code structures relevant for the MHP analysis:
-- Control flow: `if/when`, `for/while`, `try/catch`
-- Structured concurrency: `launch`, `withContext`, `coroutineScope`
-- Variable accesses
+converts FIR into an `AccessTree`. The tree retains relevant control flow, coroutine structure,
+variable accesses, function calls, and source locations.
 
-Currently, reads and writes are not distinguished.
-This can be refined in the future to reduce false positives.
+The traversal also tracks property paths and lexical scopes. This distinguishes accesses to
+different properties or object instances and prevents local variables from leaking into
+surrounding analysis.
 
-Traversal is interprocedural, if a call to another function is encountered,
-it is analyzed recursively (or retrieved from cache) and inlined into the current one
-substituting actual arguments.
-Similarly, anonymous function expressions are inlined.
+## Interprocedural Analysis
 
-Higher order functions are also supported to an extent.
-For example:
+Function calls retain their callee and argument mapping in the access tree. During analysis,
+the callee tree is loaded or built, its parameters are bound to the call arguments, and its
+result is interpreted in the caller's scope. Reusable results are cached.
 
-```kotlin
-fun higherOrder(
-    arg: MutableList<String>, 
-    f: (MutableList<String>) -> Unit
-) = f(arg)
+Lambdas and callable references are represented as tree-valued arguments. Their bodies are
+interpreted when the corresponding callable parameter is invoked, preserving captured values
+and argument flow.
 
-fun main() {
-    val list = mutableListOf()
-    higherOrder(list) { it.add("a") }
-}
-```
-
-Result of analysis for `main` is the same as if it contained just `list.add("a")`.
-
-If the body of a function is unavailable during the analysis,
-it is assumed to access all of its arguments without 
-doing anything concurrency-related.
-Its lambda arguments are assumed to be invoked once with unknown arguments.
-
-This naturally provides "base case" variable access.
-For example, in `list.add("a")` call, we don't know the body
-of `List#add`, so the call is interpreted as an access to `list` variable.
-
-Additionally, results of the analysis are hard-coded for
-a set of well-known stdlib/coroutines functions, e.g. `launch`,
-`withContext`, `coroutineScope`, `repeat`, `map` and others.
-
-In the future, we can develop a way for a developer to provide
-such information for functions that can't be analyzed.
-This can be done through special annotations or contracts, for example.
-
-### Field-Sensitivity
-
-During the analysis described above, field accesses are preserved when possible.
-Variable accesses track not only the variable itself, but also
-its field, which is being accessed (if any).
-So the analysis distinguishes accesses to different fields of
-the same class instance, for example.
-
-### Data-Flow
-
-Note that sometimes the analysis cannot statically determine
-what exact variable is accessed, passed as an argument, etc.
-For example:
-
-```kotlin
-fun main() {
-    val list1 = mutableListOf("a")
-    val list2 = mutableListOf("b")
-    foo(if (TODO()) list2 else list1)
-}
-```
-
-Here `if (TODO()) list2 else list1` is essentially dropped 
-as an unknown variable and the analysis continues.
-Model can be improved by somehow tracking data-flow in such cases.
-For example, we can operate on sets of possible variables instead of just one.
-
-### Local Variables
-
-Each scope (loop body, branch, lambda) can declare local variables.
-The plugin tracks them to avoid two kinds of false reports:
-
-- **Local name collisions**: a variable declared inside a loop is a fresh
-  instance on each iteration. So it cannot race with itself from a different iteration.
-  It can create a data race inside the loop body, however.
-
-- **Callee internals leaking to callers**: when a function's tree is inlined at a
-  call site, its local variables are stripped. 
-  Callee local variable cannot race with another instance of itself
-  from a different call site in the same caller.
-  Also, data races on a callee's locals are the callee's own problem, 
-  and they will be reported when the callee itself is analyzed.
+Calls without an available body are approximated conservatively. The plugin also provides
+models for common coroutine, standard-library, collection, and builder functions. Recursive
+calls are cut off while preserving the analysis completed before the recursive edge.
 
 ## MHP Analysis
 
-May-Happen-in-Parallel (MHP) [analysis](../src/main/kotlin/org/jetbrains/kotlin/mhp/analysis/mhp.kt)
-folds the `AccessTree` of a function and produces pairs of variable accesses
-that potentially may happen in parallel.
-The analysis is an over-approximation, so it may produce false positives.
+[`MhpAnalysisVisitor`](../src/main/kotlin/org/jetbrains/kotlin/mhp/visitor/MhpAnalysisVisitor.kt)
+interprets the tree into a state containing:
 
-MHP model in details: [mhp-analysis.md](mhp-analysis.md)
+- all accesses in the subtree;
+- accesses that may still execute in parallel after the subtree execution;
+- pairs of accesses that may be executed in parallel in the subtree.
 
-## Diagnostics Generation
+Coroutine launches introduce parallel activity, while structured scopes join their children.
+Branches, loops, and coroutine contexts refine how states are combined.
 
-The resulting MHP pairs are filtered to get possible data races:
-- The same variable has to be accessed in the pair
-- At least one access has to be `WRITE` or `UNKNOWN`; two `READ` accesses cannot race
-- Coroutine contexts where accesses happen are different, or it is the same, but without single-thread confinement (not implemented yet)
+See [MHP Analysis](mhp-analysis.md) for the model and analysis rules.
 
-Here the plugin can be extended with aliasing analysis to ease
-the first condition above, allowing variables that are potentially aliases.
-This could allow detecting more possible data races.
+## Diagnostics
 
-The plugin generates a compiler diagnostic for each access in each pair that passes the filter.
+Potentially parallel accesses are filtered using their access path, access kind, and coroutine
+context. The plugin suppresses pairs known to be safe, including compatible reads and accesses
+confined to the same single-thread context.
 
-## Final Report Dumping
+Each remaining pair produces compiler diagnostics at both access sites. The analysis uses
+exact access paths and does not perform general alias analysis.
 
-After the FIR compilation stage, the plugin dumps the results of the analysis to a JSON file, if configured.
-Report includes `AccessTree`s for functions, found possible data races and internal errors of the plugin.
-Note that the plugin is rerun for each compilation target individually,
-so a report is generated also for each target.
-Reports can contain duplicate results.
-Use tool scripts to analyze them: [TODO]
+## Reporting
+
+If `reportDirectory` is configured, the plugin writes one JSON report per Kotlin compilation.
+Reports contain function analysis results, access trees, findings, source traces, warnings,
+and summary counts. Different compilations may contain duplicate findings.
