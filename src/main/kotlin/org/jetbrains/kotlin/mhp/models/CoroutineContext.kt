@@ -14,20 +14,10 @@ sealed interface CoroutineContext {
         val location: Location,
     ) : CoroutineContext
 
-    // TODO: Consider refactoring, this class is a marker that
-    //       context is created anew each loop iteration.
-    data class Fresh(
-        val origin: CoroutineContext,
-    ) : CoroutineContext
-
-    object Unknown : CoroutineContext
-
     fun render(): String =
         when (this) {
             Current -> "<current context>"
             is Reference -> symbol.render()
             is Dynamic -> "<dynamic context $location>"
-            is Fresh -> "<fresh context ${origin.render()}>"
-            Unknown -> "<unknown context>"
         }
 }

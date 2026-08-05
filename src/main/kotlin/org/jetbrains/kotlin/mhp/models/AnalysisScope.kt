@@ -41,7 +41,10 @@ class AnalysisScope private constructor(
             is ArgumentValue.Reference -> resolve(argument.symbol)
             is ArgumentValue.Tree -> ResolvedValue.Tree(argument, this)
             is ArgumentValue.Scope -> ResolvedValue.Value(ArgumentValue.Scope(resolve(argument.scope)))
-            is ArgumentValue.Context -> ResolvedValue.Value(ArgumentValue.Context(resolve(argument.context)))
+            is ArgumentValue.Context ->
+                resolve(argument.context)
+                    ?.let { ResolvedValue.Value(ArgumentValue.Context(it)) }
+                    ?: ResolvedValue.Value(ArgumentValue.Unhandled)
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
             -> ResolvedValue.Value(argument)
@@ -83,18 +86,17 @@ class AnalysisScope private constructor(
             CoroutineScope.Unknown -> scope
         }
 
-    fun resolve(context: CoroutineContext): CoroutineContext =
+    fun resolve(context: CoroutineContext): CoroutineContext? =
         when (context) {
             CoroutineContext.Current -> context
             is CoroutineContext.Dynamic -> context
-            is CoroutineContext.Fresh -> context
             is CoroutineContext.Reference ->
                 when (val value = resolve(context.symbol).value) {
                     is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
                     is ArgumentValue.Context -> value.context
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
-                    -> CoroutineContext.Unknown
+                    -> null
 
                     is ArgumentValue.Scope ->
                         error("Coroutine context reference ${context.symbol.render()} resolved to a scope")
@@ -102,8 +104,6 @@ class AnalysisScope private constructor(
                     is ArgumentValue.Tree ->
                         error("Coroutine context reference ${context.symbol.render()} resolved to a tree")
                 }
-
-            CoroutineContext.Unknown -> context
         }
 
     fun enterCall(

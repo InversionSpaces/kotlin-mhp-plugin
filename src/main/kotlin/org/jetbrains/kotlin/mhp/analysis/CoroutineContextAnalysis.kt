@@ -10,40 +10,43 @@ import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
 
-fun CoroutineContext.confinedContext(session: FirSession): CoroutineContext? =
-    resolveContext(session)?.takeIf(ResolvedCoroutineContext::isConfined)?.identity
+fun MHPContext.confinedContext(session: FirSession): MHPContext? =
+    resolveContext(session)?.takeIf { it.isConfined() }?.identity
 
-fun CoroutineContext.contextIdentity(session: FirSession): CoroutineContext? =
+fun MHPContext.contextIdentity(session: FirSession): MHPContext? =
     resolveContext(session)?.identity
 
 // TODO: Consider refactoring, a pretty hacky approach
-private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext? =
+private fun MHPContext.resolveContext(session: FirSession): ResolvedCoroutineContext<MHPContext>? =
     when (this) {
-        is CoroutineContext.Dynamic -> ResolvedCoroutineContext(this, expression)
-        is CoroutineContext.Fresh ->
-            origin.resolveContext(session)?.mapIdentity {
-                CoroutineContext.Fresh(it)
-            }
+        is MHPContext.Stable -> origin.resolveContext(session)
 
-        is CoroutineContext.Reference -> symbol.resolveContext(session)
-        CoroutineContext.Current,
-        CoroutineContext.Unknown,
-            -> null
+        is MHPContext.Fresh ->
+            origin.resolveContext(session)?.mapIdentity(MHPContext::fresh)
+
+        MHPContext.Unknown -> null
     }
 
-private data class ResolvedCoroutineContext(
-    val identity: CoroutineContext,
+private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext<MHPContext.Stable>? =
+    when (this) {
+        is CoroutineContext.Dynamic -> ResolvedCoroutineContext(MHPContext.stable(this), expression)
+        is CoroutineContext.Reference -> symbol.resolveContext(session)
+        CoroutineContext.Current -> null
+    }
+
+private data class ResolvedCoroutineContext<out C : MHPContext>(
+    val identity: C,
     val expression: FirExpression?,
 ) {
     fun isConfined(): Boolean = expression?.isConfinedCoroutineContext() ?: true
 
-    fun mapIdentity(f: (CoroutineContext) -> CoroutineContext): ResolvedCoroutineContext =
-        copy(identity = f(identity))
+    fun <R : MHPContext> mapIdentity(f: (C) -> R): ResolvedCoroutineContext<R> =
+        ResolvedCoroutineContext(f(identity), expression)
 }
 
 private fun ValueSymbol.resolveContext(
     session: FirSession,
-): ResolvedCoroutineContext? =
+): ResolvedCoroutineContext<MHPContext.Stable>? =
     PropertyChainResolver(
         stoppingProperties = setOf(PropertyNames.mainDispatcher),
         forwardingProperties = setOf(PropertyNames.immediateDispatcher),
@@ -55,9 +58,11 @@ data class PropertyChainResult(
     val expression: FirExpression? = null,
 )
 
-private fun PropertyChainResult.toResolvedContext(session: FirSession): ResolvedCoroutineContext? {
+private fun PropertyChainResult.toResolvedContext(
+    session: FirSession,
+): ResolvedCoroutineContext<MHPContext.Stable>? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identity = CoroutineContext.Reference(reference ?: ValueSymbol.rootProperty(owner))
+    val identity = MHPContext.stableReference(reference ?: ValueSymbol.rootProperty(owner))
     return ResolvedCoroutineContext(identity, expression)
 }
 

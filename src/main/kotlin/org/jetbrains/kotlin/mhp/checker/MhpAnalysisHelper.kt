@@ -15,9 +15,9 @@ import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
+import org.jetbrains.kotlin.mhp.analysis.MHPContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.confinedContext
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.FunctionInfo
@@ -213,12 +213,12 @@ object MhpAnalysisHelper {
     }
 
     private fun contextsCanRace(
-        left: CoroutineContext,
-        right: CoroutineContext,
+        left: MHPContext,
+        right: MHPContext,
         session: FirSession,
     ): Boolean {
         val leftConfined = left.confinedContext(session) ?: return true
         val rightConfined = right.confinedContext(session) ?: return true
-        return leftConfined is CoroutineContext.Fresh || rightConfined is CoroutineContext.Fresh || leftConfined != rightConfined
+        return leftConfined is MHPContext.Fresh || rightConfined is MHPContext.Fresh || leftConfined != rightConfined
     }
 }

@@ -47,7 +47,7 @@ class MHPState(
         return MHPState(acs, newPar, mhp)
     }
 
-    fun contexted(context: CoroutineContext): MHPState {
+    fun contexted(context: MHPContext): MHPState {
         val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
         val newPar = par.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
         val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }

@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.mhp.visitor
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
+import org.jetbrains.kotlin.mhp.analysis.MHPContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.contextIdentity
 import org.jetbrains.kotlin.mhp.analysis.foldM
@@ -98,7 +99,7 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState =
         visit(context.child, data)
-            .contexted(data.resolve(context.context))
+            .contexted(MHPContext.stableOrUnknown(data.resolve(context.context)))
 
     override fun visitInvoke(
         invoke: AccessTree.Invoke,
@@ -132,7 +133,7 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState =
         visit(launch.child, data)
-            .contexted(data.resolve(launch.context))
+            .contexted(MHPContext.stableOrUnknown(data.resolve(launch.context)))
             .launch(data.resolve(launch.scope))
 
     override fun visitInlined(
@@ -244,10 +245,11 @@ class MhpAnalysisVisitor(
 
     private fun MHPState.freshenContexts(shouldFreshen: (CoroutineContext) -> Boolean): MHPState {
         fun freshen(access: MHPAccess): MHPAccess {
-            if (access.context is CoroutineContext.Fresh) return access
+            if (access.context is MHPContext.Fresh) return access
             val identity = access.context.contextIdentity(context.session) ?: return access
-            return if (shouldFreshen(identity)) {
-                access.replaceContext(CoroutineContext.Fresh(identity))
+            val origin = identity.origin ?: return access
+            return if (shouldFreshen(origin)) {
+                access.replaceContext(MHPContext.fresh(origin))
             } else {
                 access
             }

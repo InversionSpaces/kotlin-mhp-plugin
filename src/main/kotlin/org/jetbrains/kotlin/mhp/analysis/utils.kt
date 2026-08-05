@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.mhp.analysis
 import org.jetbrains.kotlin.mhp.analysis.MHPState.Companion.empty
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
@@ -11,7 +10,7 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 fun Pair<MHPAccess, MHPAccess>.replaceCurrentScope(target: CoroutineScope): Pair<MHPAccess, MHPAccess> =
     first.replaceCurrentScope(target) to second.replaceCurrentScope(target)
 
-fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(target: CoroutineContext): Pair<MHPAccess, MHPAccess> =
+fun Pair<MHPAccess, MHPAccess>.replaceCurrentContext(target: MHPContext): Pair<MHPAccess, MHPAccess> =
     first.replaceCurrentContext(target) to second.replaceCurrentContext(target)
 
 fun Pair<MHPAccess, MHPAccess>.withInliningSources(

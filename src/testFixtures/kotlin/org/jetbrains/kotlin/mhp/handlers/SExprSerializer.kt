@@ -170,9 +170,7 @@ class SExprSerializer(
         when (context) {
             is CoroutineContext.Current -> "current-context"
             is CoroutineContext.Dynamic -> "dynamic:${context.location}"
-            is CoroutineContext.Fresh -> "fresh:${serializeContext(context.origin)}"
             is CoroutineContext.Reference -> serializeValueSymbol(context.symbol)
-            is CoroutineContext.Unknown -> "unknown-context"
         }
 
     private fun serializeArgument(argument: ArgumentValue): String =

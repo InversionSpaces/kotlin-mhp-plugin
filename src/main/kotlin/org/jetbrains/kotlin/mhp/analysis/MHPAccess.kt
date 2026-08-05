@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ScopeId
@@ -14,7 +13,7 @@ data class MHPAccess(
     val symbol: ValueSymbol,
     val type: AccessType,
     val scope: CoroutineScope,
-    val context: CoroutineContext = CoroutineContext.Current,
+    val context: MHPContext = MHPContext.current,
     val trace: List<ResolvedSource> = emptyList(),
 ) {
     var reportingSource: ResolvedSource? = null
@@ -33,14 +32,14 @@ data class MHPAccess(
         }
     }
 
-    fun replaceCurrentContext(target: CoroutineContext): MHPAccess {
-        if (context != CoroutineContext.Current) return this
+    fun replaceCurrentContext(target: MHPContext): MHPAccess {
+        if (context != MHPContext.current) return this
         return preserveReportingSource {
             copy(context = target)
         }
     }
 
-    fun replaceContext(target: CoroutineContext): MHPAccess =
+    fun replaceContext(target: MHPContext): MHPAccess =
         preserveReportingSource {
             copy(context = target)
         }
@@ -61,7 +60,7 @@ data class MHPAccess(
             copy(
                 symbol = resolvedSymbol,
                 scope = analysisScope.resolve(scope),
-                context = analysisScope.resolve(context),
+                context = context.mapOriginOrUnknown(analysisScope::resolve),
             )
         }
     }
@@ -105,6 +104,6 @@ data class MHPAccess(
         fun current(
             symbol: ValueSymbol,
             type: AccessType,
-        ) = MHPAccess(symbol, type, CoroutineScope.Current, CoroutineContext.Current)
+        ) = MHPAccess(symbol, type, CoroutineScope.Current)
     }
 }
