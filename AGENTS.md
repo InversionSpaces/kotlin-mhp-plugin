@@ -142,7 +142,7 @@ Represents what a function argument can be:
 |---------|---------|
 | `Reference(symbol: ValueSymbol)` | A variable/parameter/property reference |
 | `Scope(scope: ScopeId)` | A coroutine scope ID |
-| `Tree(tree, args)` | An inlined lambda body with its parameter list |
+| `Tree(tree, args)` | A lambda body with its parameter list |
 | `Irrelevant` | Literal values or untracked things |
 
 ### ValueSymbol (sealed interface)

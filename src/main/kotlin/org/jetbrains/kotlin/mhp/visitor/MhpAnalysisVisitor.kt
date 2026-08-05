@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.mhp.analysis.MHPContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.contextIdentity
 import org.jetbrains.kotlin.mhp.analysis.foldM
+import org.jetbrains.kotlin.mhp.analysis.isRace
 import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.models.AccessTree
@@ -79,7 +80,12 @@ class MhpAnalysisVisitor(
         return context.session.mhpStateStorage
             .getOrCompute(call.symbol) {
                 analyze(callee)
-            }.substitute(callScope)
+            }
+            // Optimization, reporting correction:
+            // if pair is a race inside the callee already,
+            // do not report it up the stack.
+            .withoutRaces()
+            .substitute(callScope)
     }
 
     private fun MutableMap<ValueSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
@@ -110,7 +116,12 @@ class MhpAnalysisVisitor(
                 val value = resolved.value
                 val arguments = value.bind(invoke.args)
                 val invokeScope = data.enterInvoke(resolved.definitionScope, arguments)
-                visit(value.tree, invokeScope)
+                visit(value.tree, resolved.definitionScope)
+                    // Optimization, reporting correction:
+                    // if pair is a race inside the callee already,
+                    // do not report it up the stack.
+                    .withoutRaces()
+                    .substitute(invokeScope)
             }
 
             is AnalysisScope.ResolvedValue.Value ->
@@ -135,14 +146,6 @@ class MhpAnalysisVisitor(
         visit(launch.child, data)
             .contexted(MHPContext.stableOrUnknown(data.resolve(launch.context)))
             .launch(data.resolve(launch.scope))
-
-    override fun visitInlined(
-        inlined: AccessTree.Meta.Inlined,
-        data: AnalysisScope,
-    ): MHPState {
-        val child = visit(inlined.child, data)
-        return MHPState(child.acs, child.par, emptySet())
-    }
 
     override fun visitLocals(
         locals: AccessTree.Meta.Locals,
@@ -261,4 +264,11 @@ class MhpAnalysisVisitor(
             mhp = mhp,
         )
     }
+
+    private fun MHPState.withoutRaces(): MHPState =
+        MHPState(
+            acs = acs,
+            par = par,
+            mhp = mhp.filterNotTo(mutableSetOf()) { it.isRace(context.session) },
+        )
 }

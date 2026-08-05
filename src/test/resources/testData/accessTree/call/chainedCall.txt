@@ -13,10 +13,8 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (meta sources it
-    (call kotlin/io/println (arguments (values (message it))))
-  )
+(meta sources it
+  (call kotlin/io/println (arguments (values (message it))))
 )
 
 -- lambda --

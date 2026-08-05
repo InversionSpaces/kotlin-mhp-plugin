@@ -60,13 +60,6 @@ class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Uni
         visit(launch.child, Unit)
     }
 
-    override fun visitInlined(
-        inlined: AccessTree.Meta.Inlined,
-        data: Unit,
-    ) {
-        visit(inlined.child, Unit)
-    }
-
     override fun visitLocals(
         locals: AccessTree.Meta.Locals,
         data: Unit,

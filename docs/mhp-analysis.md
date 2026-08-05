@@ -23,7 +23,7 @@ suspend fun test(list: MutableList<String>) {
 }
 ```
 
-Conceptual tree with calls shown as if they were inlined and metadata omitted:
+Conceptual tree with call effects expanded and metadata omitted:
 
 ```text
 (scope S
@@ -51,9 +51,8 @@ resolved and interpreted by the MHP analysis.
 | `Scope` | Structured-concurrency join boundary. |
 | `Launch` | Launched body with a scope and coroutine context. |
 | `Context` | `withContext` boundary. |
-| `Meta.Sources` | Source locations used for diagnostics and inlining traces. |
+| `Meta.Sources` | Source locations used for diagnostics and call traces. |
 | `Meta.Locals` | Lexical locals that must not escape the subtree. |
-| `Meta.Inlined` | In-place lambda body whose internal races are reported separately. |
 
 Smart constructors remove empty wrappers and collapse sequences with zero or one child.
 
@@ -64,7 +63,7 @@ An `MHPAccess` contains:
 - the accessed symbol or property path;
 - its `AccessType`;
 - coroutine scope and context;
-- source locations across inlined calls.
+- source locations across calls.
 
 `MHPState` contains three sets:
 
@@ -104,6 +103,9 @@ Calls with lambda or callable-reference arguments are interpreted directly so th
 be invoked in the correct lexical scope. A repeated recursive call site contributes an empty
 state and a report warning.
 
+Before substituting actual arguments, pairs that are already data races in the callee are
+removed. Other MHP pairs remain available to become races through argument substitution.
+
 #### Unknown Function Bodies
 
 If no callee body or hardcoded model exists, the call is approximated as follows:
@@ -122,8 +124,9 @@ call site.
 
 ### Invoke
 
-For `Invoke`, a resolved tree-valued argument is bound and analyzed. An unresolved callable is
-treated conservatively as accessing itself and its tracked arguments.
+For `Invoke`, a resolved tree-valued argument is analyzed in its definition scope. Existing
+races are removed before its parameters are bound to invocation arguments. An unresolved
+callable is treated conservatively as accessing itself and its tracked arguments.
 
 ### Sequence and Branch
 
@@ -197,10 +200,6 @@ therefore suppress pairs confined to the same dispatcher.
 `Meta.Locals` removes accesses to its locals from `acs` and `par`, but retains `mhp` pairs
 already found inside the scope. Confined contexts rooted in escaping locals are freshened
 before those locals are removed.
-
-`Meta.Inlined` preserves `acs` and `par` but clears the child's `mhp`. Races internal to the
-lambda are reported when the anonymous function itself is checked; its accesses still
-participate in races introduced by the caller.
 
 ## Race Filtering
 

@@ -3,22 +3,18 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (seq
-    (meta sources list
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-    )
-    (meta sources
-      (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-    )
+(seq
+  (meta sources list
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+  )
+  (meta sources
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
   )
 )
 
 -- tree argument#1 --
-(meta inlined
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
+(meta sources list
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
 -- lambda --

@@ -3,10 +3,8 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (meta sources it
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
-  )
+(meta sources it
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList it))))
 )
 
 -- lambda --

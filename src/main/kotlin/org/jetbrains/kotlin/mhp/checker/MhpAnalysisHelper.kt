@@ -5,7 +5,6 @@ import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
-import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.expressions.FirBlock
@@ -15,9 +14,7 @@ import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
-import org.jetbrains.kotlin.mhp.analysis.MHPContext
-import org.jetbrains.kotlin.mhp.analysis.MHPState
-import org.jetbrains.kotlin.mhp.analysis.confinedContext
+import org.jetbrains.kotlin.mhp.analysis.isRace
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.FunctionInfo
@@ -102,7 +99,7 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = filterRacePairs(mhp, context.session)
+        val racePairs = mhp.mhp.filter { it.isRace(context.session) }
 
         if (file != null) {
             reportDiagnostics(racePairs, file)
@@ -123,17 +120,6 @@ object MhpAnalysisHelper {
             ),
         )
     }
-
-    private fun filterRacePairs(
-        state: MHPState,
-        session: FirSession,
-    ): List<Pair<MHPAccess, MHPAccess>> =
-        state.mhp.filter { (left, right) ->
-            // left.scope == right.scope &&
-            left.symbol == right.symbol &&
-                left.type.canRaceWith(right.type) &&
-                contextsCanRace(left.context, right.context, session)
-        }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun reportDiagnostics(
@@ -210,15 +196,5 @@ object MhpAnalysisHelper {
             endLine = endLine + 1,
             endColumn = endCol + 1,
         )
-    }
-
-    private fun contextsCanRace(
-        left: MHPContext,
-        right: MHPContext,
-        session: FirSession,
-    ): Boolean {
-        val leftConfined = left.confinedContext(session) ?: return true
-        val rightConfined = right.confinedContext(session) ?: return true
-        return leftConfined is MHPContext.Fresh || rightConfined is MHPContext.Fresh || leftConfined != rightConfined
     }
 }

@@ -159,14 +159,6 @@ sealed class AccessTree(
                     }
             }
         }
-
-        class Inlined private constructor(
-            child: AccessTree,
-        ) : Meta(child) {
-            companion object {
-                internal fun create(child: AccessTree): AccessTree = child as? Empty ?: Inlined(child)
-            }
-        }
     }
 
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
@@ -204,7 +196,6 @@ sealed class AccessTree(
             is Context -> context(newChildren.single(), context)
             is Meta.Sources -> sources(newChildren.single(), sources, defaultSource)
             is Meta.Locals -> locals(newChildren.single(), locals)
-            is Meta.Inlined -> inlined(newChildren.single())
         }
 
     fun render(): String {
@@ -242,7 +233,6 @@ sealed class AccessTree(
                     "meta locals [$symbols]"
                 }
 
-                is Meta.Inlined -> "meta inlined"
             }
 
             val children = foldedChildren.flatMap {
@@ -357,7 +347,6 @@ sealed class AccessTree(
             locals: Set<ValueSymbol>,
         ): AccessTree = Meta.Locals.create(child, locals)
 
-        fun inlined(child: AccessTree): AccessTree = Meta.Inlined.create(child)
     }
 
     abstract class Visitor<D, R> {
@@ -373,7 +362,6 @@ sealed class AccessTree(
                 is Context -> visitContext(tree, data)
                 is Invoke -> visitInvoke(tree, data)
                 is Launch -> visitLaunch(tree, data)
-                is Meta.Inlined -> visitInlined(tree, data)
                 is Meta.Locals -> visitLocals(tree, data)
                 is Meta.Sources -> visitSources(tree, data)
                 is Repeat -> visitRepeat(tree, data)
@@ -410,11 +398,6 @@ sealed class AccessTree(
 
         abstract fun visitLaunch(
             launch: Launch,
-            data: D,
-        ): R
-
-        abstract fun visitInlined(
-            inlined: Meta.Inlined,
             data: D,
         ): R
 

@@ -3,21 +3,17 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-  )
+(meta sources <receiver>
+  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
 )
 
 -- tree argument#1 --
-(meta inlined
-  (seq
-    (meta sources obj
-      (read obj)
-    )
-    (meta sources obj.value
-      (write obj.value)
-    )
+(seq
+  (meta sources obj
+    (read obj)
+  )
+  (meta sources obj.value
+    (write obj.value)
   )
 )
 

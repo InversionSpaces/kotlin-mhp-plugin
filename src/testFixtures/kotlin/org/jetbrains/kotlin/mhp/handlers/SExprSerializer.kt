@@ -59,11 +59,6 @@ class SExprSerializer(
         return serializeWrapping(launch, "launch ${serializeScope(launch.scope)}$context", data)
     }
 
-    override fun visitInlined(
-        inlined: AccessTree.Meta.Inlined,
-        data: Int,
-    ): String = serializeWrapping(inlined, "meta inlined", data)
-
     override fun visitLocals(
         locals: AccessTree.Meta.Locals,
         data: Int,

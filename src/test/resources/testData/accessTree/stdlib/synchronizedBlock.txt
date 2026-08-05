@@ -3,43 +3,33 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (seq
-    (meta sources <receiver>
-      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-    )
-    (meta sources <receiver>
-      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
-    )
+(seq
+  (meta sources <receiver>
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+  )
+  (meta sources <receiver>
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
   )
 )
 
 -- tree argument#1 --
-(meta inlined
-  (meta sources lock
-    (call kotlin/synchronized (arguments (values (lock lock) (block <tree-argument#3>))))
-  )
+(meta sources lock
+  (call kotlin/synchronized (arguments (values (lock lock) (block <tree-argument#3>))))
 )
 
 -- tree argument#2 --
-(meta inlined
-  (meta sources lock
-    (call kotlin/synchronized (arguments (values (lock lock) (block <tree-argument#4>))))
-  )
+(meta sources lock
+  (call kotlin/synchronized (arguments (values (lock lock) (block <tree-argument#4>))))
 )
 
 -- tree argument#3 --
-(meta inlined
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
+(meta sources list
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
 -- tree argument#4 --
-(meta inlined
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
+(meta sources list
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
 -- lambda --

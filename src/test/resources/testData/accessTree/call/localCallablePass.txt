@@ -3,10 +3,8 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (meta sources l a
-    (call a l)
-  )
+(meta sources l a
+  (call a l)
 )
 
 -- lambda --

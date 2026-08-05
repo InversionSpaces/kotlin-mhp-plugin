@@ -3,21 +3,17 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (meta sources
-    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-  )
+(meta sources
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
 )
 
 -- tree argument#1 --
-(meta inlined
-  (seq
-    (meta sources <receiver> <receiver>
-      (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-    )
-    (meta sources <receiver> <receiver>
-      (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-    )
+(seq
+  (meta sources <receiver> <receiver>
+    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
+  )
+  (meta sources <receiver> <receiver>
+    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
   )
 )
 

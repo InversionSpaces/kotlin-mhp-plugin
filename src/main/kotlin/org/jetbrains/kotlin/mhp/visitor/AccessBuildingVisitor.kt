@@ -405,8 +405,7 @@ class AccessBuildingVisitor(
             }
         }
 
-        val inlinedTree = AccessTree.inlined(info.pruned)
-        val value = ArgumentValue.Tree(inlinedTree, parameters)
+        val value = ArgumentValue.Tree(info.pruned, parameters)
 
         return VisitResult.expression(value)
     }

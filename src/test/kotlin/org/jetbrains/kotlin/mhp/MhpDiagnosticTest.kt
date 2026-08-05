@@ -257,6 +257,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testTwoParameterLambdaAliasedArgumentsRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/twoParameterLambdaAliasedArgumentsRace.kt")
+    }
+
+    @Test
     fun testNestedHelperScopeIdentity() {
         runTest("src/test/resources/testData/mhpDiagnostic/nestedHelperScopeIdentity.kt")
     }

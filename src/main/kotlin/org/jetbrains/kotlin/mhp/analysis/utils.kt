@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.analysis
 
+import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.mhp.analysis.MHPState.Companion.empty
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
@@ -18,6 +19,22 @@ fun Pair<MHPAccess, MHPAccess>.withInliningSources(
     defaultSource: ResolvedSource,
 ): Pair<MHPAccess, MHPAccess> =
     first.withInliningSources(sources, defaultSource) to second.withInliningSources(sources, defaultSource)
+
+fun Pair<MHPAccess, MHPAccess>.isRace(session: FirSession): Boolean {
+    val (left, right) = this
+    val leftConfined = left.context.confinedContext(session)
+    val rightConfined = right.context.confinedContext(session)
+    val contextsCanRace =
+        leftConfined == null ||
+            rightConfined == null ||
+            leftConfined is MHPContext.Fresh ||
+            rightConfined is MHPContext.Fresh ||
+            leftConfined != rightConfined
+
+    return left.symbol == right.symbol &&
+        left.type.canRaceWith(right.type) &&
+        contextsCanRace
+}
 
 fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
     flatMapTo(mutableSetOf()) { a -> other.map { b -> a to b } }

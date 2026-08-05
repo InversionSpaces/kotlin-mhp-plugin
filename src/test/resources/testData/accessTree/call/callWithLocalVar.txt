@@ -3,14 +3,12 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (seq
-    (meta sources <receiver>
-      (call /helper (arguments (receivers (<receiver> <receiver>))))
-    )
-    (meta sources <receiver>
-      (call /helper (arguments (receivers (<receiver> <receiver>))))
-    )
+(seq
+  (meta sources <receiver>
+    (call /helper (arguments (receivers (<receiver> <receiver>))))
+  )
+  (meta sources <receiver>
+    (call /helper (arguments (receivers (<receiver> <receiver>))))
   )
 )
 

@@ -3,22 +3,18 @@
 )
 
 -- tree argument#0 --
-(meta inlined
-  (seq
-    (meta sources list <receiver>
-      (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-    )
-    (meta sources <receiver>
-      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-    )
+(seq
+  (meta sources list <receiver>
+    (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
+  )
+  (meta sources <receiver>
+    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
   )
 )
 
 -- tree argument#1 --
-(meta inlined
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
+(meta sources list
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
 -- lambda --
