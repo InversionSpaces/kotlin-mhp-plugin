@@ -61,11 +61,13 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
+import org.jetbrains.kotlin.mhp.analysis.isDynamicCoroutineContext
 import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
@@ -267,18 +269,25 @@ class AccessBuildingVisitor(
             "NO_RESOLVED_CALLEE",
         )
 
-        if (callee is FirConstructorSymbol) {
-            return VisitResult.unhandled(AccessTree.seq(callArgs.allArgTrees))
+        val resultTree = if (callee is FirConstructorSymbol) {
+            AccessTree.seq(callArgs.allArgTrees)
+        } else {
+            val arguments = buildArgumentMapping(functionCall, callArgs)
+            val callTree = AccessTree.call(callee, arguments, functionCall.getSourceLocation())
+            val source = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
+            val callSource = ResolvedSource(source, currentFile)
+            val calleeTree = AccessTree.sources(callTree, callArgs.inliningSources, callSource)
+            AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
         }
 
-        val arguments = buildArgumentMapping(functionCall, callArgs)
-        val callTree = AccessTree.call(callee, arguments, functionCall.getSourceLocation())
-        val source = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
-        val callSource = ResolvedSource(source, currentFile)
-        val calleeTree = AccessTree.sources(callTree, callArgs.inliningSources, callSource)
-        val resultTree = AccessTree.seq(callArgs.allArgTrees + listOf(calleeTree))
+        return if (functionCall.isDynamicCoroutineContext(context.session)) {
+            val loc = functionCall.getSourceLocation()
+            val context = CoroutineContext.Dynamic(functionCall, loc)
 
-        return VisitResult.unhandled(resultTree)
+            VisitResult.expression(resultTree, ArgumentValue.Context(context))
+        } else {
+            VisitResult.unhandled(resultTree)
+        }
     }
 
     // endregion
@@ -595,7 +604,7 @@ class AccessBuildingVisitor(
 
     // region Call helpers
 
-    private data class VisitedCallArguments(
+    private data class CallArguments(
         private val argResults: List<Pair<FirExpression, ExpressionResult>>,
         private val extensionResult: Pair<FirExpression, ExpressionResult>?,
         private val dispatchResult: Pair<FirExpression, ExpressionResult>?,
@@ -653,7 +662,7 @@ class AccessBuildingVisitor(
         }
     }
 
-    private fun visitCallArguments(call: FirFunctionCall): VisitedCallArguments {
+    private fun visitCallArguments(call: FirFunctionCall): CallArguments {
         val argResults = call.arguments.map {
             it to it.toExpressionResult()
         }
@@ -664,7 +673,7 @@ class AccessBuildingVisitor(
             it to it.toExpressionResult()
         }
 
-        return VisitedCallArguments(argResults, extensionResult, dispatchResult, currentFile)
+        return CallArguments(argResults, extensionResult, dispatchResult, currentFile)
     }
 
     private fun ArgumentValue.makeAccess(
@@ -681,7 +690,7 @@ class AccessBuildingVisitor(
 
     private fun buildArgumentMapping(
         call: FirFunctionCall,
-        callArgs: VisitedCallArguments,
+        callArgs: CallArguments,
     ): CallArgumentMapping {
         val callee = mhpRequireNotNull(
             call.calleeReference.toResolvedFunctionSymbol(),

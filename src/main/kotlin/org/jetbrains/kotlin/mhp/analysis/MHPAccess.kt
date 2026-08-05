@@ -40,10 +40,16 @@ data class MHPAccess(
         }
     }
 
+    fun replaceContext(target: CoroutineContext): MHPAccess =
+        preserveReportingSource {
+            copy(context = target)
+        }
+
     fun substitute(analysisScope: AnalysisScope): MHPAccess? {
         val resolvedSymbol = when (val value = analysisScope.resolve(symbol).value) {
             is ArgumentValue.Reference -> value.toMHPAccess(type)?.symbol ?: return null
             is ArgumentValue.Irrelevant,
+            is ArgumentValue.Context,
             is ArgumentValue.Scope,
             is ArgumentValue.Unhandled,
             -> return null

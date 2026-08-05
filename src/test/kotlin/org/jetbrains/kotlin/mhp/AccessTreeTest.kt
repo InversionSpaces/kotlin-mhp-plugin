@@ -98,6 +98,11 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testDynamicContextReturnType() {
+        runTest("src/test/resources/testData/accessTree/coroutine/dynamicContextReturnType.kt")
+    }
+
+    @Test
     fun testLaunchWithHelper() {
         runTest("src/test/resources/testData/accessTree/coroutine/launchWithHelper.kt")
     }

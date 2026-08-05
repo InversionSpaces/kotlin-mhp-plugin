@@ -5,6 +5,12 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 object FunctionNames {
+    val limitedParallelism = CallableId(
+        FqName("kotlinx.coroutines"),
+        FqName("CoroutineDispatcher"),
+        Name.identifier("limitedParallelism"),
+    )
+
     val coroutineScope = CallableId(
         FqName("kotlinx.coroutines"),
         Name.identifier("coroutineScope"),

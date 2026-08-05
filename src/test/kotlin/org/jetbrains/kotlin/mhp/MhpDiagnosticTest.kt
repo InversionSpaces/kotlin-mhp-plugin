@@ -152,6 +152,96 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testThreadConfinedClassDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedClassDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLimitedDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLimitedDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedDifferentInstanceDispatchersRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedDifferentInstanceDispatchersRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedDifferentInstanceMainDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedDifferentInstanceMainDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testPassedCoroutineScopeRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/passedCoroutineScopeRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedDifferentDispatcherRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedDifferentDispatcherRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedMainImmediateNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedMainImmediateNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedSeparateLimitedDispatchersRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedSeparateLimitedDispatchersRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopLocalDispatcherRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopLocalDispatcherRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopDirectDispatcherRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopDirectDispatcherRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopOuterLocalNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopOuterLocalNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopTopLevelDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopTopLevelDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopClassDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopClassDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopLocalMainAliasNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopLocalMainAliasNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLocalDispatcherNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLocalDispatcherNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopLocalStableAliasNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopLocalStableAliasNoRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedMutableDispatcherRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedMutableDispatcherRace.kt")
+    }
+
+    @Test
+    fun testThreadConfinedParallelismTwoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedParallelismTwoRace.kt")
+    }
+
+    @Test
     fun testEventHandlerPattern() {
         runTest("src/test/resources/testData/mhpDiagnostic/eventHandlerPattern.kt")
     }

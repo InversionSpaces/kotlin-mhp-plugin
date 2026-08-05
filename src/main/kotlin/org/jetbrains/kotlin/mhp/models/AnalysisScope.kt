@@ -41,6 +41,7 @@ class AnalysisScope private constructor(
             is ArgumentValue.Reference -> resolve(argument.symbol)
             is ArgumentValue.Tree -> ResolvedValue.Tree(argument, this)
             is ArgumentValue.Scope -> ResolvedValue.Value(ArgumentValue.Scope(resolve(argument.scope)))
+            is ArgumentValue.Context -> ResolvedValue.Value(ArgumentValue.Context(resolve(argument.context)))
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
             -> ResolvedValue.Value(argument)
@@ -72,6 +73,10 @@ class AnalysisScope private constructor(
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
                     -> CoroutineScope.Unknown
+
+                    is ArgumentValue.Context ->
+                        error("Coroutine scope reference ${scope.symbol.render()} resolved to a context")
+
                     is ArgumentValue.Tree ->
                         error("Coroutine scope reference ${scope.symbol.render()} resolved to a tree")
                 }
@@ -81,17 +86,23 @@ class AnalysisScope private constructor(
     fun resolve(context: CoroutineContext): CoroutineContext =
         when (context) {
             CoroutineContext.Current -> context
+            is CoroutineContext.Dynamic -> context
+            is CoroutineContext.Fresh -> context
             is CoroutineContext.Reference ->
                 when (val value = resolve(context.symbol).value) {
                     is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
+                    is ArgumentValue.Context -> value.context
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
                     -> CoroutineContext.Unknown
+
                     is ArgumentValue.Scope ->
                         error("Coroutine context reference ${context.symbol.render()} resolved to a scope")
+
                     is ArgumentValue.Tree ->
                         error("Coroutine context reference ${context.symbol.render()} resolved to a tree")
                 }
+
             CoroutineContext.Unknown -> context
         }
 
@@ -121,6 +132,7 @@ class AnalysisScope private constructor(
             is ValueSymbol.Receiver,
             is ValueSymbol.ClassThis,
             -> bindings[symbol]
+
             is ValueSymbol.Property -> {
                 val root = symbol.root ?: return null
                 val rootValue = getLocal(root) ?: return null
@@ -129,6 +141,7 @@ class AnalysisScope private constructor(
                     ArgumentValue.Reference(ValueSymbol.Property(rootReference.symbol, symbol.symbol)),
                 )
             }
+
             is ValueSymbol.ClassRef -> null
         }
 

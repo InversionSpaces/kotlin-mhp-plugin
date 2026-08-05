@@ -11,6 +11,10 @@ sealed interface ArgumentValue {
         val scope: ScopeId,
     ) : ArgumentValue
 
+    class Context(
+        val context: CoroutineContext,
+    ) : ArgumentValue
+
     class Tree(
         val tree: AccessTree,
         val parameters: List<ValueSymbol>,
@@ -36,6 +40,7 @@ sealed interface ArgumentValue {
         when (this) {
             is Reference -> symbol.render()
             is Scope -> scope.render()
+            is Context -> context.render()
             is Tree -> tree.render()
             Irrelevant -> "(*)"
             Unhandled -> "(?)"

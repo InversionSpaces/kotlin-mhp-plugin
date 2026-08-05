@@ -60,13 +60,16 @@ class MhpFunctionInfoStorage(
                     "launch function should have a receiver parameter"
                 }
                 val blockParam = symbol.valueParameterSymbols.last()
+                val contextParam = symbol.valueParameterSymbols.first()
                 val scopeSymbol = ValueSymbol.fromSymbol(receiverSymbol)
                 val scope = CoroutineScope.Reference(scopeSymbol)
+                val context = CoroutineContext.Reference(ValueSymbol.Value(contextParam))
                 val arg = ArgumentValue.Reference(scopeSymbol)
                 val block = AccessTree.invoke(ValueSymbol.Value(blockParam), args = listOf(arg))
                 AccessTree.launch(
                     child = block,
                     scope = scope,
+                    context = context,
                 )
             }
 

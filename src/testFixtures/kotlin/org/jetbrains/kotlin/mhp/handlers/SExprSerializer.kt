@@ -54,7 +54,10 @@ class SExprSerializer(
     override fun visitLaunch(
         launch: AccessTree.Launch,
         data: Int,
-    ): String = serializeWrapping(launch, "launch ${serializeScope(launch.scope)}", data)
+    ): String {
+        val context = if (launch.context == CoroutineContext.Current) "" else " ${serializeContext(launch.context)}"
+        return serializeWrapping(launch, "launch ${serializeScope(launch.scope)}$context", data)
+    }
 
     override fun visitInlined(
         inlined: AccessTree.Meta.Inlined,
@@ -166,6 +169,8 @@ class SExprSerializer(
     private fun serializeContext(context: CoroutineContext): String =
         when (context) {
             is CoroutineContext.Current -> "current-context"
+            is CoroutineContext.Dynamic -> "dynamic:${context.location}"
+            is CoroutineContext.Fresh -> "fresh:${serializeContext(context.origin)}"
             is CoroutineContext.Reference -> serializeValueSymbol(context.symbol)
             is CoroutineContext.Unknown -> "unknown-context"
         }
@@ -174,6 +179,7 @@ class SExprSerializer(
         when (argument) {
             is ArgumentValue.Reference -> serializeValueSymbol(argument.symbol)
             is ArgumentValue.Scope -> scopeName(argument.scope)
+            is ArgumentValue.Context -> serializeContext(argument.context)
             is ArgumentValue.Tree -> "<tree-argument#${treeArgumentNumber(argument)}>"
             is ArgumentValue.Irrelevant -> "*"
             is ArgumentValue.Unhandled -> "?"

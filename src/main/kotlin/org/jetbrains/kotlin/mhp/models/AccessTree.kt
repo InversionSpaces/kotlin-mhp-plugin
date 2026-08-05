@@ -102,13 +102,15 @@ sealed class AccessTree(
 
     class Launch private constructor(
         val scope: CoroutineScope,
+        val context: CoroutineContext,
         child: AccessTree,
     ) : Unary(child) {
         companion object {
             internal fun create(
                 child: AccessTree,
                 scope: CoroutineScope,
-            ): AccessTree = child as? Empty ?: Launch(scope, child)
+                context: CoroutineContext,
+            ): AccessTree = child as? Empty ?: Launch(scope, context, child)
         }
     }
 
@@ -198,7 +200,7 @@ sealed class AccessTree(
             is Branch -> branch(newChildren)
             is Repeat -> repeat(newChildren.single())
             is Scope -> scope(newChildren.single(), scope)
-            is Launch -> launch(newChildren.single(), scope)
+            is Launch -> launch(newChildren.single(), scope, context)
             is Context -> context(newChildren.single(), context)
             is Meta.Sources -> sources(newChildren.single(), sources, defaultSource)
             is Meta.Locals -> locals(newChildren.single(), locals)
@@ -223,7 +225,7 @@ sealed class AccessTree(
                 is Call -> "call ${node.symbol.callableId} ${node.arguments.render()}"
 
                 is Branch -> "branch"
-                is Launch -> "launch on ${node.scope.render()}"
+                is Launch -> "launch on ${node.scope.render()} in ${node.context.render()}"
                 is Repeat -> "repeat"
                 is Scope -> "scope ${node.scope.render()}"
                 is Seq -> "seq"
@@ -331,7 +333,8 @@ sealed class AccessTree(
         fun launch(
             child: AccessTree,
             scope: CoroutineScope,
-        ): AccessTree = Launch.create(child, scope)
+            context: CoroutineContext = CoroutineContext.Current,
+        ): AccessTree = Launch.create(child, scope, context)
 
         fun context(
             child: AccessTree,

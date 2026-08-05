@@ -1,7 +1,10 @@
 package org.jetbrains.kotlin.mhp.visitor
 
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
+import org.jetbrains.kotlin.mhp.FunctionNames
+import org.jetbrains.kotlin.mhp.analysis.MHPAccess
 import org.jetbrains.kotlin.mhp.analysis.MHPState
+import org.jetbrains.kotlin.mhp.analysis.contextIdentity
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
@@ -10,6 +13,8 @@ import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallSiteId
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
@@ -57,7 +62,10 @@ class MhpAnalysisVisitor(
         callee: AccessTree,
         data: AnalysisScope,
     ): MHPState {
-        val resolvedArguments = data.resolve(call.arguments)
+        val resolvedArguments = buildMap {
+            putAll(data.resolve(call.arguments))
+            addSpecialArguments(call)
+        }
         val callScope = data.enterCall(
             arguments = resolvedArguments,
             location = call.location,
@@ -71,6 +79,18 @@ class MhpAnalysisVisitor(
             .getOrCompute(call.symbol) {
                 analyze(callee)
             }.substitute(callScope)
+    }
+
+    private fun MutableMap<ValueSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
+        call: AccessTree.Call,
+    ) {
+        if (call.symbol.callableId != FunctionNames.launch) return
+
+        val contextParameter = ValueSymbol.Value(call.symbol.valueParameterSymbols.first())
+        putIfAbsent(
+            contextParameter,
+            AnalysisScope.ResolvedValue.Value(ArgumentValue.Context(CoroutineContext.Current)),
+        )
     }
 
     override fun visitContext(
@@ -101,6 +121,7 @@ class MhpAnalysisVisitor(
                     is ArgumentValue.Unhandled,
                     -> accessValues(invoke.args, data)
 
+                    is ArgumentValue.Context -> error("Can't invoke coroutine context")
                     is ArgumentValue.Scope -> error("Can't invoke coroutine scope")
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
                 }
@@ -111,6 +132,7 @@ class MhpAnalysisVisitor(
         data: AnalysisScope,
     ): MHPState =
         visit(launch.child, data)
+            .contexted(data.resolve(launch.context))
             .launch(data.resolve(launch.scope))
 
     override fun visitInlined(
@@ -129,9 +151,12 @@ class MhpAnalysisVisitor(
         val resolvedLocals = locals.locals.mapNotNullTo(mutableSetOf()) {
             (data.resolve(it).value as? ArgumentValue.Reference)?.symbol
         }
-        val newAcs = child.acs.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
-        val newPar = child.par.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
-        return MHPState(newAcs, newPar, child.mhp)
+        val escaped = child.freshenContexts { confined ->
+            confined is CoroutineContext.Reference && confined.symbol.rootSymbol in resolvedLocals
+        }
+        val newAcs = escaped.acs.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
+        val newPar = escaped.par.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
+        return MHPState(newAcs, newPar, escaped.mhp)
     }
 
     override fun visitSources(
@@ -153,7 +178,10 @@ class MhpAnalysisVisitor(
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
         data: AnalysisScope,
-    ): MHPState = visit(repeat.child, data).repeat()
+    ): MHPState =
+        visit(repeat.child, data)
+            .freshenContexts { it is CoroutineContext.Dynamic }
+            .repeat()
 
     override fun visitScope(
         scope: AccessTree.Scope,
@@ -212,5 +240,23 @@ class MhpAnalysisVisitor(
             detail = "${siteId.callee.callableId} at ${siteId.location}",
         )
         return MHPState.empty
+    }
+
+    private fun MHPState.freshenContexts(shouldFreshen: (CoroutineContext) -> Boolean): MHPState {
+        fun freshen(access: MHPAccess): MHPAccess {
+            if (access.context is CoroutineContext.Fresh) return access
+            val identity = access.context.contextIdentity(context.session) ?: return access
+            return if (shouldFreshen(identity)) {
+                access.replaceContext(CoroutineContext.Fresh(identity))
+            } else {
+                access
+            }
+        }
+
+        return MHPState(
+            acs = acs.mapTo(mutableSetOf()) { freshen(it) },
+            par = par.mapTo(mutableSetOf()) { freshen(it) },
+            mhp = mhp,
+        )
     }
 }
