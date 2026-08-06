@@ -1,0 +1,10 @@
+(repeat
+  (seq
+    (meta sources body
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
+    )
+    (meta sources condition
+      (call kotlin/collections/MutableList.isEmpty (arguments (class-this (this@MutableList condition))))
+    )
+  )
+)

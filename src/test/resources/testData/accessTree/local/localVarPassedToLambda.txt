@@ -1,12 +1,14 @@
-(seq
-  (meta sources
-    (call kotlin/collections/mutableListOf (arguments))
-  )
-  (meta sources local
-    (call /helper (arguments (values (x local) (action <tree-argument#0>))))
-  )
-  (meta sources list
-    (call /helper (arguments (values (x list) (action <tree-argument#1>))))
+(meta locals local
+  (seq
+    (meta sources
+      (call kotlin/collections/mutableListOf (arguments))
+    )
+    (meta sources local
+      (call /helper (arguments (values (x local) (action <tree-argument#0>))))
+    )
+    (meta sources list
+      (call /helper (arguments (values (x list) (action <tree-argument#1>))))
+    )
   )
 )
 

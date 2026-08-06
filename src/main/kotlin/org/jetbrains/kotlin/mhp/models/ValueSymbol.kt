@@ -72,12 +72,6 @@ sealed interface ValueSymbol {
             is ClassThis -> emptyList()
         }
 
-    fun isPropertyIn(properties: Set<FirPropertySymbol>): Boolean =
-        when (this) {
-            is Property -> root?.isPropertyIn(properties) ?: (symbol in properties)
-            is Value, is Receiver, is ClassRef, is ClassThis -> false
-        }
-
     fun classId(session: FirSession): ClassId? =
         when (this) {
             is Value -> symbol.resolvedReturnType.fullyExpandedType(session).classId

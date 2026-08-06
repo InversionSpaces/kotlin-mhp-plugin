@@ -1,5 +1,7 @@
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
+(meta locals lock
+  (meta sources
+    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
+  )
 )
 
 -- tree argument#0 --

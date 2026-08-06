@@ -43,9 +43,11 @@ import org.jetbrains.kotlin.fir.expressions.FirTypeOperatorCall
 import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.expressions.FirVariableAssignment
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
+import org.jetbrains.kotlin.fir.expressions.FirWhenSubjectExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhileLoop
 import org.jetbrains.kotlin.fir.expressions.argument
 import org.jetbrains.kotlin.fir.expressions.arguments
+import org.jetbrains.kotlin.fir.expressions.impl.FirElseIfTrueCondition
 import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.expressions.resolvedArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
@@ -105,6 +107,7 @@ class AccessBuildingVisitor(
         data: AccessType?,
     ): VisitResult {
         when (element) {
+            is FirElseIfTrueCondition -> return VisitResult.irrelevant()
             is FirUnitExpression -> return VisitResult.empty
         }
 
@@ -156,8 +159,10 @@ class AccessBuildingVisitor(
         data: AccessType?,
     ): VisitResult {
         val children = block.statements.map { it.toVisitResult(AccessType.READ).tree }
+        val localProperties = ScopePropertiesCollector.collect(block)
+        val tree = AccessTree.firLocals(AccessTree.seq(children), localProperties)
 
-        return VisitResult.unhandled(AccessTree.seq(children))
+        return VisitResult.unhandled(tree)
     }
 
     override fun visitWhileLoop(
@@ -171,28 +176,49 @@ class AccessBuildingVisitor(
     ): VisitResult = visitLoopImpl(doWhileLoop)
 
     private fun visitLoopImpl(loop: FirLoop): VisitResult {
+        val condition = loop.condition.toVisitResult(AccessType.READ).tree
         val block = loop.block.toVisitResult(AccessType.READ).tree
 
-        val localProperties = ScopePropertiesCollector.collect(loop.block)
-        val localsTree = AccessTree.firLocals(block, localProperties)
+        val iteration = if (loop is FirDoWhileLoop) {
+            AccessTree.seq(block, condition)
+        } else {
+            AccessTree.seq(condition, block)
+        }
 
-        return VisitResult.statement(AccessTree.repeat(localsTree))
+        return VisitResult.statement(AccessTree.repeat(iteration))
     }
 
     override fun visitWhenExpression(
         whenExpression: FirWhenExpression,
         data: AccessType?,
     ): VisitResult {
-        val branches = whenExpression.branches.map {
-            val branchTree = it.result.toVisitResult(AccessType.READ).tree
+        val subjectVariable = whenExpression.subjectVariable
+        val subject = subjectVariable
+            ?.toVisitResult(AccessType.READ)
+            ?.tree
+            ?: AccessTree.Empty
+        val branches = whenExpression.branches.foldRight(AccessTree.empty) { it, acc ->
+            val condition = it.condition.toVisitResult(AccessType.READ).tree
+            val branch = it.result.toVisitResult(AccessType.READ).tree
 
-            val localProperties = ScopePropertiesCollector.collect(it.result)
-
-            AccessTree.firLocals(branchTree, localProperties)
+            AccessTree.seq(
+                condition,
+                AccessTree.branch(branch, acc)
+            )
         }
+        val tree = AccessTree.seq(subject, branches)
+        val subjectProperties = (subjectVariable as? FirProperty)
+            ?.takeIf { it.isTrackableLocal }
+            ?.let { setOf(it.symbol) }
+            ?: emptySet()
 
-        return VisitResult.unhandled(AccessTree.branch(branches))
+        return VisitResult.unhandled(AccessTree.firLocals(tree, subjectProperties))
     }
+
+    override fun visitWhenSubjectExpression(
+        whenSubjectExpression: FirWhenSubjectExpression,
+        data: AccessType?,
+    ): VisitResult = VisitResult.irrelevant()
 
     override fun visitReturnExpression(
         returnExpression: FirReturnExpression,
@@ -792,8 +818,7 @@ class AccessBuildingVisitor(
 
             context.session.mhpFunctionInfoStorage.compute(symbol) {
                 val tree = body.toAccessTree()
-                val locals = ScopePropertiesCollector.collect(body)
-                FunctionInfo.from(tree, locals)
+                FunctionInfo.from(tree)
             }
         } finally {
             currentFile = savedFile

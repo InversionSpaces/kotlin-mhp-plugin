@@ -43,6 +43,21 @@ class AccessTreeTest : AbstractAccessTreeTest() {
         runTest("src/test/resources/testData/accessTree/branch/branchWithLocals.kt")
     }
 
+    @Test
+    fun testBranchConditionAccess() {
+        runTest("src/test/resources/testData/accessTree/branch/branchConditionAccess.kt")
+    }
+
+    @Test
+    fun testWhenConditionAccess() {
+        runTest("src/test/resources/testData/accessTree/branch/whenConditionAccess.kt")
+    }
+
+    @Test
+    fun testWhenSubjectAccess() {
+        runTest("src/test/resources/testData/accessTree/branch/whenSubjectAccess.kt")
+    }
+
     // loop
 
     @Test
@@ -53,6 +68,16 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     @Test
     fun testRepeatWhile() {
         runTest("src/test/resources/testData/accessTree/loop/repeatWhile.kt")
+    }
+
+    @Test
+    fun testLoopConditionAccess() {
+        runTest("src/test/resources/testData/accessTree/loop/loopConditionAccess.kt")
+    }
+
+    @Test
+    fun testDoWhileConditionAccess() {
+        runTest("src/test/resources/testData/accessTree/loop/doWhileConditionAccess.kt")
     }
 
     @Test

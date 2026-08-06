@@ -1,0 +1,23 @@
+(seq
+  (meta sources firstCondition
+    (call kotlin/collections/MutableList.isEmpty (arguments (class-this (this@MutableList firstCondition))))
+  )
+  (branch
+    (meta sources body
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
+    )
+    (seq
+      (meta sources secondCondition
+        (call kotlin/collections/MutableList.isEmpty (arguments (class-this (this@MutableList secondCondition))))
+      )
+      (branch
+        (meta sources body
+          (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
+        )
+        (meta sources body
+          (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
+        )
+      )
+    )
+  )
+)

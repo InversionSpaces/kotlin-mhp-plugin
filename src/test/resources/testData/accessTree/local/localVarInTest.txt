@@ -1,9 +1,11 @@
-(seq
-  (meta sources
-    (call kotlin/collections/mutableListOf (arguments))
-  )
-  (meta sources
-    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
+(meta locals local
+  (seq
+    (meta sources
+      (call kotlin/collections/mutableListOf (arguments))
+    )
+    (meta sources
+      (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
+    )
   )
 )
 

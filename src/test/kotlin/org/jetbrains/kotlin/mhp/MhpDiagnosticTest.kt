@@ -45,6 +45,16 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testBranchConditionRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/branchConditionRace.kt")
+    }
+
+    @Test
+    fun testLoopConditionRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/loopConditionRace.kt")
+    }
+
+    @Test
     fun testContextRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/contextRace.kt")
     }

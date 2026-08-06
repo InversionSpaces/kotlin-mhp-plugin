@@ -51,3 +51,15 @@ sealed interface ArgumentValue {
             ValueSymbol.fromSymbol(symbol)?.let { Reference(it) }
     }
 }
+
+internal fun ArgumentValue.pruneLocals(locals: Set<ValueSymbol>): ArgumentValue =
+    when (this) {
+        is ArgumentValue.Reference -> if (symbol in locals) ArgumentValue.Irrelevant else this
+        is ArgumentValue.Tree -> mapTree { it.pruneLocals(locals) }
+        else -> this
+    }
+
+private fun ArgumentValue.Tree.mapTree(transform: (AccessTree) -> AccessTree): ArgumentValue.Tree {
+    val mappedTree = transform(tree)
+    return if (mappedTree === tree) this else ArgumentValue.Tree(mappedTree, parameters)
+}

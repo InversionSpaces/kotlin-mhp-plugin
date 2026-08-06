@@ -23,12 +23,14 @@
 )
 
 -- lambda --
-(seq
-  (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-  )
-  (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+(meta locals e
+  (seq
+    (meta sources <receiver>
+      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+    )
+    (meta sources <receiver>
+      (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+    )
   )
 )
 

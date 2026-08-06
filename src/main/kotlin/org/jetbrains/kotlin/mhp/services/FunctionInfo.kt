@@ -1,6 +1,5 @@
 package org.jetbrains.kotlin.mhp.services
 
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.models.AccessTree
 
 class FunctionInfo(
@@ -8,11 +7,8 @@ class FunctionInfo(
     val pruned: AccessTree,
 ) {
     companion object {
-        fun from(
-            tree: AccessTree,
-            locals: Set<FirPropertySymbol> = emptySet(),
-        ): FunctionInfo {
-            val pruned = tree.pruneFirProperties(locals)
+        fun from(tree: AccessTree): FunctionInfo {
+            val pruned = tree.pruneLocals()
             return FunctionInfo(tree, pruned)
         }
     }

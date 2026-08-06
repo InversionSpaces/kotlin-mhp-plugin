@@ -16,14 +16,16 @@
 )
 
 -- lambda --
-(seq
-  (meta sources
-    (call kotlin/collections/mutableListOf (arguments))
-  )
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
-  (meta sources local
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList local))))
+(meta locals local
+  (seq
+    (meta sources
+      (call kotlin/collections/mutableListOf (arguments))
+    )
+    (meta sources list
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+    )
+    (meta sources local
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList local))))
+    )
   )
 )

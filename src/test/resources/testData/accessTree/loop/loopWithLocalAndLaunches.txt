@@ -13,7 +13,10 @@
     )
   )
   (repeat
-    (meta locals i list
+    (seq
+      (meta sources <iterator>
+        (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
+      )
       (seq
         (meta sources <iterator>
           (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
@@ -23,10 +26,10 @@
             (call kotlin/collections/mutableListOf (arguments))
           )
           (meta sources <receiver>
-            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#3>)) (receivers (<receiver> <receiver>))))
           )
           (meta sources <receiver>
-            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#4>)) (receivers (<receiver> <receiver>))))
           )
         )
       )
@@ -44,6 +47,16 @@
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
 
+-- tree argument#3 --
+(meta sources
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
+)
+
+-- tree argument#4 --
+(meta sources
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
+)
+
 -- lambda --
 (seq
   (seq
@@ -55,20 +68,27 @@
     )
   )
   (repeat
-    (meta locals i list
-      (seq
-        (meta sources <iterator>
-          (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
-        )
+    (seq
+      (meta sources <iterator>
+        (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
+      )
+      (meta locals i
         (seq
-          (meta sources
-            (call kotlin/collections/mutableListOf (arguments))
+          (meta sources <iterator>
+            (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
           )
-          (meta sources <receiver>
-            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-          )
-          (meta sources <receiver>
-            (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+          (meta locals list
+            (seq
+              (meta sources
+                (call kotlin/collections/mutableListOf (arguments))
+              )
+              (meta sources <receiver>
+                (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+              )
+              (meta sources <receiver>
+                (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+              )
+            )
           )
         )
       )

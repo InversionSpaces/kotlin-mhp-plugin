@@ -8,13 +8,18 @@
     )
   )
   (repeat
-    (meta locals i
-      (seq
-        (meta sources <iterator>
-          (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
-        )
-        (meta sources list
-          (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+    (seq
+      (meta sources <iterator>
+        (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
+      )
+      (meta locals i
+        (seq
+          (meta sources <iterator>
+            (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
+          )
+          (meta sources list
+            (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+          )
         )
       )
     )

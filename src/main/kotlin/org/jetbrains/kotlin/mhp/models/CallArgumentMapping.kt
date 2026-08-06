@@ -7,12 +7,17 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 class CallArgumentMapping private constructor(
     val bindings: Map<ValueSymbol, ArgumentValue>,
 ) {
-    fun pruneProperties(shouldPrune: (ValueSymbol) -> Boolean): CallArgumentMapping =
-        buildArgumentMapping {
-            bindings.forEach { (symbol, value) ->
-                put(symbol, value.pruneProperty(shouldPrune))
-            }
+    fun pruneLocals(locals: Set<ValueSymbol>): CallArgumentMapping =
+        mapValues { it.pruneLocals(locals) }
+
+    private fun mapValues(transform: (ArgumentValue) -> ArgumentValue): CallArgumentMapping {
+        val mappedBindings = bindings.mapValues { (_, value) -> transform(value) }
+        if (bindings.all { (symbol, value) -> mappedBindings.getValue(symbol) === value }) return this
+
+        return buildArgumentMapping {
+            mappedBindings.forEach(::put)
         }
+    }
 
     fun values(): List<ArgumentValue> = bindings.values.toList()
 
@@ -30,9 +35,6 @@ class CallArgumentMapping private constructor(
             "classThis: [${renderEntries { it is ValueSymbol.ClassThis }}]",
         ).joinToString(", ", prefix = "{", postfix = "}")
     }
-
-    private fun ArgumentValue.pruneProperty(shouldPrune: (ValueSymbol) -> Boolean): ArgumentValue =
-        if (this is ArgumentValue.Reference && shouldPrune(symbol)) ArgumentValue.Irrelevant else this
 
     class Builder {
         private val bindings = mutableMapOf<ValueSymbol, ArgumentValue>()
