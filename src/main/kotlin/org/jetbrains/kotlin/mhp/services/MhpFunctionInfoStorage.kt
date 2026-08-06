@@ -54,10 +54,12 @@ class MhpFunctionInfoStorage(
                 )
             }
 
-            FunctionNames.launch -> {
+            FunctionNames.launch,
+            FunctionNames.async,
+            -> {
                 val receiverSymbol = symbol.receiverParameterSymbol
                 requireNotNull(receiverSymbol) {
-                    "launch function should have a receiver parameter"
+                    "Coroutine builder should have a receiver parameter"
                 }
                 val blockParam = symbol.valueParameterSymbols.last()
                 val contextParam = symbol.valueParameterSymbols.first()

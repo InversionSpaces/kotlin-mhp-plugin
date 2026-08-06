@@ -91,7 +91,10 @@ class MhpAnalysisVisitor(
     private fun MutableMap<ValueSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
         call: AccessTree.Call,
     ) {
-        if (call.symbol.callableId != FunctionNames.launch) return
+        if (
+            call.symbol.callableId != FunctionNames.launch &&
+            call.symbol.callableId != FunctionNames.async
+        ) return
 
         val contextParameter = ValueSymbol.Value(call.symbol.valueParameterSymbols.first())
         putIfAbsent(

@@ -15,6 +15,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testMultipleAsync() {
+        runTest("src/test/resources/testData/mhpDiagnostic/multipleAsync.kt")
+    }
+
+    @Test
     fun testHelperLaunch() {
         runTest("src/test/resources/testData/mhpDiagnostic/helperLaunch.kt")
     }
