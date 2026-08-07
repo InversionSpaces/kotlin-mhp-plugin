@@ -82,15 +82,10 @@ data class MHPAccess(
     }
 }
 
-data class ArgumentStep(
-    val parameter: ArgumentSymbol,
-    val argumentSource: ResolvedSource?,
-)
-
 data class TrackedAccess(
     val access: MHPAccess,
     val trace: List<ResolvedSource> = emptyList(),
-    val argumentFlow: List<ArgumentStep> = emptyList(),
+    val argumentFlow: List<ResolvedSource> = emptyList(),
 ) {
     val symbol: ValueSymbol get() = access.symbol
     val type: AccessType get() = access.type
@@ -113,10 +108,11 @@ data class TrackedAccess(
             copy(
                 access = substituted,
                 trace = source?.let { listOf(it) + trace } ?: trace,
-                argumentFlow = parameter
-                    ?.takeIf { it in arguments }
-                    ?.let { argumentFlow + ArgumentStep(it, source) }
-                    ?: argumentFlow,
+                argumentFlow = if (parameter != null && parameter in arguments && source != null) {
+                    argumentFlow + source
+                } else {
+                    argumentFlow
+                },
             )
         }
     }
@@ -139,7 +135,7 @@ data class TrackedAccess(
     ): TrackedAccess = copy(access = access.renameIteration(loop, from, to))
 
     fun reportingSource(): ResolvedSource =
-        argumentFlow.mapNotNull(ArgumentStep::argumentSource).lastOrNull()
+        argumentFlow.lastOrNull()
             ?: trace.lastOrNull()
             ?: error("Tracked access has no source for ${symbol.render()}")
 }
