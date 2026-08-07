@@ -671,13 +671,6 @@ class AccessBuildingVisitor(
         val allArgTrees: List<AccessTree> =
             allArguments.map { it.tree }
 
-        private val sourceArguments: List<CallArgument> =
-            buildList {
-                addAll(arguments)
-                extension?.let(::add)
-                dispatch?.let(::add)
-            }
-
         val extensionValue: ArgumentValue? get() = extension?.value
 
         val dispatchSymbol: ValueSymbol?
@@ -689,7 +682,7 @@ class AccessBuildingVisitor(
             arguments.map { it.source }
 
         val unambiguousSources: Map<ValueSymbol, ResolvedSource> =
-            sourceArguments
+            allArguments
                 .mapNotNull { argument ->
                     val reference = argument.value as? ArgumentValue.Reference ?: return@mapNotNull null
                     argument.source?.let { reference.symbol to it }
