@@ -680,6 +680,7 @@ class AccessBuildingVisitor(
         val argumentSources: List<ResolvedSource?> =
             arguments.map { it.source }
 
+        // A symbol with more than one distinct source is dropped entirely, rather than last-write-wins.
         val unambiguousSources: Map<ValueSymbol, ResolvedSource> =
             allArguments
                 .mapNotNull { argument ->
