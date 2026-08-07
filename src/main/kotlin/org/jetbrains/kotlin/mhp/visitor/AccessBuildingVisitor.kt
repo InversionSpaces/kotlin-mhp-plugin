@@ -76,7 +76,6 @@ import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
-import org.jetbrains.kotlin.mhp.services.FunctionInfo
 import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
@@ -442,7 +441,7 @@ class AccessBuildingVisitor(
             }
         }
 
-        val value = ArgumentValue.Tree(info.tree, parameters)
+        val value = ArgumentValue.Tree(info, parameters)
 
         return VisitResult.expression(value)
     }
@@ -830,7 +829,7 @@ class AccessBuildingVisitor(
     private fun analyzeFunction(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): FunctionInfo {
+    ): AccessTree {
         val savedFile = currentFile
         return try {
             if (!isSameFile(symbol)) {
@@ -843,8 +842,7 @@ class AccessBuildingVisitor(
             }
 
             context.session.mhpFunctionInfoStorage.compute(symbol) {
-                val tree = body.toAccessTree()
-                FunctionInfo.from(tree)
+                body.toAccessTree()
             }
         } finally {
             currentFile = savedFile
@@ -857,23 +855,20 @@ class AccessBuildingVisitor(
     fun getAccessTree(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): AccessTree = getFunctionInfo(symbol, body).tree
+    ): AccessTree = getFunctionInfo(symbol, body)
 
     @OptIn(SymbolInternals::class)
     fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? {
-        val info = getAvailableFunctionInfo(symbol)
+        return getAvailableFunctionInfo(symbol)
             ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
-            ?: return null
-
-        return info.tree
     }
 
     private fun getFunctionInfo(
         symbol: FirFunctionSymbol<*>,
         body: FirBlock,
-    ): FunctionInfo = getAvailableFunctionInfo(symbol) ?: analyzeFunction(symbol, body)
+    ): AccessTree = getAvailableFunctionInfo(symbol) ?: analyzeFunction(symbol, body)
 
-    private fun getAvailableFunctionInfo(symbol: FirFunctionSymbol<*>): FunctionInfo? {
+    private fun getAvailableFunctionInfo(symbol: FirFunctionSymbol<*>): AccessTree? {
         val storage = context.session.mhpFunctionInfoStorage
 
         return when (val result = storage.get(symbol)) {

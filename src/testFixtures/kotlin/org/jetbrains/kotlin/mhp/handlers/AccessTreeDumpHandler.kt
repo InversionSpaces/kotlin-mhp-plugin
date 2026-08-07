@@ -34,7 +34,7 @@ class AccessTreeDumpHandler(
             ?: return
 
         val tree = when (val result = storage.get(testFunction.symbol)) {
-            is FunctionInfoResult.Found -> result.info.tree
+            is FunctionInfoResult.Found -> result.info
             is FunctionInfoResult.Failed ->
                 assertions.fail {
                     "Access tree computation failed: ${result.exception.message}"
@@ -47,7 +47,7 @@ class AccessTreeDumpHandler(
             .orEmpty()
             .mapNotNull { symbol ->
                 when (val result = storage.get(symbol)) {
-                    is FunctionInfoResult.Found -> result.info.tree
+                    is FunctionInfoResult.Found -> result.info
                     is FunctionInfoResult.Failed,
                     is FunctionInfoResult.NotFound,
                     -> null

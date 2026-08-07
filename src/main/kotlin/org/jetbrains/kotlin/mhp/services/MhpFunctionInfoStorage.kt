@@ -20,8 +20,8 @@ class MhpFunctionInfoStorage(
 
     fun compute(
         symbol: FirFunctionSymbol<*>,
-        block: () -> FunctionInfo,
-    ): FunctionInfo =
+        block: () -> AccessTree,
+    ): AccessTree =
         try {
             block().also {
                 results[symbol] = FunctionInfoResult.Found(it)
@@ -41,7 +41,7 @@ class MhpFunctionInfoStorage(
                 ?.let { FunctionInfoResult.Found(it) }
             ?: FunctionInfoResult.NotFound
 
-    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): FunctionInfo? {
+    private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTree? {
         val location = Location.Special("<${symbol.callableId}>")
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
@@ -232,12 +232,12 @@ class MhpFunctionInfoStorage(
             else -> null
         }
 
-        return tree?.let { FunctionInfo.from(it) }
+        return tree
     }
 
     sealed interface FunctionInfoResult {
         data class Found(
-            val info: FunctionInfo,
+            val info: AccessTree,
         ) : FunctionInfoResult
 
         data object NotFound : FunctionInfoResult
