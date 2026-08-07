@@ -13,14 +13,14 @@ import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 import org.jetbrains.kotlin.fir.FirSession
 
-class MHPState(
+data class MHPState(
     val acs: Set<TrackedAccess>,
     val par: Set<TrackedAccess>,
     val mhp: Set<Pair<TrackedAccess, TrackedAccess>>,
     val origins: Set<Origin>,
 ) {
     fun seq(next: MHPState): MHPState =
-        MHPState(
+        copy(
             acs = acs + next.acs,
             par = par + next.par,
             mhp = mhp + next.mhp + next.acs.crossProduct(par),
@@ -28,12 +28,17 @@ class MHPState(
         )
 
     fun branch(other: MHPState): MHPState =
-        MHPState(acs + other.acs, par + other.par, mhp + other.mhp, origins + other.origins)
+        copy(
+            acs = acs + other.acs,
+            par = par + other.par,
+            mhp = mhp + other.mhp,
+            origins = origins + other.origins,
+        )
 
     fun repeat(loop: Location): MHPState {
         val tagged = prependToken(Token.Iteration(loop, 0)) { it in origins }
         val renamed = tagged.renameIteration(loop, 0, 1)
-        return MHPState(
+        return copy(
             acs = tagged.acs + renamed.acs,
             par = tagged.par + renamed.par,
             mhp = tagged.mhp + renamed.mhp + renamed.acs.crossProduct(tagged.par),
@@ -46,15 +51,15 @@ class MHPState(
         val newMhp = mhp.mapTo(mutableSetOf()) { (left, right) ->
             left.replaceCurrentScope(scope) to right.replaceCurrentScope(scope)
         }
-        return MHPState(newAcs, newAcs, newMhp, origins)
+        return copy(acs = newAcs, par = newAcs, mhp = newMhp, origins = origins)
     }
 
     fun scoped(scope: ScopeId): MHPState =
-        MHPState(
-            acs,
-            par.filterNotTo(mutableSetOf()) { it.access.isInScope(scope) },
-            mhp,
-            origins + Origin.Scope(scope.declaration),
+        copy(
+            acs = acs,
+            par = par.filterNotTo(mutableSetOf()) { it.access.isInScope(scope) },
+            mhp = mhp,
+            origins = origins + Origin.Scope(scope.declaration),
         )
 
     fun contexted(context: MHPContext): MHPState =
@@ -74,17 +79,13 @@ class MHPState(
         parameters: Set<ArgumentSymbol>,
         session: FirSession,
     ): MHPState =
-        MHPState(
-            acs = acs,
-            par = par,
+        copy(
             mhp = mhp.filterNotTo(mutableSetOf()) { pair ->
                 pair.first.symbol.rootSymbol in parameters && pair.isRace(session)
             },
-            origins = origins,
         )
 
-    fun withOrigins(additional: Set<Origin>): MHPState =
-        MHPState(acs, par, mhp, origins + additional)
+    fun withOrigins(additional: Set<Origin>): MHPState = copy(origins = origins + additional)
 
     fun prependToken(
         token: Token,
