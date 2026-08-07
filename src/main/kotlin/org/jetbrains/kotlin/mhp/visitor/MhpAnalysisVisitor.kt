@@ -133,7 +133,7 @@ class MhpAnalysisVisitor(
                 } else {
                     visit(value.tree, resolved.definitionScope)
                 }
-                result.bindArguments(
+                result.prependCallSite(invoke.location).bindArguments(
                     scope = AnalysisScope.resolved(oneLevelArguments(arguments, resolvedInvokeArguments)),
                     arguments = arguments,
                 ).withOrigins(resolvedInvokeArguments.values.dynamicOrigins())

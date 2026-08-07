@@ -142,6 +142,16 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testInvokeSharedArgumentRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/invokeSharedArgumentRace.kt")
+    }
+
+    @Test
+    fun testInvokeOwnLocalNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/invokeOwnLocalNoRace.kt")
+    }
+
+    @Test
     fun testLambdaPropertyRaceIsNotCleared() {
         runTest("src/test/resources/testData/mhpDiagnostic/lambdaPropertyRaceIsNotCleared.kt")
     }
