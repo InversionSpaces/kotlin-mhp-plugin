@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
-import org.jetbrains.kotlin.mhp.analysis.MHPAccess
+import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.isRace
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.report.AccessInfo
@@ -99,10 +99,11 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = mhp.mhp.filter { it.isRace(context.session) }
+        val racePairs = mhp.mhp
+            .filter { it.isRace(context.session) }
 
         if (file != null) {
-            reportDiagnostics(racePairs, file)
+            reportDiagnostics(racePairs)
         } else {
             messageCollector.report(
                 CompilerMessageSeverity.WARNING,
@@ -115,7 +116,7 @@ object MhpAnalysisHelper {
                 fqName = fqName,
                 location = locationInfo,
                 status = "analyzed",
-                findings = collectFindings(racePairs, file),
+                findings = collectFindings(racePairs),
                 accessTree = tree.render(),
             ),
         )
@@ -123,18 +124,17 @@ object MhpAnalysisHelper {
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun reportDiagnostics(
-        racePairs: List<Pair<MHPAccess, MHPAccess>>,
-        currentFile: FirFile,
+        racePairs: List<Pair<TrackedAccess, TrackedAccess>>,
     ) {
         racePairs.forEach { (left, right) ->
             reporter.reportOn(
-                left.resolveReportingSource(currentFile).source,
+                left.reportingSource().source,
                 POSSIBLE_DATA_RACE,
                 left.symbol.name,
                 "${left.type.name} access in ${left.context.render()}",
             )
             reporter.reportOn(
-                right.resolveReportingSource(currentFile).source,
+                right.reportingSource().source,
                 POSSIBLE_DATA_RACE,
                 right.symbol.name,
                 "${right.type.name} access in ${right.context.render()}",
@@ -143,8 +143,7 @@ object MhpAnalysisHelper {
     }
 
     private fun collectFindings(
-        racePairs: List<Pair<MHPAccess, MHPAccess>>,
-        currentFile: FirFile?,
+        racePairs: List<Pair<TrackedAccess, TrackedAccess>>,
     ): List<MhpFinding> =
         racePairs.map { (left, right) ->
             MhpFinding(
@@ -155,24 +154,18 @@ object MhpAnalysisHelper {
                         accessPath = left.symbol.render(),
                         fqNames = left.symbol.fqNames(),
                     ),
-                first = buildAccessInfo(left, currentFile),
-                second = buildAccessInfo(right, currentFile),
+                first = buildAccessInfo(left),
+                second = buildAccessInfo(right),
             )
         }
 
     private fun buildAccessInfo(
-        access: MHPAccess,
-        currentFile: FirFile?,
+        access: TrackedAccess,
     ): AccessInfo {
-        val location = if (currentFile != null) {
-            access.resolveReportingSource(currentFile).extractLocation()
-        } else {
-            access.trace.first().extractLocation()
-        }
         return AccessInfo(
             type = access.type,
             message = "${access.type.name} access in ${access.context.render()}",
-            location = location,
+            location = access.reportingSource().extractLocation(),
             trace = access.trace.map { TraceEntry(location = it.extractLocation()) },
             scope = access.scope.render(),
             context = access.context.render(),

@@ -1,86 +1,132 @@
 package org.jetbrains.kotlin.mhp.analysis
 
+import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
+import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
+import org.jetbrains.kotlin.fir.FirSession
+
 class MHPState(
-    val acs: Set<MHPAccess> = emptySet(),
-    val par: Set<MHPAccess> = emptySet(),
-    val mhp: Set<Pair<MHPAccess, MHPAccess>> = emptySet(),
+    val acs: Set<TrackedAccess>,
+    val par: Set<TrackedAccess>,
+    val mhp: Set<Pair<TrackedAccess, TrackedAccess>>,
+    val origins: Set<Origin>,
 ) {
-    fun seq(next: MHPState): MHPState {
-        val newAcs = acs + next.acs
-        val newPar = par + next.par
-        val newMhp = mhp + next.mhp + next.acs.crossProduct(par)
+    fun seq(next: MHPState): MHPState =
+        MHPState(
+            acs = acs + next.acs,
+            par = par + next.par,
+            mhp = mhp + next.mhp + next.acs.crossProduct(par),
+            origins = origins + next.origins,
+        )
 
-        return MHPState(newAcs, newPar, newMhp)
-    }
+    fun branch(other: MHPState): MHPState =
+        MHPState(acs + other.acs, par + other.par, mhp + other.mhp, origins + other.origins)
 
-    fun branch(other: MHPState): MHPState {
-        val newAcs = acs + other.acs
-        val newPar = par + other.par
-        val newMhp = mhp + other.mhp
-
-        return MHPState(newAcs, newPar, newMhp)
-    }
-
-    fun repeat(): MHPState {
-        val newMhp = mhp + acs.crossProduct(par)
-
-        return MHPState(acs, par, newMhp)
+    fun repeat(loop: Location): MHPState {
+        val tagged = prependToken(Token.Iteration(loop, 0)) { it in origins }
+        val renamed = tagged.renameIteration(loop, 0, 1)
+        return MHPState(
+            acs = tagged.acs + renamed.acs,
+            par = tagged.par + renamed.par,
+            mhp = tagged.mhp + renamed.mhp + renamed.acs.crossProduct(tagged.par),
+            origins = origins,
+        )
     }
 
     fun launch(scope: CoroutineScope): MHPState {
         val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentScope(scope) }
-        val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentScope(scope) }
-
-        return MHPState(newAcs, newAcs, newMhp)
-    }
-
-    fun scoped(scope: ScopeId): MHPState {
-        val newPar = par.filterNotTo(mutableSetOf()) { it.isInScope(scope) }
-
-        return MHPState(acs, newPar, mhp)
-    }
-
-    fun contexted(context: MHPContext): MHPState {
-        val newAcs = acs.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
-        val newPar = par.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
-        val newMhp = mhp.mapTo(mutableSetOf()) { it.replaceCurrentContext(context) }
-
-        return MHPState(newAcs, newPar, newMhp)
-    }
-
-    fun substitute(analysisScope: AnalysisScope): MHPState {
-        val newAcs = acs.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
-        val newPar = par.mapNotNullTo(mutableSetOf()) { it.substitute(analysisScope) }
-        val newMhp = mhp.mapNotNullTo(mutableSetOf()) { (left, right) ->
-            val resolvedLeft = left.substitute(analysisScope) ?: return@mapNotNullTo null
-            val resolvedRight = right.substitute(analysisScope) ?: return@mapNotNullTo null
-            resolvedLeft to resolvedRight
+        val newMhp = mhp.mapTo(mutableSetOf()) { (left, right) ->
+            left.replaceCurrentScope(scope) to right.replaceCurrentScope(scope)
         }
-
-        return MHPState(newAcs, newPar, newMhp)
+        return MHPState(newAcs, newAcs, newMhp, origins)
     }
+
+    fun scoped(scope: ScopeId): MHPState =
+        MHPState(
+            acs,
+            par.filterNotTo(mutableSetOf()) { it.access.isInScope(scope) },
+            mhp,
+            origins + Origin.Scope(scope.declaration),
+        )
+
+    fun contexted(context: MHPContext): MHPState =
+        mapAccesses { it.replaceCurrentContext(context) }
 
     fun withInliningSources(
         sources: Map<ValueSymbol, ResolvedSource>,
         defaultSource: ResolvedSource,
-    ): MHPState {
-        val newAcs = acs.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
-        val newPar = par.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
-        val newMhp = mhp.mapTo(mutableSetOf()) { it.withInliningSources(sources, defaultSource) }
+    ): MHPState = mapAccesses { it.withInliningSources(sources, defaultSource) }
 
-        return MHPState(newAcs, newPar, newMhp)
-    }
+    fun bindArguments(
+        scope: AnalysisScope,
+        arguments: CallArgumentMapping,
+    ): MHPState = mapNotNullAccesses { it.bindArguments(scope, arguments) }
+
+    fun withoutRacesOn(
+        parameters: Set<ArgumentSymbol>,
+        session: FirSession,
+    ): MHPState =
+        MHPState(
+            acs = acs,
+            par = par,
+            mhp = mhp.filterNotTo(mutableSetOf()) { pair ->
+                pair.first.symbol.rootSymbol in parameters && pair.isRace(session)
+            },
+            origins = origins,
+        )
+
+    fun withOrigins(additional: Set<Origin>): MHPState =
+        MHPState(acs, par, mhp, origins + additional)
+
+    fun prependToken(
+        token: Token,
+        appliesTo: (Origin) -> Boolean,
+    ): MHPState = mapAccesses { it.prependToken(token, appliesTo) }
+
+    fun prependCallSite(location: Location): MHPState =
+        prependToken(Token.CallSite(location)) { it !is Origin.Local || it in origins }
+
+    fun renameIteration(
+        loop: Location,
+        from: Int,
+        to: Int,
+    ): MHPState = mapAccesses { it.renameIteration(loop, from, to) }
+
+    private fun mapAccesses(transform: (TrackedAccess) -> TrackedAccess): MHPState =
+        mapNotNullAccesses { transform(it) }
+
+    private fun mapNotNullAccesses(transform: (TrackedAccess) -> TrackedAccess?): MHPState =
+        MHPState(
+            acs = acs.mapNotNullToSet(transform),
+            par = par.mapNotNullToSet(transform),
+            mhp = mhp.mapNotNullToSet { (left, right) ->
+                val transformedLeft = transform(left) ?: return@mapNotNullToSet null
+                val transformedRight = transform(right) ?: return@mapNotNullToSet null
+                transformedLeft to transformedRight
+            },
+            origins = origins,
+        )
 
     companion object {
-        val empty: MHPState = MHPState()
+        val empty: MHPState = MHPState(emptySet(), emptySet(), emptySet(), emptySet())
 
-        fun acs(acs: Set<MHPAccess>): MHPState = MHPState(acs = acs)
+        fun acs(accesses: Set<MHPAccess>): MHPState =
+            MHPState(
+                acs = accesses.mapTo(mutableSetOf()) { TrackedAccess(it) },
+                par = emptySet(),
+                mhp = emptySet(),
+                origins = emptySet(),
+            )
     }
 }
+
+private fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
+    flatMapTo(mutableSetOf()) { left -> other.map { right -> left to right } }

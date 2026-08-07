@@ -17,16 +17,20 @@
       (meta sources <iterator>
         (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
       )
-      (seq
-        (meta sources <iterator>
-          (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
-        )
+      (meta locals i
         (seq
-          (meta sources
-            (call kotlin/collections/mutableListOf (arguments))
+          (meta sources <iterator>
+            (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
           )
-          (meta sources <receiver>
-            (call /helper (arguments (values (x *)) (receivers (<receiver> <receiver>))))
+          (meta locals list
+            (seq
+              (meta sources
+                (call kotlin/collections/mutableListOf (arguments))
+              )
+              (meta sources list <receiver>
+                (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
+              )
+            )
           )
         )
       )

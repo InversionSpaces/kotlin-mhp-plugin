@@ -17,16 +17,26 @@ sealed interface ArgumentValue {
 
     class Tree(
         val tree: AccessTree,
-        val parameters: List<ValueSymbol>,
+        val parameters: List<ArgumentSymbol>,
     ) : ArgumentValue {
-        fun bind(arguments: List<ArgumentValue>): CallArgumentMapping {
+        fun bind(
+            arguments: List<ArgumentValue>,
+            sources: List<ResolvedSource?> = emptyList(),
+        ): CallArgumentMapping {
             require(arguments.size <= parameters.size) {
                 "Expected at most ${parameters.size} arguments, got ${arguments.size}"
             }
+            require(sources.size <= arguments.size) {
+                "Expected at most ${arguments.size} sources, got ${sources.size}"
+            }
 
-            return buildArgumentMapping {
+            return buildCallArgumentMapping {
                 parameters.forEachIndexed { index, parameter ->
-                    put(parameter, arguments.getOrElse(index) { Unhandled })
+                    put(
+                        parameter,
+                        arguments.getOrElse(index) { Unhandled },
+                        sources.getOrNull(index),
+                    )
                 }
             }
         }
@@ -48,18 +58,7 @@ sealed interface ArgumentValue {
 
     companion object {
         fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
-            ValueSymbol.fromSymbol(symbol)?.let { Reference(it) }
+            symbol.toArgumentSymbol()?.let { Reference(it) }
     }
 }
 
-internal fun ArgumentValue.pruneLocals(locals: Set<ValueSymbol>): ArgumentValue =
-    when (this) {
-        is ArgumentValue.Reference -> if (symbol in locals) ArgumentValue.Irrelevant else this
-        is ArgumentValue.Tree -> mapTree { it.pruneLocals(locals) }
-        else -> this
-    }
-
-private fun ArgumentValue.Tree.mapTree(transform: (AccessTree) -> AccessTree): ArgumentValue.Tree {
-    val mappedTree = transform(tree)
-    return if (mappedTree === tree) this else ArgumentValue.Tree(mappedTree, parameters)
-}

@@ -10,10 +10,6 @@ sealed interface MHPContext {
         override val origin: CoroutineContext,
     ) : MHPContext
 
-    data class Fresh(
-        override val origin: CoroutineContext,
-    ) : MHPContext
-
     data object Unknown : MHPContext {
         override val origin: CoroutineContext? = null
     }
@@ -21,14 +17,12 @@ sealed interface MHPContext {
     fun mapOriginOrUnknown(transform: (CoroutineContext) -> CoroutineContext?): MHPContext =
         when (this) {
             is Stable -> stableOrUnknown(transform(origin))
-            is Fresh -> freshOrUnknown(transform(origin))
             Unknown -> Unknown
         }
 
     fun render(): String =
         when (this) {
             is Stable -> origin.render()
-            is Fresh -> "<fresh context ${origin.render()}>"
             Unknown -> "<unknown context>"
         }
 
@@ -41,11 +35,5 @@ sealed interface MHPContext {
         fun stableReference(symbol: ValueSymbol): Stable = stable(CoroutineContext.Reference(symbol))
 
         fun stableOrUnknown(origin: CoroutineContext?): MHPContext = origin?.let(::stable) ?: Unknown
-
-        fun fresh(origin: CoroutineContext): Fresh = Fresh(origin)
-
-        fun fresh(context: Stable): Fresh = Fresh(context.origin)
-
-        fun freshOrUnknown(origin: CoroutineContext?): MHPContext = origin?.let(::Fresh) ?: Unknown
     }
 }

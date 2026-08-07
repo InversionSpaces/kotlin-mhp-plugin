@@ -15,17 +15,24 @@ sealed class AccessTree(
     class Invoke private constructor(
         val symbol: ValueSymbol,
         val args: List<ArgumentValue>,
+        val argumentSources: List<ResolvedSource?>,
+        val location: Location,
     ) : AccessTree(emptyList()) {
         internal fun mapArgs(transform: (ArgumentValue) -> ArgumentValue): Invoke {
             val mappedArgs = args.mapOrSelf(transform)
-            return if (mappedArgs === args) this else Invoke(symbol, mappedArgs)
+            return if (mappedArgs === args) this else Invoke(symbol, mappedArgs, argumentSources, location)
         }
+
+        internal fun bind(tree: ArgumentValue.Tree): CallArgumentMapping =
+            tree.bind(args, argumentSources)
 
         companion object {
             internal fun create(
                 symbol: ValueSymbol,
                 args: List<ArgumentValue>,
-            ): Invoke = Invoke(symbol, args)
+                argumentSources: List<ResolvedSource?>,
+                location: Location,
+            ): Invoke = Invoke(symbol, args, argumentSources, location)
         }
     }
 
@@ -95,9 +102,13 @@ sealed class AccessTree(
 
     class Repeat private constructor(
         child: AccessTree,
+        val location: Location,
     ) : Unary(child) {
         companion object {
-            internal fun create(child: AccessTree): AccessTree = child as? Empty ?: Repeat(child)
+            internal fun create(
+                child: AccessTree,
+                location: Location,
+            ): AccessTree = child as? Empty ?: Repeat(child, location)
         }
     }
 
@@ -216,7 +227,7 @@ sealed class AccessTree(
 
             is Seq -> seq(newChildren)
             is Branch -> branch(newChildren)
-            is Repeat -> repeat(newChildren.single())
+            is Repeat -> repeat(newChildren.single(), location)
             is Scope -> scope(newChildren.single(), scope)
             is Launch -> launch(newChildren.single(), scope, context)
             is Context -> context(newChildren.single(), context)
@@ -278,11 +289,6 @@ sealed class AccessTree(
         return lines.joinToString("\n")
     }
 
-    fun pruneLocals(): AccessTree = pruneLocals(emptySet())
-
-    internal fun pruneLocals(inheritedLocals: Set<ValueSymbol>): AccessTree =
-        LocalPruningVisitor.visit(this, inheritedLocals)
-
     companion object {
         val empty: AccessTree get() = Empty
 
@@ -294,7 +300,9 @@ sealed class AccessTree(
         fun invoke(
             symbol: ValueSymbol,
             args: List<ArgumentValue>,
-        ): AccessTree = Invoke.create(symbol, args)
+            location: Location,
+            argumentSources: List<ResolvedSource?> = emptyList(),
+        ): AccessTree = Invoke.create(symbol, args, argumentSources, location)
 
         fun call(
             symbol: FirFunctionSymbol<*>,
@@ -311,7 +319,10 @@ sealed class AccessTree(
 
         fun branch(vararg children: AccessTree): AccessTree = Branch.create(children.toList())
 
-        fun repeat(child: AccessTree): AccessTree = Repeat.create(child)
+        fun repeat(
+            child: AccessTree,
+            location: Location,
+        ): AccessTree = Repeat.create(child, location)
 
         fun seq(vararg children: AccessTree): AccessTree = seq(children.toList())
 
@@ -342,7 +353,7 @@ sealed class AccessTree(
         fun firLocals(
             child: AccessTree,
             locals: Set<FirPropertySymbol>,
-        ): AccessTree = locals(child, locals.map { ValueSymbol.rootProperty(it) }.toSet())
+        ): AccessTree = locals(child, locals.map { PropertyReference(null, it) }.toSet())
 
         fun locals(
             child: AccessTree,

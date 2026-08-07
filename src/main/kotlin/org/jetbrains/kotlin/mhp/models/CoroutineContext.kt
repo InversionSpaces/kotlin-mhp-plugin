@@ -12,6 +12,7 @@ sealed interface CoroutineContext {
     data class Dynamic(
         val expression: FirExpression,
         val location: Location,
+        val instantiation: Instantiation = Instantiation.root,
     ) : CoroutineContext
 
     fun render(): String =

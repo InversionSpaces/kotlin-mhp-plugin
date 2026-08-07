@@ -1,84 +1,58 @@
 package org.jetbrains.kotlin.mhp.models
 
-import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
-
 class CallArgumentMapping private constructor(
-    val bindings: Map<ValueSymbol, ArgumentValue>,
+    private val arguments: Map<ArgumentSymbol, Binding>,
 ) {
-    fun pruneLocals(locals: Set<ValueSymbol>): CallArgumentMapping =
-        mapValues { it.pruneLocals(locals) }
+    private data class Binding(
+        val value: ArgumentValue,
+        val source: ResolvedSource?,
+    )
 
-    private fun mapValues(transform: (ArgumentValue) -> ArgumentValue): CallArgumentMapping {
-        val mappedBindings = bindings.mapValues { (_, value) -> transform(value) }
-        if (bindings.all { (symbol, value) -> mappedBindings.getValue(symbol) === value }) return this
+    operator fun get(symbol: ArgumentSymbol): ArgumentValue? = arguments[symbol]?.value
 
-        return buildArgumentMapping {
-            mappedBindings.forEach(::put)
-        }
-    }
+    operator fun contains(symbol: ArgumentSymbol): Boolean = symbol in arguments
 
-    fun values(): List<ArgumentValue> = bindings.values.toList()
+    fun sourceOf(symbol: ArgumentSymbol): ResolvedSource? = arguments[symbol]?.source
+
+    fun <R> mapValues(transform: (ArgumentValue) -> R): Map<ArgumentSymbol, R> =
+        arguments.mapValues { (_, binding) -> transform(binding.value) }
+
+    fun entries(): Sequence<Pair<ArgumentSymbol, ArgumentValue>> =
+        arguments.asSequence().map { (symbol, binding) -> symbol to binding.value }
+
+    fun values(): List<ArgumentValue> = arguments.values.map { it.value }
 
     fun render(): String {
-        fun renderEntries(include: (ValueSymbol) -> Boolean): String =
-            bindings.entries
-                .filter { include(it.key) }
+        fun renderEntries(include: (ArgumentSymbol) -> Boolean): String =
+            entries()
+                .filter { (symbol) -> include(symbol) }
                 .joinToString(", ") { (symbol, value) ->
                     "${symbol.render()} -> ${value.render()}"
                 }
 
         return listOf(
-            "values: [${renderEntries { it is ValueSymbol.Value }}]",
-            "receivers: [${renderEntries { it is ValueSymbol.Receiver }}]",
-            "classThis: [${renderEntries { it is ValueSymbol.ClassThis }}]",
+            "values: [${renderEntries { it is ValueParameter }}]",
+            "receivers: [${renderEntries { it is ReceiverParameter }}]",
+            "classThis: [${renderEntries { it is ClassThis }}]",
         ).joinToString(", ", prefix = "{", postfix = "}")
     }
 
     class Builder {
-        private val bindings = mutableMapOf<ValueSymbol, ArgumentValue>()
+        private val bindings = mutableMapOf<ArgumentSymbol, Binding>()
 
         fun put(
-            symbol: ValueSymbol,
+            symbol: ArgumentSymbol,
             value: ArgumentValue,
+            source: ResolvedSource? = null,
         ) {
-            when (symbol) {
-                is ValueSymbol.Value,
-                is ValueSymbol.Receiver,
-                is ValueSymbol.ClassThis,
-                -> bindings[symbol] = value
-                is ValueSymbol.Property -> error("Can't map property as a call argument")
-                is ValueSymbol.ClassRef -> error("Can't map class reference as a call argument")
-            }
-        }
-
-        fun put(
-            symbol: FirValueParameterSymbol,
-            value: ArgumentValue,
-        ) {
-            put(ValueSymbol.Value(symbol), value)
-        }
-
-        fun put(
-            symbol: FirReceiverParameterSymbol,
-            value: ArgumentValue,
-        ) {
-            put(ValueSymbol.Receiver(symbol), value)
-        }
-
-        fun put(
-            symbol: FirClassLikeSymbol<*>,
-            value: ArgumentValue,
-        ) {
-            put(ValueSymbol.ClassThis(symbol), value)
+            bindings[symbol] = Binding(value, source)
         }
 
         fun build(): CallArgumentMapping = CallArgumentMapping(bindings.toMap())
     }
 }
 
-fun buildArgumentMapping(configure: CallArgumentMapping.Builder.() -> Unit): CallArgumentMapping {
+fun buildCallArgumentMapping(configure: CallArgumentMapping.Builder.() -> Unit): CallArgumentMapping {
     val builder = CallArgumentMapping.Builder()
     builder.configure()
     return builder.build()

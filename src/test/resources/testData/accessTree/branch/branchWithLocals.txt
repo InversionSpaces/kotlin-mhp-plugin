@@ -8,23 +8,27 @@
     (call kotlin/Int.compareTo (arguments (values (other *)) (class-this (this@Int x))))
   )
   (branch
-    (seq
-      (meta sources
-        (call kotlin/collections/mutableListOf (arguments))
-      )
-      (meta sources <receiver>
-        (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#4>)) (receivers (<receiver> <receiver>))))
-      )
-      (meta sources <receiver>
-        (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#5>)) (receivers (<receiver> <receiver>))))
+    (meta locals a
+      (seq
+        (meta sources
+          (call kotlin/collections/mutableListOf (arguments))
+        )
+        (meta sources <receiver>
+          (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
+        )
+        (meta sources <receiver>
+          (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#2>)) (receivers (<receiver> <receiver>))))
+        )
       )
     )
-    (seq
-      (meta sources
-        (call kotlin/collections/mutableListOf (arguments))
-      )
-      (meta sources <receiver>
-        (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#6>)) (receivers (<receiver> <receiver>))))
+    (meta locals b
+      (seq
+        (meta sources
+          (call kotlin/collections/mutableListOf (arguments))
+        )
+        (meta sources <receiver>
+          (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#3>)) (receivers (<receiver> <receiver>))))
+        )
       )
     )
   )
@@ -43,21 +47,6 @@
 -- tree argument#3 --
 (meta sources b
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList b))))
-)
-
--- tree argument#4 --
-(meta sources
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
-)
-
--- tree argument#5 --
-(meta sources
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
-)
-
--- tree argument#6 --
-(meta sources
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList *))))
 )
 
 -- lambda --

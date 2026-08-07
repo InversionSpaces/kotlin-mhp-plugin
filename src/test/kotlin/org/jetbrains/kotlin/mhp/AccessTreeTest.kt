@@ -195,6 +195,16 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testCallablePassThroughLet() {
+        runTest("src/test/resources/testData/accessTree/call/callablePassThroughLet.kt")
+    }
+
+    @Test
+    fun testCallablePassThroughCall() {
+        runTest("src/test/resources/testData/accessTree/call/callablePassThroughCall.kt")
+    }
+
+    @Test
     fun testCallableRefInvokerBound() {
         runTest("src/test/resources/testData/accessTree/call/callableRefInvokerBound.kt")
     }

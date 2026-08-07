@@ -5,19 +5,21 @@ import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
 import org.jetbrains.kotlin.mhp.analysis.MHPContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
-import org.jetbrains.kotlin.mhp.analysis.contextIdentity
+import org.jetbrains.kotlin.mhp.analysis.Origin
 import org.jetbrains.kotlin.mhp.analysis.foldM
-import org.jetbrains.kotlin.mhp.analysis.isRace
-import org.jetbrains.kotlin.mhp.analysis.toMHPAccess
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
+import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CallSiteId
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
-import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.classSemantics
+import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
+import org.jetbrains.kotlin.mhp.models.valueOrProperty
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
@@ -68,27 +70,30 @@ class MhpAnalysisVisitor(
             putAll(data.resolve(call.arguments))
             addSpecialArguments(call)
         }
-        val callScope = data.enterCall(
-            arguments = resolvedArguments,
-            location = call.location,
-        )
-
-        if (resolvedArguments.values.any { it.isTree }) {
-            return visit(callee, callScope)
+        val hasTreeArguments = resolvedArguments.values.any { it.isTree }
+        val result = if (hasTreeArguments) {
+            val callScope = data.enterCall(arguments = resolvedArguments.filterValues { it.isTree })
+            visit(callee, callScope)
+        } else {
+            context.session.mhpStateStorage
+                .getOrCompute(call.symbol) {
+                    analyze(callee)
+                }
         }
 
-        return context.session.mhpStateStorage
-            .getOrCompute(call.symbol) {
-                analyze(callee)
-            }
-            // Optimization, reporting correction:
-            // if pair is a race inside the callee already,
-            // do not report it up the stack.
-            .withoutRaces()
-            .substitute(callScope)
+        val substitutionScope = AnalysisScope.resolved(
+            arguments = oneLevelArguments(call.arguments, resolvedArguments),
+        )
+        val parameters = call.arguments.entries()
+            .mapTo(mutableSetOf()) { (parameter) -> parameter }
+        return result
+            .prependCallSite(call.location)
+            .withoutRacesOn(parameters, context.session)
+            .bindArguments(substitutionScope, call.arguments)
+            .withOrigins(resolvedArguments.values.dynamicOrigins())
     }
 
-    private fun MutableMap<ValueSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
+    private fun MutableMap<ArgumentSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
         call: AccessTree.Call,
     ) {
         if (
@@ -96,7 +101,7 @@ class MhpAnalysisVisitor(
             call.symbol.callableId != FunctionNames.async
         ) return
 
-        val contextParameter = ValueSymbol.Value(call.symbol.valueParameterSymbols.first())
+        val contextParameter = call.symbol.valueParameterSymbols.first().toArgumentSymbol()
         putIfAbsent(
             contextParameter,
             AnalysisScope.ResolvedValue.Value(ArgumentValue.Context(CoroutineContext.Current)),
@@ -106,9 +111,12 @@ class MhpAnalysisVisitor(
     override fun visitContext(
         context: AccessTree.Context,
         data: AnalysisScope,
-    ): MHPState =
-        visit(context.child, data)
-            .contexted(MHPContext.stableOrUnknown(data.resolve(context.context)))
+    ): MHPState {
+        val resolved = data.resolve(context.context)
+        return visit(context.child, data)
+            .contexted(MHPContext.stableOrUnknown(resolved))
+            .withOrigins(resolved.dynamicOrigin())
+    }
 
     override fun visitInvoke(
         invoke: AccessTree.Invoke,
@@ -117,14 +125,19 @@ class MhpAnalysisVisitor(
         when (val resolved = data.resolve(invoke.symbol)) {
             is AnalysisScope.ResolvedValue.Tree -> {
                 val value = resolved.value
-                val arguments = value.bind(invoke.args)
+                val arguments = invoke.bind(value)
+                val resolvedInvokeArguments = data.resolve(arguments)
                 val invokeScope = data.enterInvoke(resolved.definitionScope, arguments)
-                visit(value.tree, resolved.definitionScope)
-                    // Optimization, reporting correction:
-                    // if pair is a race inside the callee already,
-                    // do not report it up the stack.
-                    .withoutRaces()
-                    .substitute(invokeScope)
+                val hasTreeBinding = invokeScope.hasTreeBinding()
+                val result = if (hasTreeBinding) {
+                    visit(value.tree, invokeScope)
+                } else {
+                    visit(value.tree, resolved.definitionScope)
+                }
+                result.bindArguments(
+                    scope = AnalysisScope.resolved(oneLevelArguments(arguments, resolvedInvokeArguments)),
+                    arguments = arguments,
+                ).withOrigins(resolvedInvokeArguments.values.dynamicOrigins())
             }
 
             is AnalysisScope.ResolvedValue.Value ->
@@ -145,25 +158,27 @@ class MhpAnalysisVisitor(
     override fun visitLaunch(
         launch: AccessTree.Launch,
         data: AnalysisScope,
-    ): MHPState =
-        visit(launch.child, data)
-            .contexted(MHPContext.stableOrUnknown(data.resolve(launch.context)))
+    ): MHPState {
+        val resolved = data.resolve(launch.context)
+        return visit(launch.child, data)
+            .contexted(MHPContext.stableOrUnknown(resolved))
             .launch(data.resolve(launch.scope))
+            .withOrigins(resolved.dynamicOrigin())
+    }
 
     override fun visitLocals(
         locals: AccessTree.Meta.Locals,
         data: AnalysisScope,
     ): MHPState {
         val child = visit(locals.child, data)
-        val resolvedLocals = locals.locals.mapNotNullTo(mutableSetOf()) {
-            (data.resolve(it).value as? ArgumentValue.Reference)?.symbol
+        val resolvedLocals = locals.locals.mapNotNullToSet {
+            data.resolve(it).reference?.symbol
         }
-        val escaped = child.freshenContexts { confined ->
-            confined is CoroutineContext.Reference && confined.symbol.rootSymbol in resolvedLocals
-        }
-        val newAcs = escaped.acs.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
-        val newPar = escaped.par.filterNotTo(mutableSetOf()) { it.symbol.rootSymbol in resolvedLocals }
-        return MHPState(newAcs, newPar, escaped.mhp)
+        return child.withOrigins(
+            resolvedLocals
+                .filterIsInstance<PropertyReference>()
+                .mapTo(mutableSetOf()) { Origin.Local(it.symbol) },
+        )
     }
 
     override fun visitSources(
@@ -172,10 +187,8 @@ class MhpAnalysisVisitor(
     ): MHPState {
         val resolvedSources = buildMap {
             sources.sources.forEach { (symbol, source) ->
-                val value = data.resolve(symbol).value
-                if (value is ArgumentValue.Reference) {
-                    put(value.symbol, source)
-                }
+                put(symbol, source)
+                data.resolve(symbol).reference?.let { put(it.symbol, source) }
             }
         }
         return visit(sources.child, data)
@@ -185,17 +198,14 @@ class MhpAnalysisVisitor(
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
         data: AnalysisScope,
-    ): MHPState =
-        visit(repeat.child, data)
-            .freshenContexts { it is CoroutineContext.Dynamic }
-            .repeat()
+    ): MHPState = visit(repeat.child, data).repeat(repeat.location)
 
     override fun visitScope(
         scope: AccessTree.Scope,
         data: AnalysisScope,
     ): MHPState =
         visit(scope.child, data)
-            .scoped(data.resolve(scope.scope))
+            .scoped(scope.scope)
 
     override fun visitSeq(
         seq: AccessTree.Seq,
@@ -225,13 +235,19 @@ class MhpAnalysisVisitor(
         scope: AnalysisScope,
         accessType: (ArgumentValue.Reference) -> AccessType,
     ): MHPState {
-        val resolved = values.map { scope.resolve(it) }
-        // Do not report a race if a reference is passed in multiple function arguments
+        val resolved = values.map { it to scope.resolve(it) }
         val accesses = resolved
-            .mapNotNullToSet { it.reference }
-            .mapNotNullToSet { it.toMHPAccess(accessType(it)) }
+            .mapNotNullToSet { (argument, value) ->
+                val reference = value.reference ?: return@mapNotNullToSet null
+                val symbol = (argument as? ArgumentValue.Reference)
+                    ?.symbol
+                    ?.valueOrProperty()
+                    ?: return@mapNotNullToSet null
+                MHPAccess.current(symbol, accessType(reference))
+            }
             .let { MHPState.acs(it) }
         val trees = resolved
+            .map { (_, value) -> value }
             .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
             .map { tree ->
                 val treeArguments = tree.value.bind(emptyList())
@@ -249,29 +265,20 @@ class MhpAnalysisVisitor(
         return MHPState.empty
     }
 
-    private fun MHPState.freshenContexts(shouldFreshen: (CoroutineContext) -> Boolean): MHPState {
-        fun freshen(access: MHPAccess): MHPAccess {
-            if (access.context is MHPContext.Fresh) return access
-            val identity = access.context.contextIdentity(context.session) ?: return access
-            val origin = identity.origin ?: return access
-            return if (shouldFreshen(origin)) {
-                access.replaceContext(MHPContext.fresh(origin))
-            } else {
-                access
-            }
+    private fun CoroutineContext?.dynamicOrigin(): Set<Origin> =
+        if (this is CoroutineContext.Dynamic) setOf(Origin.Context(location)) else emptySet()
+
+    private fun Collection<AnalysisScope.ResolvedValue>.dynamicOrigins(): Set<Origin> =
+        mapNotNullToSet { (it.value as? ArgumentValue.Context)?.context }
+            .flatMapTo(mutableSetOf()) { it.dynamicOrigin() }
+
+    private fun oneLevelArguments(
+        arguments: CallArgumentMapping,
+        resolved: Map<ArgumentSymbol, AnalysisScope.ResolvedValue>,
+    ): Map<ArgumentSymbol, AnalysisScope.ResolvedValue> =
+        resolved.mapValues { (parameter, resolvedValue) ->
+            val value = arguments[parameter] ?: return@mapValues resolvedValue
+            if (value is ArgumentValue.Tree) resolvedValue else AnalysisScope.ResolvedValue.Value(value)
         }
 
-        return MHPState(
-            acs = acs.mapTo(mutableSetOf()) { freshen(it) },
-            par = par.mapTo(mutableSetOf()) { freshen(it) },
-            mhp = mhp,
-        )
-    }
-
-    private fun MHPState.withoutRaces(): MHPState =
-        MHPState(
-            acs = acs,
-            par = par,
-            mhp = mhp.filterNotTo(mutableSetOf()) { it.isRace(context.session) },
-        )
 }

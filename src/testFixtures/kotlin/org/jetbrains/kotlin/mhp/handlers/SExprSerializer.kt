@@ -3,9 +3,14 @@ package org.jetbrains.kotlin.mhp.handlers
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
+import org.jetbrains.kotlin.mhp.models.ClassReference
+import org.jetbrains.kotlin.mhp.models.ClassThis
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.PropertyReference
+import org.jetbrains.kotlin.mhp.models.ReceiverParameter
 import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.ValueParameter
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 class SExprSerializer(
@@ -113,22 +118,22 @@ class SExprSerializer(
 
     private fun serializeArguments(arguments: CallArgumentMapping): String {
         fun serializeEntries(include: (ValueSymbol) -> Boolean): String =
-            arguments.bindings.entries
-                .filter { include(it.key) }
+            arguments.entries()
+                .filter { (symbol) -> include(symbol) }
                 .joinToString(" ") { (symbol, value) ->
                     "(${serializeValueSymbol(symbol)} ${serializeArgument(value)})"
                 }
 
         val entries = buildList {
-            val values = serializeEntries { it is ValueSymbol.Value }
+            val values = serializeEntries { it is ValueParameter }
             if (values.isNotEmpty()) {
                 add("(values $values)")
             }
-            val receivers = serializeEntries { it is ValueSymbol.Receiver }
+            val receivers = serializeEntries { it is ReceiverParameter }
             if (receivers.isNotEmpty()) {
                 add("(receivers $receivers)")
             }
-            val classThis = serializeEntries { it is ValueSymbol.ClassThis }
+            val classThis = serializeEntries { it is ClassThis }
             if (classThis.isNotEmpty()) {
                 add("(class-this $classThis)")
             }
@@ -141,16 +146,16 @@ class SExprSerializer(
 
     private fun serializeValueSymbol(symbol: ValueSymbol): String =
         when (symbol) {
-            is ValueSymbol.Value -> symbol.symbol.name.asString()
-            is ValueSymbol.Receiver -> "<receiver>"
-            is ValueSymbol.Property -> {
+            is ValueParameter -> symbol.symbol.name.asString()
+            is ReceiverParameter -> "<receiver>"
+            is PropertyReference -> {
                 val root = symbol.root?.let { serializeValueSymbol(it) + "." } ?: ""
                 root + symbol.symbol.name.asString()
             }
-            is ValueSymbol.ClassRef ->
+            is ClassReference ->
                 symbol.symbol.classId.shortClassName
                     .asString()
-            is ValueSymbol.ClassThis -> "this@${symbol.symbol.classId.shortClassName.asString()}"
+            is ClassThis -> "this@${symbol.symbol.classId.shortClassName.asString()}"
         }
 
     private fun serializeScope(scope: CoroutineScope): String =

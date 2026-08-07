@@ -137,6 +137,21 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testLambdaArgumentDoesNotDuplicateRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/lambdaArgumentDoesNotDuplicateRace.kt")
+    }
+
+    @Test
+    fun testLambdaPropertyRaceIsNotCleared() {
+        runTest("src/test/resources/testData/mhpDiagnostic/lambdaPropertyRaceIsNotCleared.kt")
+    }
+
+    @Test
+    fun testCapturedArgumentRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/capturedArgumentRace.kt")
+    }
+
+    @Test
     fun testClassLambdaPropertyRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/classLambdaPropertyRace.kt")
     }
@@ -299,5 +314,10 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     @Test
     fun testMutualRecursionApproximated() {
         runTest("src/test/resources/testData/mhpDiagnostic/mutualRecursionApproximated.kt")
+    }
+
+    @Test
+    fun testThreadConfinedLoopInvokeDispatcherRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopInvokeDispatcherRace.kt")
     }
 }

@@ -12,7 +12,7 @@ fun invokeWithValues(
 
 suspend fun test(list: MutableList<String>) {
     coroutineScope {
-        invokeWithValues(list, <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>) { first, second ->
+        invokeWithValues(<!POSSIBLE_DATA_RACE!>list<!>, <!POSSIBLE_DATA_RACE!>list<!>) { first, second ->
             launch {
                 first.add("first")
             }

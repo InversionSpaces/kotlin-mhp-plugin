@@ -7,23 +7,17 @@ import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.PropertyNames
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
 
 fun MHPContext.confinedContext(session: FirSession): MHPContext? =
     resolveContext(session)?.takeIf { it.isConfined() }?.identity
 
-fun MHPContext.contextIdentity(session: FirSession): MHPContext? =
-    resolveContext(session)?.identity
-
 // TODO: Consider refactoring, a pretty hacky approach
 private fun MHPContext.resolveContext(session: FirSession): ResolvedCoroutineContext<MHPContext>? =
     when (this) {
         is MHPContext.Stable -> origin.resolveContext(session)
-
-        is MHPContext.Fresh ->
-            origin.resolveContext(session)?.mapIdentity(MHPContext::fresh)
-
         MHPContext.Unknown -> null
     }
 
@@ -39,9 +33,6 @@ private data class ResolvedCoroutineContext<out C : MHPContext>(
     val expression: FirExpression?,
 ) {
     fun isConfined(): Boolean = expression?.isConfinedCoroutineContext() ?: true
-
-    fun <R : MHPContext> mapIdentity(f: (C) -> R): ResolvedCoroutineContext<R> =
-        ResolvedCoroutineContext(f(identity), expression)
 }
 
 private fun ValueSymbol.resolveContext(
@@ -52,9 +43,9 @@ private fun ValueSymbol.resolveContext(
         forwardingProperties = setOf(PropertyNames.immediateDispatcher),
     ).resolve(this)?.toResolvedContext(session)
 
-data class PropertyChainResult(
+private data class PropertyChainResult(
     val owner: FirPropertySymbol,
-    val reference: ValueSymbol.Property? = null,
+    val reference: PropertyReference? = null,
     val expression: FirExpression? = null,
 )
 
@@ -62,7 +53,7 @@ private fun PropertyChainResult.toResolvedContext(
     session: FirSession,
 ): ResolvedCoroutineContext<MHPContext.Stable>? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identity = MHPContext.stableReference(reference ?: ValueSymbol.rootProperty(owner))
+    val identity = MHPContext.stableReference(reference ?: PropertyReference(null, owner))
     return ResolvedCoroutineContext(identity, expression)
 }
 
@@ -73,7 +64,7 @@ private class PropertyChainResolver(
     private val visiting = mutableSetOf<FirPropertySymbol>()
 
     fun resolve(value: ValueSymbol): PropertyChainResult? =
-        (value as? ValueSymbol.Property)?.let {
+        (value as? PropertyReference)?.let {
             resolveProperty(it.symbol, it) {
                 it.root?.let(::resolve)
             }
@@ -90,7 +81,7 @@ private class PropertyChainResolver(
 
     private fun resolveInitializer(
         property: FirPropertySymbol,
-        reference: ValueSymbol.Property? = null,
+        reference: PropertyReference? = null,
     ): PropertyChainResult? {
         if (!property.isVal) return null
         val initializer = property.resolvedInitializer ?: return null
@@ -101,7 +92,7 @@ private class PropertyChainResolver(
 
     private inline fun resolveProperty(
         property: FirPropertySymbol,
-        reference: ValueSymbol.Property? = null,
+        reference: PropertyReference? = null,
         resolveRoot: () -> PropertyChainResult?,
     ): PropertyChainResult? {
         if (!visiting.add(property)) return null
