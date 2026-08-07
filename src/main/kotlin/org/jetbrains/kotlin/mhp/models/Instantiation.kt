@@ -9,9 +9,8 @@ data class Instantiation(val tokens: List<Token>) {
         to: Int,
     ): Instantiation {
         val target = Token.Iteration(loop, from)
-        val index = tokens.indexOf(target)
-        if (index < 0) return this
-        return Instantiation(tokens.toMutableList().apply { set(index, Token.Iteration(loop, to)) })
+        if (target !in tokens) return this
+        return Instantiation(tokens.map { if (it == target) Token.Iteration(loop, to) else it })
     }
 
     companion object {
