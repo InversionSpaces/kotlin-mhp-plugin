@@ -80,6 +80,7 @@ data class MHPState(
         session: FirSession,
     ): MHPState =
         copy(
+            // Checking only pair.first is enough: isRace requires symbol equality, so both sides share a root.
             mhp = mhp.filterNotTo(mutableSetOf()) { pair ->
                 pair.first.symbol.rootSymbol in parameters && pair.isRace(session)
             },
