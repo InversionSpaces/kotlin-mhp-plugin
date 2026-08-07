@@ -84,8 +84,7 @@ class MhpAnalysisVisitor(
         val substitutionScope = AnalysisScope.resolved(
             arguments = oneLevelArguments(call.arguments, resolvedArguments),
         )
-        val parameters = call.arguments.entries()
-            .mapTo(mutableSetOf()) { (parameter) -> parameter }
+        val parameters = call.arguments.symbols
         return result
             .prependCallSite(call.location)
             .withoutRacesOn(parameters, context.session)

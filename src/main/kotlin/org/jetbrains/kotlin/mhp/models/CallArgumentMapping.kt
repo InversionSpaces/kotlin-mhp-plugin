@@ -22,6 +22,8 @@ class CallArgumentMapping private constructor(
 
     fun values(): List<ArgumentValue> = arguments.values.map { it.value }
 
+    val symbols: Set<ArgumentSymbol> get() = arguments.keys
+
     fun render(): String {
         fun renderEntries(include: (ArgumentSymbol) -> Boolean): String =
             entries()
