@@ -16,8 +16,3 @@
 (meta sources it
   (call kotlin/io/println (arguments (values (message it))))
 )
-
--- lambda --
-(meta sources it
-  (call kotlin/io/println (arguments (values (message it))))
-)

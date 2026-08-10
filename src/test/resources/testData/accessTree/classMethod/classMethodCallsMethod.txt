@@ -11,13 +11,3 @@
 (meta sources <receiver> <receiver>
   (call /MyClass.outer (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
 )
-
--- lambda --
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-)
-
--- lambda --
-(meta sources <receiver> <receiver>
-  (call /MyClass.outer (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-)

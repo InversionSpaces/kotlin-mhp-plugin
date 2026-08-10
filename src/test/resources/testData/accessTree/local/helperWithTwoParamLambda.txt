@@ -11,13 +11,3 @@
     (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList b))))
   )
 )
-
--- lambda --
-(seq
-  (meta sources a
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList a))))
-  )
-  (meta sources b
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList b))))
-  )
-)

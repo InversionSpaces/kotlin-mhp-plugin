@@ -16,18 +16,3 @@
     (write obj.value)
   )
 )
-
--- lambda --
-(meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-)
-
--- lambda --
-(seq
-  (meta sources obj
-    (read obj)
-  )
-  (meta sources obj.value
-    (write obj.value)
-  )
-)

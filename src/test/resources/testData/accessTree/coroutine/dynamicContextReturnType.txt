@@ -16,18 +16,3 @@
 (meta sources list
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
-
--- lambda --
-(seq
-  (meta sources
-    (call /dispatcher (arguments))
-  )
-  (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (context dynamic:source(302..314)) (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-  )
-)
-
--- lambda --
-(meta sources list
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-)

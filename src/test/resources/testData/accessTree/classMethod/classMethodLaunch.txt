@@ -16,18 +16,3 @@
     (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
   )
 )
-
--- lambda --
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-)
-
--- lambda --
-(seq
-  (meta sources <receiver> <receiver>
-    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-  )
-  (meta sources <receiver> <receiver>
-    (call /MyClass.doWork (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-  )
-)

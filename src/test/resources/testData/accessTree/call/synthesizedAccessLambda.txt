@@ -6,8 +6,3 @@
 (meta sources list
   (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
 )
-
--- lambda --
-(meta sources list
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-)

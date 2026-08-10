@@ -4,6 +4,3 @@
 
 -- tree argument#0 --
 (empty)
-
--- lambda --
-(empty)

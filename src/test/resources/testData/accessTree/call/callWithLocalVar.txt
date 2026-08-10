@@ -11,13 +11,3 @@
     (call /helper (arguments (receivers (<receiver> <receiver>))))
   )
 )
-
--- lambda --
-(seq
-  (meta sources <receiver>
-    (call /helper (arguments (receivers (<receiver> <receiver>))))
-  )
-  (meta sources <receiver>
-    (call /helper (arguments (receivers (<receiver> <receiver>))))
-  )
-)

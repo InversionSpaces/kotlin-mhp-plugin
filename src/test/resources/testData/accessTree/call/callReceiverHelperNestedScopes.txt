@@ -16,18 +16,3 @@
 (meta sources <receiver> list
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )
-
--- lambda --
-(seq
-  (meta sources <receiver> list
-    (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-  )
-  (meta sources
-    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-  )
-)
-
--- lambda --
-(meta sources <receiver> list
-  (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-)

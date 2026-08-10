@@ -6,8 +6,3 @@
 (meta sources a l
   (call a l)
 )
-
--- lambda --
-(meta sources a l
-  (call a l)
-)

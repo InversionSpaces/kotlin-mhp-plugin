@@ -1,11 +1,7 @@
 package org.jetbrains.kotlin.mhp.handlers
 
-import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
-import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
-import org.jetbrains.kotlin.fir.symbols.impl.FirAnonymousFunctionSymbol
-import org.jetbrains.kotlin.fir.visitors.FirVisitor
 import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
 import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
 import org.jetbrains.kotlin.name.Name
@@ -42,22 +38,9 @@ class AccessTreeDumpHandler(
             is FunctionInfoResult.NotFound -> assertions.fail { "No access tree found for ${testFunction.symbol}" }
         }
 
-        val lambdaTrees = testFunction.body
-            ?.let(LambdaCollector::collect)
-            .orEmpty()
-            .mapNotNull { symbol ->
-                when (val result = storage.get(symbol)) {
-                    is FunctionInfoResult.Found -> result.info
-                    is FunctionInfoResult.Failed,
-                    is FunctionInfoResult.NotFound,
-                    -> null
-                }
-            }
-
-        val treeArguments = TreeArgumentCollector.collect(listOf(tree) + lambdaTrees)
+        val treeArguments = TreeArgumentCollector.collect(listOf(tree))
         val serializer = SExprSerializer(treeArguments::numberOf)
         val serializedTree = serializer.serialize(tree)
-        val serializedLambdas = lambdaTrees.map(serializer::serialize)
         val serializedTreeArguments = treeArguments.treeArguments.map { serializer.serialize(it.tree) }
 
         val output = buildString {
@@ -65,10 +48,6 @@ class AccessTreeDumpHandler(
             serializedTreeArguments.forEachIndexed { index, treeArgument ->
                 append("\n\n-- tree argument#$index --\n")
                 append(treeArgument)
-            }
-            serializedLambdas.forEach { lambda ->
-                append("\n\n-- lambda --\n")
-                append(lambda)
             }
         }
 
@@ -79,31 +58,4 @@ class AccessTreeDumpHandler(
     }
 
     override fun processAfterAllModules(someAssertionWasFailed: Boolean) {}
-
-    private class LambdaCollector private constructor() : FirVisitor<Unit, Unit>() {
-        private val symbols = mutableListOf<FirAnonymousFunctionSymbol>()
-
-        override fun visitElement(
-            element: FirElement,
-            data: Unit,
-        ) {
-            element.acceptChildren(this, data)
-        }
-
-        override fun visitAnonymousFunctionExpression(
-            anonymousFunctionExpression: FirAnonymousFunctionExpression,
-            data: Unit,
-        ) {
-            symbols.add(anonymousFunctionExpression.anonymousFunction.symbol)
-            anonymousFunctionExpression.anonymousFunction.body?.acceptChildren(this, data)
-        }
-
-        companion object {
-            fun collect(element: FirElement): List<FirAnonymousFunctionSymbol> {
-                val collector = LambdaCollector()
-                element.acceptChildren(collector, Unit)
-                return collector.symbols
-            }
-        }
-    }
 }

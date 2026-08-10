@@ -11,13 +11,3 @@
 (meta sources list
   (call /modify (arguments (values (x list))))
 )
-
--- lambda --
-(meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-)
-
--- lambda --
-(meta sources list
-  (call /modify (arguments (values (x list))))
-)
