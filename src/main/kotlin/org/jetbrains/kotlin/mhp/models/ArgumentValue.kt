@@ -46,6 +46,12 @@ sealed interface ArgumentValue {
             Unhandled -> "(?)"
         }
 
+    fun referenceOrError(): ValueSymbol? = when (this) {
+        is Reference -> symbol
+        is Irrelevant, is Unhandled -> null
+        is Tree -> error("Unexpected $this, expected reference")
+    }
+
     companion object {
         fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
             symbol.toArgumentSymbol()?.let { Reference(it) }

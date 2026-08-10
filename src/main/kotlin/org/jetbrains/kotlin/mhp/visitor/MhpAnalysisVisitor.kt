@@ -130,8 +130,7 @@ class MhpAnalysisVisitor(
                 val arguments = invoke.bind(value)
                 val resolvedInvokeArguments = data.resolve(arguments)
                 val invokeScope = data.enterInvoke(resolved.definitionScope, arguments)
-                val hasTreeBinding = invokeScope.hasTreeBinding()
-                val result = if (hasTreeBinding) {
+                val result = if (invokeScope.hasTreeBinding) {
                     visit(value.tree, invokeScope)
                 } else {
                     visit(value.tree, resolved.definitionScope)

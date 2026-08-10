@@ -17,6 +17,9 @@ class AnalysisScope private constructor(
             val value: ArgumentValue.Tree,
             val definitionScope: AnalysisScope,
         ) : ResolvedValue
+
+        fun valueOrError(): ArgumentValue =
+            (this as? Value)?.value ?: error("Unexpected $this, expected value")
     }
 
     fun resolve(argument: ArgumentValue): ResolvedValue =
@@ -36,44 +39,25 @@ class AnalysisScope private constructor(
     fun resolve(arguments: CallArgumentMapping): Map<ArgumentSymbol, ResolvedValue> =
         arguments.mapValues(::resolve)
 
-    fun hasTreeBinding(): Boolean =
-        bindings.values.any { it.isTree } || parent?.hasTreeBinding() == true
+    val hasTreeBinding: Boolean
+        get() = bindings.values.any { it.isTree } || parent?.hasTreeBinding == true
 
     fun resolve(scope: CoroutineScope): CoroutineScope = scope.mapReferenceOrSelf {
-        when (val resolved = resolve(it)) {
-            is ResolvedValue.Value ->
-                when (val value = resolved.value) {
-                    is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled,
-                        -> CoroutineScope.Unknown
-
-                    is ArgumentValue.Tree -> error("Coroutine scope reference ${it.render()} resolved to a tree")
-                }
-
-            is ResolvedValue.Tree -> error("Coroutine scope reference ${it.render()} resolved to a tree")
-        }
+        val arg = resolve(it).valueOrError()
+        arg.referenceOrError()?.let { symbol ->
+            CoroutineScope.Reference(symbol)
+        } ?: CoroutineScope.Unknown
     }
 
     fun resolve(context: CoroutineContext): CoroutineContext = context.mapReferenceOrSelf {
-        when (val resolved = resolve(it)) {
-            is ResolvedValue.Value ->
-                when (val value = resolved.value) {
-                    is ArgumentValue.Reference ->
-                        if (value.symbol == SyntheticValue.InheritedCoroutineContext) {
-                            CoroutineContext.Current
-                        } else {
-                            CoroutineContext.Reference(value.symbol)
-                        }
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled,
-                        -> CoroutineContext.Unknown
-
-                    is ArgumentValue.Tree -> error("Coroutine context reference ${it.render()} resolved to a tree")
-                }
-
-            is ResolvedValue.Tree -> error("Coroutine context reference ${it.render()} resolved to a tree")
-        }
+        val arg = resolve(it).valueOrError()
+        arg.referenceOrError()?.let { symbol ->
+            if (symbol == SyntheticValue.InheritedCoroutineContext) {
+                CoroutineContext.Current
+            } else {
+                CoroutineContext.Reference(symbol)
+            }
+        } ?: CoroutineContext.Unknown
     }
 
     fun enterCall(arguments: Map<ArgumentSymbol, ResolvedValue>): AnalysisScope =
