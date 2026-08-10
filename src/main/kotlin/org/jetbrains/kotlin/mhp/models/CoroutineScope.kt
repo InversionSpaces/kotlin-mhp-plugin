@@ -20,4 +20,10 @@ sealed interface CoroutineScope {
             is Reference -> "param (${symbol.render()})"
             is Unknown -> "<unknown scope>"
         }
+
+    fun mapReferenceOrSelf(f: (ValueSymbol) -> CoroutineScope): CoroutineScope =
+        when (this) {
+            is Reference -> f(symbol)
+            else -> this
+        }
 }

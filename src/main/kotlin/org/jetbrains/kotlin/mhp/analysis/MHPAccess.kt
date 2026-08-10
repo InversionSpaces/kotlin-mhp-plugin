@@ -72,7 +72,7 @@ data class MHPAccess(
         return copy(
             symbol = resolvedSymbol,
             scope = scope.resolve(this.scope),
-            context = context.mapOrUnknown(scope::resolve),
+            context = scope.resolve(context),
         )
     }
 

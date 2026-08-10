@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.PropertyNames
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.CoroutineContext.Reference
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
@@ -48,7 +49,7 @@ private fun PropertyChainResult.toResolvedContext(
     session: FirSession,
 ): ResolvedCoroutineContext? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identity = CoroutineContext.stableReference(reference ?: PropertyReference(null, owner))
+    val identity = Reference(reference ?: PropertyReference(null, owner))
     return ResolvedCoroutineContext(identity, expression)
 }
 

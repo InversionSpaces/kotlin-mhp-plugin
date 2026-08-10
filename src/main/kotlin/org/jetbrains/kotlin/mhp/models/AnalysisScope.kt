@@ -24,13 +24,14 @@ class AnalysisScope private constructor(
             is ArgumentValue.Reference -> resolve(argument.symbol)
             is ArgumentValue.Tree -> ResolvedValue.Tree(argument, this)
             is ArgumentValue.Scope -> ResolvedValue.Value(argument)
-            is ArgumentValue.Context ->
-                resolve(argument.context)
-                    ?.let { ResolvedValue.Value(ArgumentValue.Context(it)) }
-                    ?: ResolvedValue.Value(ArgumentValue.Unhandled)
+            is ArgumentValue.Context -> {
+                val resolved = resolve(argument.context)
+                ResolvedValue.Value(ArgumentValue.Context(resolved))
+            }
+
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
-            -> ResolvedValue.Value(argument)
+                -> ResolvedValue.Value(argument)
         }
 
     fun resolve(symbol: ValueSymbol): ResolvedValue =
@@ -44,47 +45,38 @@ class AnalysisScope private constructor(
     fun hasTreeBinding(): Boolean =
         bindings.values.any { it.isTree } || parent?.hasTreeBinding() == true
 
-    fun resolve(scope: CoroutineScope): CoroutineScope =
-        when (scope) {
-            CoroutineScope.Current -> scope
-            is CoroutineScope.Defined -> scope
-            is CoroutineScope.Reference ->
-                when (val value = resolve(scope.symbol).value) {
-                    is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
-                    is ArgumentValue.Scope -> CoroutineScope.Defined(value.scope)
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled,
-                    -> CoroutineScope.Unknown
+    fun resolve(scope: CoroutineScope): CoroutineScope = scope.mapReferenceOrSelf {
+        when (val value = resolve(it).value) {
+            is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
+            is ArgumentValue.Scope -> CoroutineScope.Defined(value.scope)
 
-                    is ArgumentValue.Context ->
-                        error("Coroutine scope reference ${scope.symbol.render()} resolved to a context")
+            is ArgumentValue.Irrelevant,
+            is ArgumentValue.Unhandled,
+                -> CoroutineScope.Unknown
 
-                    is ArgumentValue.Tree ->
-                        error("Coroutine scope reference ${scope.symbol.render()} resolved to a tree")
-                }
-            CoroutineScope.Unknown -> scope
+            is ArgumentValue.Context ->
+                error("Coroutine scope reference ${it.render()} resolved to a context")
+
+            is ArgumentValue.Tree ->
+                error("Coroutine scope reference ${it.render()} resolved to a tree")
         }
+    }
 
-    fun resolve(context: CoroutineContext): CoroutineContext? =
-        when (context) {
-            CoroutineContext.Current -> context
-            CoroutineContext.Unknown -> null
-            is CoroutineContext.Dynamic -> context
-            is CoroutineContext.Reference ->
-                when (val value = resolve(context.symbol).value) {
-                    is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
-                    is ArgumentValue.Context -> value.context
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled,
-                    -> null
+    fun resolve(context: CoroutineContext): CoroutineContext = context.mapReferenceOrSelf {
+        when (val value = resolve(it).value) {
+            is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
+            is ArgumentValue.Context -> value.context
+            is ArgumentValue.Irrelevant,
+            is ArgumentValue.Unhandled,
+                -> CoroutineContext.Unknown
 
-                    is ArgumentValue.Scope ->
-                        error("Coroutine context reference ${context.symbol.render()} resolved to a scope")
+            is ArgumentValue.Scope ->
+                error("Coroutine context reference ${it.render()} resolved to a scope")
 
-                    is ArgumentValue.Tree ->
-                        error("Coroutine context reference ${context.symbol.render()} resolved to a tree")
-                }
+            is ArgumentValue.Tree ->
+                error("Coroutine context reference ${it.render()} resolved to a tree")
         }
+    }
 
     fun enterCall(arguments: Map<ArgumentSymbol, ResolvedValue>): AnalysisScope =
         AnalysisScope(bindings = arguments, parent = this)
@@ -100,7 +92,7 @@ class AnalysisScope private constructor(
             is ValueParameter,
             is ReceiverParameter,
             is ClassThis,
-            -> bindings[symbol]
+                -> bindings[symbol]
 
             is PropertyReference -> {
                 val root = symbol.root ?: return null

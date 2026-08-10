@@ -25,16 +25,9 @@ sealed interface CoroutineContext {
             Unknown -> "<unknown context>"
         }
 
-    fun mapOrUnknown(transform: (CoroutineContext) -> CoroutineContext?): CoroutineContext =
+    fun mapReferenceOrSelf(f: (ValueSymbol) -> CoroutineContext): CoroutineContext =
         when (this) {
-            Unknown -> Unknown
-            else -> transform(this) ?: Unknown
+            is Reference -> f(symbol)
+            else -> this
         }
-
-    companion object {
-        fun stableReference(symbol: ValueSymbol): CoroutineContext = Reference(symbol)
-
-        fun stableOrUnknown(context: CoroutineContext?): CoroutineContext =
-            context ?: Unknown
-    }
 }

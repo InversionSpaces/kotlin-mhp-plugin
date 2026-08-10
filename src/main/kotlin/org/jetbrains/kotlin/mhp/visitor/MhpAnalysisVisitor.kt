@@ -112,7 +112,7 @@ class MhpAnalysisVisitor(
     ): MHPState {
         val resolved = data.resolve(context.context)
         return visit(context.child, data)
-            .contexted(CoroutineContext.stableOrUnknown(resolved))
+            .contexted(resolved)
             .withOrigins(resolved.dynamicOrigin())
     }
 
@@ -159,7 +159,7 @@ class MhpAnalysisVisitor(
     ): MHPState {
         val resolved = data.resolve(launch.context)
         return visit(launch.child, data)
-            .contexted(CoroutineContext.stableOrUnknown(resolved))
+            .contexted(resolved)
             .launch(data.resolve(launch.scope))
             .withOrigins(resolved.dynamicOrigin())
     }
