@@ -27,7 +27,7 @@
               (meta sources
                 (call kotlin/collections/mutableListOf (arguments))
               )
-              (meta sources list <receiver>
+              (meta sources <receiver> list
                 (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
               )
             )
@@ -63,7 +63,7 @@
               (meta sources
                 (call kotlin/collections/mutableListOf (arguments))
               )
-              (meta sources list <receiver>
+              (meta sources <receiver> list
                 (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
               )
             )

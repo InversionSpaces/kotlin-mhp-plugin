@@ -3,11 +3,11 @@
 )
 
 -- tree argument#0 --
-(meta sources list <receiver>
+(meta sources <receiver> list
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )
 
 -- lambda --
-(meta sources list <receiver>
+(meta sources <receiver> list
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )

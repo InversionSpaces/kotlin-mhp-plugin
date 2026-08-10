@@ -264,14 +264,15 @@ sealed class AccessTree(
                 is Seq -> "seq"
                 is Context -> "context ${node.context.render()}"
                 is Meta.Sources -> {
-                    val entries = node.sources.entries.joinToString(", ") {
-                        "${it.key.render()} -> ${it.value.source}"
-                    }
+                    val entries = node.sources.entries
+                        .map { "${it.key.render()} -> ${it.value.source}" }
+                        .sorted()
+                        .joinToString(", ")
                     "meta sources [$entries] @ ${node.defaultSource.source}"
                 }
 
                 is Meta.Locals -> {
-                    val symbols = node.locals.joinToString(", ") { it.render() }
+                    val symbols = node.locals.map { it.render() }.sorted().joinToString(", ")
                     "meta locals [$symbols]"
                 }
 

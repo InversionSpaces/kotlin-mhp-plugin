@@ -4,7 +4,7 @@
 
 -- tree argument#0 --
 (seq
-  (meta sources list <receiver>
+  (meta sources <receiver> list
     (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
   )
   (meta sources
@@ -13,13 +13,13 @@
 )
 
 -- tree argument#1 --
-(meta sources list <receiver>
+(meta sources <receiver> list
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )
 
 -- lambda --
 (seq
-  (meta sources list <receiver>
+  (meta sources <receiver> list
     (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
   )
   (meta sources
@@ -28,6 +28,6 @@
 )
 
 -- lambda --
-(meta sources list <receiver>
+(meta sources <receiver> list
   (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
 )

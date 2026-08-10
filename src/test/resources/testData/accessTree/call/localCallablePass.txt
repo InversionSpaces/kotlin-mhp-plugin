@@ -3,11 +3,11 @@
 )
 
 -- tree argument#0 --
-(meta sources l a
+(meta sources a l
   (call a l)
 )
 
 -- lambda --
-(meta sources l a
+(meta sources a l
   (call a l)
 )

@@ -18,7 +18,7 @@
 )
 
 -- tree argument#2 --
-(meta sources item list
+(meta sources list item
   (call kotlin/collections/MutableList.add (arguments (values (element item)) (class-this (this@MutableList list))))
 )
 
@@ -38,6 +38,6 @@
 )
 
 -- lambda --
-(meta sources item list
+(meta sources list item
   (call kotlin/collections/MutableList.add (arguments (values (element item)) (class-this (this@MutableList list))))
 )

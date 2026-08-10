@@ -7,7 +7,7 @@
       (meta sources body
         (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
       )
-      (meta sources subject body
+      (meta sources body subject
         (call kotlin/collections/MutableList.add (arguments (values (element subject)) (class-this (this@MutableList body))))
       )
     )
