@@ -4,7 +4,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirLocalPropertySymbol
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
-import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
@@ -16,7 +15,7 @@ import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.models.valueOrProperty
+import org.jetbrains.kotlin.mhp.models.nonSynthetic
 
 data class MHPAccess(
     val symbol: ValueSymbol,
@@ -53,22 +52,11 @@ data class MHPAccess(
         )
 
     fun substitute(scope: AnalysisScope): MHPAccess? {
-        val resolvedSymbol = when (val resolved = scope.resolve(symbol)) {
-            is AnalysisScope.ResolvedValue.Value ->
-                when (val value = resolved.value) {
-                    is ArgumentValue.Reference -> value.symbol.valueOrProperty() ?: return null
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled,
-                        -> return null
-
-                    is ArgumentValue.Tree -> error("MHP access ${symbol.render()} resolved to a tree")
-                }
-
-            is AnalysisScope.ResolvedValue.Tree -> error("MHP access ${symbol.render()} resolved to a tree")
-        }
+        val arg = scope.resolve(symbol).valueOrError()
+        val symbol = arg.referenceOrError() ?: return null
 
         return copy(
-            symbol = resolvedSymbol,
+            symbol = symbol.nonSynthetic() ?: return null,
             scope = scope.resolve(this.scope),
             context = scope.resolve(context),
         )

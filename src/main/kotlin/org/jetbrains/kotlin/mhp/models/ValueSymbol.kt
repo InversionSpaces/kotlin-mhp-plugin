@@ -117,9 +117,9 @@ data class ClassThis(
     val symbol: FirClassLikeSymbol<*>,
 ) : ArgumentSymbol
 
-internal fun ValueSymbol.valueOrProperty(): ValueSymbol? = when (this) {
-    is ValueParameter, is PropertyReference -> this
-    else -> null
+internal fun ValueSymbol.nonSynthetic(): ValueSymbol? = when (this) {
+    is SyntheticValue -> null
+    else -> this
 }
 
 internal fun FirValueParameterSymbol.toArgumentSymbol(): ArgumentSymbol = ValueParameter(this)

@@ -20,7 +20,7 @@ import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
-import org.jetbrains.kotlin.mhp.models.valueOrProperty
+import org.jetbrains.kotlin.mhp.models.nonSynthetic
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
@@ -240,7 +240,6 @@ class MhpAnalysisVisitor(
                 val reference = value.reference ?: return@mapNotNullToSet null
                 val symbol = (argument as? ArgumentValue.Reference)
                     ?.symbol
-                    ?.valueOrProperty()
                     ?: return@mapNotNullToSet null
                 MHPAccess.current(symbol, accessType(reference))
             }

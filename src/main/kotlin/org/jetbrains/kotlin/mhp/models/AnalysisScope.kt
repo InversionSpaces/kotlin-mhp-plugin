@@ -32,9 +32,10 @@ class AnalysisScope private constructor(
         }
 
     fun resolve(symbol: ValueSymbol): ResolvedValue =
-        getLocal(symbol)
-            ?: parent?.resolve(symbol)
-            ?: ResolvedValue.Value(ArgumentValue.Reference(symbol))
+        resolveOrNull(symbol) ?: ResolvedValue.Value(ArgumentValue.Reference(symbol))
+
+    fun resolveOrNull(symbol: ValueSymbol): ResolvedValue? =
+        getLocal(symbol) ?: parent?.resolveOrNull(symbol)
 
     fun resolve(arguments: CallArgumentMapping): Map<ArgumentSymbol, ResolvedValue> =
         arguments.mapValues(::resolve)
