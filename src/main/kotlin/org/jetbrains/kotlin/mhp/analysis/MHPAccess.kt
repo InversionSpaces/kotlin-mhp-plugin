@@ -20,7 +20,7 @@ import org.jetbrains.kotlin.mhp.models.valueOrProperty
 data class MHPAccess(
     val symbol: ValueSymbol,
     val type: AccessType,
-    val scope: CoroutineScope,
+    val scope: CoroutineScope = CoroutineScope.Current,
     val context: CoroutineContext = CoroutineContext.Current,
 ) {
     fun isInScope(id: ScopeId): Boolean =
@@ -34,8 +34,6 @@ data class MHPAccess(
 
     fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
         if (context == CoroutineContext.Current) copy(context = target) else this
-
-    fun replaceContext(target: CoroutineContext): MHPAccess = copy(context = target)
 
     fun prependToken(
         token: Token,
@@ -78,7 +76,7 @@ data class MHPAccess(
 
     companion object {
         fun current(symbol: ValueSymbol, type: AccessType): MHPAccess =
-            MHPAccess(symbol, type, CoroutineScope.Current)
+            MHPAccess(symbol, type)
     }
 }
 
@@ -95,8 +93,6 @@ data class TrackedAccess(
     fun replaceCurrentScope(target: CoroutineScope): TrackedAccess = copy(access = access.replaceCurrentScope(target))
 
     fun replaceCurrentContext(target: CoroutineContext): TrackedAccess = copy(access = access.replaceCurrentContext(target))
-
-    fun replaceContext(target: CoroutineContext): TrackedAccess = copy(access = access.replaceContext(target))
 
     fun bindArguments(
         scope: AnalysisScope,
