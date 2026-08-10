@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
-import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
@@ -55,12 +55,12 @@ data class MHPState(
         return copy(acs = newAcs, par = newAcs, mhp = newMhp, origins = origins)
     }
 
-    fun scoped(scope: ScopeId): MHPState =
+    fun scoped(scope: CoroutineScope): MHPState =
         copy(
             acs = acs,
-            par = par.filterNotTo(mutableSetOf()) { it.access.isInScope(scope) },
+            par = par.filterNotTo(mutableSetOf()) { it.access.scope == scope },
             mhp = mhp,
-            origins = origins + Origin.Scope(scope.declaration),
+            origins = origins + scope.origin(),
         )
 
     fun contexted(context: CoroutineContext): MHPState =
@@ -130,6 +130,13 @@ data class MHPState(
             )
     }
 }
+
+private fun CoroutineScope.origin(): Set<Origin> =
+    (this as? CoroutineScope.Reference)
+        ?.symbol
+        ?.let { it as? FreshCoroutineScope }
+        ?.let { setOf(Origin.Scope(it.location)) }
+        ?: emptySet()
 
 private fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
     flatMapTo(mutableSetOf()) { left -> other.map { right -> left to right } }

@@ -15,7 +15,9 @@ import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CallSiteId
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.PropertyReference
+import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.models.valueOrProperty
@@ -102,7 +104,9 @@ class MhpAnalysisVisitor(
         val contextParameter = call.symbol.valueParameterSymbols.first().toArgumentSymbol()
         putIfAbsent(
             contextParameter,
-            AnalysisScope.ResolvedValue.Value(ArgumentValue.Context(CoroutineContext.Current)),
+            AnalysisScope.ResolvedValue.Value(
+                ArgumentValue.Reference(SyntheticValue.InheritedCoroutineContext),
+            ),
         )
     }
 
@@ -147,8 +151,6 @@ class MhpAnalysisVisitor(
                     is ArgumentValue.Unhandled,
                     -> accessValues(invoke.args, data)
 
-                    is ArgumentValue.Context -> error("Can't invoke coroutine context")
-                    is ArgumentValue.Scope -> error("Can't invoke coroutine scope")
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
                 }
         }
@@ -263,12 +265,17 @@ class MhpAnalysisVisitor(
         return MHPState.empty
     }
 
-    private fun CoroutineContext?.dynamicOrigin(): Set<Origin> =
-        if (this is CoroutineContext.Dynamic) setOf(Origin.Context(location)) else emptySet()
+    private fun CoroutineContext.dynamicOrigin(): Set<Origin> =
+        (this as? CoroutineContext.Reference)
+            ?.symbol
+            ?.let { it as? ExpressionValue }
+            ?.let { setOf(Origin.Context(it.location)) }
+            ?: emptySet()
 
     private fun Collection<AnalysisScope.ResolvedValue>.dynamicOrigins(): Set<Origin> =
-        mapNotNullToSet { (it.value as? ArgumentValue.Context)?.context }
-            .flatMapTo(mutableSetOf()) { it.dynamicOrigin() }
+        mapNotNullToSet { (it as? AnalysisScope.ResolvedValue.Value)?.value as? ArgumentValue.Reference }
+            .mapNotNullToSet { it.symbol as? ExpressionValue }
+            .mapTo(mutableSetOf()) { Origin.Context(it.location) }
 
     private fun oneLevelArguments(
         arguments: CallArgumentMapping,

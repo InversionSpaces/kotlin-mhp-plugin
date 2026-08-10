@@ -113,13 +113,13 @@ sealed class AccessTree(
     }
 
     class Scope private constructor(
-        val scope: ScopeId,
+        val scope: CoroutineScope,
         child: AccessTree,
     ) : Unary(child) {
         companion object {
             internal fun create(
                 child: AccessTree,
-                scope: ScopeId,
+                scope: CoroutineScope,
             ): AccessTree = child as? Empty ?: Scope(scope, child)
         }
     }
@@ -331,7 +331,7 @@ sealed class AccessTree(
 
         fun scope(
             child: AccessTree,
-            scope: ScopeId,
+            scope: CoroutineScope,
         ): AccessTree = Scope.create(child, scope)
 
         fun launch(

@@ -10,7 +10,7 @@ import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 
 class MhpFunctionInfoStorage(
@@ -46,8 +46,8 @@ class MhpFunctionInfoStorage(
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
-                val scope = ScopeId(Location.Special("<coroutine scope>"))
-                val arg = ArgumentValue.Scope(scope)
+                val scope = CoroutineScope.Reference(FreshCoroutineScope(Location.Special("<coroutine scope>")))
+                val arg = ArgumentValue.Reference(scope.symbol)
                 val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
                 AccessTree.scope(
                     child = block,
@@ -81,8 +81,8 @@ class MhpFunctionInfoStorage(
                 val blockParam = symbol.valueParameterSymbols.last()
                 val contextSymbol = contextParam.toArgumentSymbol()
                 val context = CoroutineContext.Reference(contextSymbol)
-                val scope = ScopeId(Location.Special("<with context>"))
-                val arg = ArgumentValue.Scope(scope)
+                val scope = CoroutineScope.Reference(FreshCoroutineScope(Location.Special("<with context>")))
+                val arg = ArgumentValue.Reference(scope.symbol)
                 val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
                 AccessTree.scope(
                     child =

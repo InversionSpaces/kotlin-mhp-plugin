@@ -8,11 +8,12 @@ import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Instantiation
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
-import org.jetbrains.kotlin.mhp.models.ScopeId
+import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.valueOrProperty
@@ -23,11 +24,6 @@ data class MHPAccess(
     val scope: CoroutineScope = CoroutineScope.Current,
     val context: CoroutineContext = CoroutineContext.Current,
 ) {
-    fun isInScope(id: ScopeId): Boolean =
-        when (scope) {
-            is CoroutineScope.Defined -> scope.id == id
-            else -> false
-        }
 
     fun replaceCurrentScope(target: CoroutineScope): MHPAccess =
         if (scope == CoroutineScope.Current) copy(scope = target) else this
@@ -57,14 +53,18 @@ data class MHPAccess(
         )
 
     fun substitute(scope: AnalysisScope): MHPAccess? {
-        val resolvedSymbol = when (val value = scope.resolve(symbol).value) {
-            is ArgumentValue.Reference -> value.symbol.valueOrProperty() ?: return null
-            is ArgumentValue.Irrelevant,
-            is ArgumentValue.Context,
-            is ArgumentValue.Scope,
-            is ArgumentValue.Unhandled,
-            -> return null
-            is ArgumentValue.Tree -> error("MHP access ${symbol.render()} resolved to a tree")
+        val resolvedSymbol = when (val resolved = scope.resolve(symbol)) {
+            is AnalysisScope.ResolvedValue.Value ->
+                when (val value = resolved.value) {
+                    is ArgumentValue.Reference -> value.symbol.valueOrProperty() ?: return null
+                    is ArgumentValue.Irrelevant,
+                    is ArgumentValue.Unhandled,
+                        -> return null
+
+                    is ArgumentValue.Tree -> error("MHP access ${symbol.render()} resolved to a tree")
+                }
+
+            is AnalysisScope.ResolvedValue.Tree -> error("MHP access ${symbol.render()} resolved to a tree")
         }
 
         return copy(
@@ -163,9 +163,11 @@ private fun ValueSymbol.transformInstantiation(
     rewrite: (Instantiation) -> Instantiation,
 ): ValueSymbol =
     when {
-        this !is PropertyReference -> this
-        root != null -> copy(root = root.transformInstantiation(appliesTo, rewrite))
-        symbol is FirLocalPropertySymbol && appliesTo(Origin.Local(symbol)) -> copy(instantiation = rewrite(instantiation))
+        this is PropertyReference && root != null -> copy(root = root.transformInstantiation(appliesTo, rewrite))
+        this is PropertyReference && symbol is FirLocalPropertySymbol && appliesTo(Origin.Local(symbol)) ->
+            copy(instantiation = rewrite(instantiation))
+        this is FreshCoroutineScope && appliesTo(Origin.Scope(location)) -> copy(instantiation = rewrite(instantiation))
+        this is ExpressionValue && appliesTo(Origin.Context(location)) -> copy(instantiation = rewrite(instantiation))
         else -> this
     }
 
@@ -173,10 +175,11 @@ private fun CoroutineScope.transformInstantiation(
     appliesTo: (Origin) -> Boolean,
     rewrite: (Instantiation) -> Instantiation,
 ): CoroutineScope =
-    when {
-        this !is CoroutineScope.Defined -> this
-        appliesTo(Origin.Scope(id.declaration)) -> copy(id = id.copy(instantiation = rewrite(id.instantiation)))
-        else -> this
+    when (this) {
+        is CoroutineScope.Reference -> copy(symbol = symbol.transformInstantiation(appliesTo, rewrite))
+        CoroutineScope.Current,
+        CoroutineScope.Unknown,
+        -> this
     }
 
 private fun CoroutineContext.transformInstantiation(
@@ -184,8 +187,6 @@ private fun CoroutineContext.transformInstantiation(
     rewrite: (Instantiation) -> Instantiation,
 ): CoroutineContext =
     when (this) {
-        is CoroutineContext.Dynamic ->
-            if (appliesTo(Origin.Context(location))) copy(instantiation = rewrite(instantiation)) else this
         is CoroutineContext.Reference -> copy(symbol = symbol.transformInstantiation(appliesTo, rewrite))
         CoroutineContext.Current,
         CoroutineContext.Unknown,

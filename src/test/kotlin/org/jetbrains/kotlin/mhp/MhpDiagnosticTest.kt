@@ -202,6 +202,16 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testNestedUnconfinedDispatchersRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/nestedUnconfinedDispatchersRace.kt")
+    }
+
+    @Test
+    fun testWithContextInheritsLaunchContextNoRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/withContextInheritsLaunchContextNoRace.kt")
+    }
+
+    @Test
     fun testThreadConfinedDifferentInstanceDispatchersRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedDifferentInstanceDispatchersRace.kt")
     }

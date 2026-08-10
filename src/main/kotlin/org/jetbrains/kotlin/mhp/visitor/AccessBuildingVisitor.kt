@@ -70,7 +70,7 @@ import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.ClassReference
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
@@ -318,9 +318,9 @@ class AccessBuildingVisitor(
 
         return if (functionCall.isDynamicCoroutineContext(context.session)) {
             val loc = functionCall.getSourceLocation()
-            val context = CoroutineContext.Dynamic(functionCall, loc)
+            val context = ExpressionValue(functionCall, loc)
 
-            VisitResult.expression(resultTree, ArgumentValue.Context(context))
+            VisitResult.expression(resultTree, ArgumentValue.Reference(context))
         } else {
             VisitResult.unhandled(resultTree)
         }
@@ -685,6 +685,7 @@ class AccessBuildingVisitor(
             allArguments
                 .mapNotNull { argument ->
                     val reference = argument.value as? ArgumentValue.Reference ?: return@mapNotNull null
+                    if (reference.symbol is ExpressionValue) return@mapNotNull null
                     argument.source?.let { reference.symbol to it }
                 }
                 .groupBy({ it.first }, { it.second })

@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.mhp.PropertyNames
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineContext.Reference
+import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
@@ -17,7 +18,6 @@ fun CoroutineContext.confinedContext(session: FirSession): CoroutineContext? =
 
 private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext? =
     when (this) {
-        is CoroutineContext.Dynamic -> ResolvedCoroutineContext(this, expression)
         is CoroutineContext.Reference -> symbol.resolveContext(session)
         CoroutineContext.Current,
         CoroutineContext.Unknown,
@@ -34,10 +34,11 @@ private data class ResolvedCoroutineContext(
 private fun ValueSymbol.resolveContext(
     session: FirSession,
 ): ResolvedCoroutineContext? =
-    PropertyChainResolver(
-        stoppingProperties = setOf(PropertyNames.mainDispatcher),
-        forwardingProperties = setOf(PropertyNames.immediateDispatcher),
-    ).resolve(this)?.toResolvedContext(session)
+    (this as? ExpressionValue)?.let { ResolvedCoroutineContext(Reference(it), it.expression) }
+        ?: PropertyChainResolver(
+            stoppingProperties = setOf(PropertyNames.mainDispatcher),
+            forwardingProperties = setOf(PropertyNames.immediateDispatcher),
+        ).resolve(this)?.toResolvedContext(session)
 
 private data class PropertyChainResult(
     val owner: FirPropertySymbol,

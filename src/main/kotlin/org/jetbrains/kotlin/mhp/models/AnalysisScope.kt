@@ -5,16 +5,16 @@ class AnalysisScope private constructor(
     private val parent: AnalysisScope?,
 ) {
     sealed interface ResolvedValue {
-        val value: ArgumentValue
         val isTree: Boolean get() = this is Tree
-        val reference: ArgumentValue.Reference? get() = value as? ArgumentValue.Reference
+        val reference: ArgumentValue.Reference?
+            get() = (this as? Value)?.value as? ArgumentValue.Reference
 
         data class Value(
-            override val value: ArgumentValue,
+            val value: ArgumentValue,
         ) : ResolvedValue
 
         data class Tree(
-            override val value: ArgumentValue.Tree,
+            val value: ArgumentValue.Tree,
             val definitionScope: AnalysisScope,
         ) : ResolvedValue
     }
@@ -23,12 +23,6 @@ class AnalysisScope private constructor(
         when (argument) {
             is ArgumentValue.Reference -> resolve(argument.symbol)
             is ArgumentValue.Tree -> ResolvedValue.Tree(argument, this)
-            is ArgumentValue.Scope -> ResolvedValue.Value(argument)
-            is ArgumentValue.Context -> {
-                val resolved = resolve(argument.context)
-                ResolvedValue.Value(ArgumentValue.Context(resolved))
-            }
-
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
                 -> ResolvedValue.Value(argument)
@@ -46,35 +40,39 @@ class AnalysisScope private constructor(
         bindings.values.any { it.isTree } || parent?.hasTreeBinding() == true
 
     fun resolve(scope: CoroutineScope): CoroutineScope = scope.mapReferenceOrSelf {
-        when (val value = resolve(it).value) {
-            is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
-            is ArgumentValue.Scope -> CoroutineScope.Defined(value.scope)
+        when (val resolved = resolve(it)) {
+            is ResolvedValue.Value ->
+                when (val value = resolved.value) {
+                    is ArgumentValue.Reference -> CoroutineScope.Reference(value.symbol)
+                    is ArgumentValue.Irrelevant,
+                    is ArgumentValue.Unhandled,
+                        -> CoroutineScope.Unknown
 
-            is ArgumentValue.Irrelevant,
-            is ArgumentValue.Unhandled,
-                -> CoroutineScope.Unknown
+                    is ArgumentValue.Tree -> error("Coroutine scope reference ${it.render()} resolved to a tree")
+                }
 
-            is ArgumentValue.Context ->
-                error("Coroutine scope reference ${it.render()} resolved to a context")
-
-            is ArgumentValue.Tree ->
-                error("Coroutine scope reference ${it.render()} resolved to a tree")
+            is ResolvedValue.Tree -> error("Coroutine scope reference ${it.render()} resolved to a tree")
         }
     }
 
     fun resolve(context: CoroutineContext): CoroutineContext = context.mapReferenceOrSelf {
-        when (val value = resolve(it).value) {
-            is ArgumentValue.Reference -> CoroutineContext.Reference(value.symbol)
-            is ArgumentValue.Context -> value.context
-            is ArgumentValue.Irrelevant,
-            is ArgumentValue.Unhandled,
-                -> CoroutineContext.Unknown
+        when (val resolved = resolve(it)) {
+            is ResolvedValue.Value ->
+                when (val value = resolved.value) {
+                    is ArgumentValue.Reference ->
+                        if (value.symbol == SyntheticValue.InheritedCoroutineContext) {
+                            CoroutineContext.Current
+                        } else {
+                            CoroutineContext.Reference(value.symbol)
+                        }
+                    is ArgumentValue.Irrelevant,
+                    is ArgumentValue.Unhandled,
+                        -> CoroutineContext.Unknown
 
-            is ArgumentValue.Scope ->
-                error("Coroutine context reference ${it.render()} resolved to a scope")
+                    is ArgumentValue.Tree -> error("Coroutine context reference ${it.render()} resolved to a tree")
+                }
 
-            is ArgumentValue.Tree ->
-                error("Coroutine context reference ${it.render()} resolved to a tree")
+            is ResolvedValue.Tree -> error("Coroutine context reference ${it.render()} resolved to a tree")
         }
     }
 
@@ -101,7 +99,11 @@ class AnalysisScope private constructor(
                 ResolvedValue.Value(ArgumentValue.Reference(PropertyReference(rootReference.symbol, symbol.symbol)))
             }
 
-            is ClassReference -> null
+            is SyntheticValue.FreshCoroutineScope,
+            SyntheticValue.InheritedCoroutineContext,
+            is ExpressionValue,
+            is ClassReference,
+                -> null
         }
 
     companion object {

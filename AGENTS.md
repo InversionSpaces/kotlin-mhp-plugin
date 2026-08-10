@@ -100,7 +100,7 @@ Central data model — a tree of coroutine access patterns:
 | `Seq` | Sequential composition | ordered list |
 | `Branch` | If/when branching | alternatives |
 | `Repeat` | Loop body | single |
-| `Scope(scopeId)` | coroutineScope boundary | single |
+| `Scope(scope)` | coroutineScope boundary | single |
 | `Launch(scope)` | Coroutine launch | single |
 | `Context(context)` | withContext boundary | single |
 
@@ -109,7 +109,7 @@ Key operations:
 - `substituteParameters(sub: Substitution)` — replaces parameter references with actual arguments (interprocedural inlining)
 - `pruneLocalVars()` — removes all local properties (used for function-level pruning in `MhpAccessTreeStorage`)
 - `pruneProperties(set)` — removes only properties in the given set (used for lambda-level pruning)
-- `prependScopeLocation(loc)` — prepends call-site location to scope IDs
+- Instantiation tokens distinguish fresh synthetic scopes and dynamic context expressions across calls and loop iterations
 
 Smart constructors in companion object auto-simplify (e.g., single-child Seq → the child, empty children filtered).
 
@@ -141,13 +141,20 @@ Represents what a function argument can be:
 | Variant | Meaning |
 |---------|---------|
 | `Reference(symbol: ValueSymbol)` | A variable/parameter/property reference |
-| `Scope(scope: ScopeId)` | A coroutine scope ID |
 | `Tree(tree, args)` | A lambda body with its parameter list |
 | `Irrelevant` | Literal values or untracked things |
 
 ### ValueSymbol (sealed interface)
 
-Wraps FIR symbols: `Value(FirValueParameterSymbol)`, `Receiver(FirReceiverParameterSymbol)`, `Property(FirPropertySymbol)`.
+Wraps FIR symbols and synthetic values: `Value(FirValueParameterSymbol)`, `Receiver(FirReceiverParameterSymbol)`, `Property(FirPropertySymbol)`, `FreshCoroutineScope`, `InheritedCoroutineContext`, and `ExpressionValue`.
+
+### Coroutine Scope and Context Values
+
+`coroutineScope` and `withContext` create `SyntheticValue.FreshCoroutineScope` values. Their allocation location and instantiation tokens distinguish repeated and inlined calls without a separate scope-ID type.
+
+`CoroutineScope` and `CoroutineContext` retain only the semantic states needed by MHP analysis: `Current`, `Reference`, and `Unknown`.
+
+During analysis, an omitted `launch` or `async` `context` argument is bound to `ArgumentValue.Reference(SyntheticValue.InheritedCoroutineContext)`. `AnalysisScope.resolve(CoroutineContext)` maps this value to `CoroutineContext.Current`, allowing an enclosing `withContext` or builder context to propagate to the launched body. An explicitly supplied context remains a regular reference or expression value.
 
 ### MhpAccessTreeStorage (FIR session component)
 
@@ -167,7 +174,7 @@ Rules: seq adds cross-products of next.acs × current.par; launch moves acs to p
 
 ### Substitution
 
-Maps formal parameters to actual arguments. Used during interprocedural analysis to inline callee trees. Handles value params, receiver params, coroutine scopes, and contexts.
+Maps formal parameters to actual arguments. Used during interprocedural analysis to inline callee trees. Handles value params, receiver params, coroutine scopes, explicit contexts, and inherited builder contexts.
 
 ### Key Constants (FunctionNames)
 
@@ -230,8 +237,8 @@ If the `.txt` doesn't exist, it's auto-created on first run. Review for correctn
 
 - **Sealed interfaces** for type hierarchies with no shared state: `CoroutineScope`, `ArgumentValue`, `ValueSymbol`
 - **Sealed classes** when subtypes share constructor params: `AccessTree(children)`, `Location`
-- **Data classes** for value types: `ScopeId`, `MHPAccess`
-- **Data objects** for stateless sealed subtypes: `AccessTreeState.Computing`, `AccessTreeResult.NotFound`
+- **Data classes** for value types: `FreshCoroutineScope`, `ExpressionValue`, `MHPAccess`
+- **Data objects** for stateless sealed subtypes: `InheritedCoroutineContext`, `AccessTreeState.Computing`, `AccessTreeResult.NotFound`
 - **Object declarations** for singletons: `FunctionNames`, `MhpDiagnostics`, `CoroutineScope.Current`
 - No enums — prefer sealed interfaces
 
@@ -245,7 +252,7 @@ requireNotNull(callee) { "Call has no resolved callee" }
 
 Use `error()` for impossible states in `when` branches:
 ```kotlin
-is ArgumentValue.Scope -> error("Can't substitute access to scope")
+is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
 ```
 
 Early returns with elvis: `val body = declaration.body ?: return`
