@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.mhp.visitor
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
-import org.jetbrains.kotlin.mhp.analysis.MHPContext
 import org.jetbrains.kotlin.mhp.analysis.MHPState
 import org.jetbrains.kotlin.mhp.analysis.Origin
 import org.jetbrains.kotlin.mhp.analysis.foldM
@@ -113,7 +112,7 @@ class MhpAnalysisVisitor(
     ): MHPState {
         val resolved = data.resolve(context.context)
         return visit(context.child, data)
-            .contexted(MHPContext.stableOrUnknown(resolved))
+            .contexted(CoroutineContext.stableOrUnknown(resolved))
             .withOrigins(resolved.dynamicOrigin())
     }
 
@@ -160,7 +159,7 @@ class MhpAnalysisVisitor(
     ): MHPState {
         val resolved = data.resolve(launch.context)
         return visit(launch.child, data)
-            .contexted(MHPContext.stableOrUnknown(resolved))
+            .contexted(CoroutineContext.stableOrUnknown(resolved))
             .launch(data.resolve(launch.scope))
             .withOrigins(resolved.dynamicOrigin())
     }

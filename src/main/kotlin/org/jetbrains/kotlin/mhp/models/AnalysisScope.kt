@@ -68,6 +68,7 @@ class AnalysisScope private constructor(
     fun resolve(context: CoroutineContext): CoroutineContext? =
         when (context) {
             CoroutineContext.Current -> context
+            CoroutineContext.Unknown -> null
             is CoroutineContext.Dynamic -> context
             is CoroutineContext.Reference ->
                 when (val value = resolve(context.symbol).value) {

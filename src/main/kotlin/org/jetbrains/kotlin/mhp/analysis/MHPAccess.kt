@@ -21,7 +21,7 @@ data class MHPAccess(
     val symbol: ValueSymbol,
     val type: AccessType,
     val scope: CoroutineScope,
-    val context: MHPContext = MHPContext.current,
+    val context: CoroutineContext = CoroutineContext.Current,
 ) {
     fun isInScope(id: ScopeId): Boolean =
         when (scope) {
@@ -32,10 +32,10 @@ data class MHPAccess(
     fun replaceCurrentScope(target: CoroutineScope): MHPAccess =
         if (scope == CoroutineScope.Current) copy(scope = target) else this
 
-    fun replaceCurrentContext(target: MHPContext): MHPAccess =
-        if (context == MHPContext.current) copy(context = target) else this
+    fun replaceCurrentContext(target: CoroutineContext): MHPAccess =
+        if (context == CoroutineContext.Current) copy(context = target) else this
 
-    fun replaceContext(target: MHPContext): MHPAccess = copy(context = target)
+    fun replaceContext(target: CoroutineContext): MHPAccess = copy(context = target)
 
     fun prependToken(
         token: Token,
@@ -72,7 +72,7 @@ data class MHPAccess(
         return copy(
             symbol = resolvedSymbol,
             scope = scope.resolve(this.scope),
-            context = context.mapOriginOrUnknown(scope::resolve),
+            context = context.mapOrUnknown(scope::resolve),
         )
     }
 
@@ -90,13 +90,13 @@ data class TrackedAccess(
     val symbol: ValueSymbol get() = access.symbol
     val type: AccessType get() = access.type
     val scope: CoroutineScope get() = access.scope
-    val context: MHPContext get() = access.context
+    val context: CoroutineContext get() = access.context
 
     fun replaceCurrentScope(target: CoroutineScope): TrackedAccess = copy(access = access.replaceCurrentScope(target))
 
-    fun replaceCurrentContext(target: MHPContext): TrackedAccess = copy(access = access.replaceCurrentContext(target))
+    fun replaceCurrentContext(target: CoroutineContext): TrackedAccess = copy(access = access.replaceCurrentContext(target))
 
-    fun replaceContext(target: MHPContext): TrackedAccess = copy(access = access.replaceContext(target))
+    fun replaceContext(target: CoroutineContext): TrackedAccess = copy(access = access.replaceContext(target))
 
     fun bindArguments(
         scope: AnalysisScope,
@@ -183,11 +183,6 @@ private fun CoroutineScope.transformInstantiation(
         else -> this
     }
 
-private fun MHPContext.transformInstantiation(
-    appliesTo: (Origin) -> Boolean,
-    rewrite: (Instantiation) -> Instantiation,
-): MHPContext = mapOriginOrUnknown { it.transformInstantiation(appliesTo, rewrite) }
-
 private fun CoroutineContext.transformInstantiation(
     appliesTo: (Origin) -> Boolean,
     rewrite: (Instantiation) -> Instantiation,
@@ -196,5 +191,7 @@ private fun CoroutineContext.transformInstantiation(
         is CoroutineContext.Dynamic ->
             if (appliesTo(Origin.Context(location))) copy(instantiation = rewrite(instantiation)) else this
         is CoroutineContext.Reference -> copy(symbol = symbol.transformInstantiation(appliesTo, rewrite))
-        CoroutineContext.Current -> this
+        CoroutineContext.Current,
+        CoroutineContext.Unknown,
+        -> this
     }

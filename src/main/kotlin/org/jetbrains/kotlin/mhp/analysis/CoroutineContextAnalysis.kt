@@ -11,25 +11,20 @@ import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
 
-fun MHPContext.confinedContext(session: FirSession): MHPContext? =
+fun CoroutineContext.confinedContext(session: FirSession): CoroutineContext? =
     resolveContext(session)?.takeIf { it.isConfined() }?.identity
 
-// TODO: Consider refactoring, a pretty hacky approach
-private fun MHPContext.resolveContext(session: FirSession): ResolvedCoroutineContext<MHPContext>? =
+private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext? =
     when (this) {
-        is MHPContext.Stable -> origin.resolveContext(session)
-        MHPContext.Unknown -> null
-    }
-
-private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext<MHPContext.Stable>? =
-    when (this) {
-        is CoroutineContext.Dynamic -> ResolvedCoroutineContext(MHPContext.stable(this), expression)
+        is CoroutineContext.Dynamic -> ResolvedCoroutineContext(this, expression)
         is CoroutineContext.Reference -> symbol.resolveContext(session)
-        CoroutineContext.Current -> null
+        CoroutineContext.Current,
+        CoroutineContext.Unknown,
+        -> null
     }
 
-private data class ResolvedCoroutineContext<out C : MHPContext>(
-    val identity: C,
+private data class ResolvedCoroutineContext(
+    val identity: CoroutineContext,
     val expression: FirExpression?,
 ) {
     fun isConfined(): Boolean = expression?.isConfinedCoroutineContext() ?: true
@@ -37,7 +32,7 @@ private data class ResolvedCoroutineContext<out C : MHPContext>(
 
 private fun ValueSymbol.resolveContext(
     session: FirSession,
-): ResolvedCoroutineContext<MHPContext.Stable>? =
+): ResolvedCoroutineContext? =
     PropertyChainResolver(
         stoppingProperties = setOf(PropertyNames.mainDispatcher),
         forwardingProperties = setOf(PropertyNames.immediateDispatcher),
@@ -51,9 +46,9 @@ private data class PropertyChainResult(
 
 private fun PropertyChainResult.toResolvedContext(
     session: FirSession,
-): ResolvedCoroutineContext<MHPContext.Stable>? {
+): ResolvedCoroutineContext? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identity = MHPContext.stableReference(reference ?: PropertyReference(null, owner))
+    val identity = CoroutineContext.stableReference(reference ?: PropertyReference(null, owner))
     return ResolvedCoroutineContext(identity, expression)
 }
 

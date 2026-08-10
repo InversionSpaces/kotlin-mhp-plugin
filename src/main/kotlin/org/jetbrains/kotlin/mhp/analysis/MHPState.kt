@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
@@ -62,7 +63,7 @@ data class MHPState(
             origins = origins + Origin.Scope(scope.declaration),
         )
 
-    fun contexted(context: MHPContext): MHPState =
+    fun contexted(context: CoroutineContext): MHPState =
         mapAccesses { it.replaceCurrentContext(context) }
 
     fun withInliningSources(

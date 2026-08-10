@@ -15,10 +15,26 @@ sealed interface CoroutineContext {
         val instantiation: Instantiation = Instantiation.root,
     ) : CoroutineContext
 
+    data object Unknown : CoroutineContext
+
     fun render(): String =
         when (this) {
             Current -> "<current context>"
             is Reference -> symbol.render()
             is Dynamic -> "<dynamic context $location>"
+            Unknown -> "<unknown context>"
         }
+
+    fun mapOrUnknown(transform: (CoroutineContext) -> CoroutineContext?): CoroutineContext =
+        when (this) {
+            Unknown -> Unknown
+            else -> transform(this) ?: Unknown
+        }
+
+    companion object {
+        fun stableReference(symbol: ValueSymbol): CoroutineContext = Reference(symbol)
+
+        fun stableOrUnknown(context: CoroutineContext?): CoroutineContext =
+            context ?: Unknown
+    }
 }
