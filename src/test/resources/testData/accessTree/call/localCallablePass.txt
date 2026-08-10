@@ -1,5 +1,5 @@
 (meta sources list
-  (call /withLocal (arguments (values (action <tree-argument#0>) (list list))))
+  (call /withLocal (arguments (values (list list) (action <tree-argument#0>))))
 )
 
 -- tree argument#0 --

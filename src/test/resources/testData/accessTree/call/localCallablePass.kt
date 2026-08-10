@@ -1,6 +1,6 @@
 fun withLocal(
+    list: MutableList<String>,
     action: ((MutableList<String>) -> Unit, MutableList<String>) -> Unit,
-    list: MutableList<String>
 ) {
     val local: (MutableList<String>) -> Unit by Delegates.notNull()
 
@@ -8,7 +8,7 @@ fun withLocal(
 }
 
 fun test(list: MutableList<String>) {
-    withLocal(action = { a, l ->
+    withLocal(list) { a, l ->
         a(l)
-    }, list)
+    }
 }
