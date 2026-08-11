@@ -2,16 +2,14 @@ package org.jetbrains.kotlin.mhp.visitor
 
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
 import org.jetbrains.kotlin.mhp.analysis.MHPState
-import org.jetbrains.kotlin.mhp.analysis.Origin
-import org.jetbrains.kotlin.mhp.analysis.crossProduct
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.Token
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 data class AnalysisState(
     val state: MHPState,
-    val origins: Set<Origin> = emptySet(),
+    val locals: Set<ValueSymbol> = emptySet(),
 ) {
     fun mapState(transform: MHPState.() -> MHPState): AnalysisState =
         copy(state = transform(state))
@@ -23,7 +21,7 @@ data class AnalysisState(
         combine(other, MHPState::branch)
 
     fun repeat(loop: Location): AnalysisState =
-        mapState { repeat(loop) { it in origins } }
+        mapState { repeat(loop) { it in locals } }
 
     fun launch(scope: CoroutineScope): AnalysisState =
         mapState { launch(scope) }
@@ -31,14 +29,14 @@ data class AnalysisState(
     fun scoped(scope: CoroutineScope): AnalysisState =
         mapState { scoped(scope) }
 
-    fun withOrigins(additional: Set<Origin>): AnalysisState =
-        copy(origins = origins + additional)
+    fun withLocals(additional: Set<ValueSymbol>): AnalysisState =
+        copy(locals = locals + additional)
 
     fun prependCallSite(location: Location): AnalysisState =
-        mapState { this.mapAccesses { it.prependToken(Token.CallSite(location)) { it: Origin -> it !is Origin.Local || it in origins } } }
+        mapState { this.mapAccesses { it.prependToken(Token.CallSite(location)) { it in locals } } }
 
     private fun combine(other: AnalysisState, op: (MHPState, MHPState) -> MHPState): AnalysisState =
-        copy(state = op(state, other.state), origins = origins + other.origins)
+        copy(state = op(state, other.state), locals = locals + other.locals)
 
     companion object {
         val empty: AnalysisState = AnalysisState(MHPState.empty)

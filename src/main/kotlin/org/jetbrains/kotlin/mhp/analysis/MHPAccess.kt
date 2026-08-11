@@ -1,21 +1,8 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.fir.symbols.impl.FirLocalPropertySymbol
-import org.jetbrains.kotlin.mhp.models.AccessType
-import org.jetbrains.kotlin.mhp.models.AnalysisScope
-import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
-import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
-import org.jetbrains.kotlin.mhp.models.CoroutineScope
-import org.jetbrains.kotlin.mhp.models.ExpressionValue
-import org.jetbrains.kotlin.mhp.models.Instantiation
-import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.PropertyReference
-import org.jetbrains.kotlin.mhp.models.ResolvedSource
+import org.jetbrains.kotlin.mhp.models.*
 import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
-import org.jetbrains.kotlin.mhp.models.Token
-import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.models.nonSynthetic
 
 data class MHPAccess(
     val symbol: ValueSymbol,
@@ -32,8 +19,8 @@ data class MHPAccess(
 
     fun prependToken(
         token: Token,
-        appliesTo: (Origin) -> Boolean,
-    ): MHPAccess = transformInstantiation(appliesTo) { it.prepend(token) }
+        isLocal: (ValueSymbol) -> Boolean,
+    ): MHPAccess = transformInstantiation(isLocal) { it.prepend(token) }
 
     fun renameIteration(
         loop: Location,
@@ -42,13 +29,13 @@ data class MHPAccess(
     ): MHPAccess = transformInstantiation({ true }) { it.renameIteration(loop, from, to) }
 
     private fun transformInstantiation(
-        appliesTo: (Origin) -> Boolean,
+        isLocal: (ValueSymbol) -> Boolean,
         rewrite: (Instantiation) -> Instantiation,
     ): MHPAccess =
         copy(
-            symbol = symbol.transformInstantiation(appliesTo, rewrite),
-            scope = scope.transformInstantiation(appliesTo, rewrite),
-            context = context.transformInstantiation(appliesTo, rewrite),
+            symbol = symbol.transformInstantiation(isLocal, rewrite),
+            scope = scope.transformInstantiation(isLocal, rewrite),
+            context = context.transformInstantiation(isLocal, rewrite),
         )
 
     fun substitute(scope: AnalysisScope): MHPAccess? {
@@ -80,7 +67,8 @@ data class TrackedAccess(
 
     fun replaceCurrentScope(target: CoroutineScope): TrackedAccess = copy(access = access.replaceCurrentScope(target))
 
-    fun replaceCurrentContext(target: CoroutineContext): TrackedAccess = copy(access = access.replaceCurrentContext(target))
+    fun replaceCurrentContext(target: CoroutineContext): TrackedAccess =
+        copy(access = access.replaceCurrentContext(target))
 
     fun bindArguments(
         scope: AnalysisScope,
@@ -109,8 +97,8 @@ data class TrackedAccess(
 
     fun prependToken(
         token: Token,
-        appliesTo: (Origin) -> Boolean,
-    ): TrackedAccess = copy(access = access.prependToken(token, appliesTo))
+        isLocal: (ValueSymbol) -> Boolean,
+    ): TrackedAccess = copy(access = access.prependToken(token, isLocal))
 
     fun renameIteration(
         loop: Location,
@@ -147,36 +135,41 @@ private val ValueSymbol.argumentSymbol: ArgumentSymbol?
     get() = rootSymbol as? ArgumentSymbol
 
 private fun ValueSymbol.transformInstantiation(
-    appliesTo: (Origin) -> Boolean,
+    isLocal: (ValueSymbol) -> Boolean,
     rewrite: (Instantiation) -> Instantiation,
 ): ValueSymbol =
     when {
-        this is PropertyReference && root != null -> copy(root = root.transformInstantiation(appliesTo, rewrite))
-        this is PropertyReference && symbol is FirLocalPropertySymbol && appliesTo(Origin.Local(symbol)) ->
+        this is PropertyReference && root != null ->
+            copy(root = root.transformInstantiation(isLocal, rewrite))
+
+        this is PropertyReference && symbol is FirLocalPropertySymbol &&
+            isLocal(this) ->
             copy(instantiation = rewrite(instantiation))
-        this is FreshCoroutineScope && appliesTo(Origin.Scope(location)) -> copy(instantiation = rewrite(instantiation))
-        this is ExpressionValue && appliesTo(Origin.Context(location)) -> copy(instantiation = rewrite(instantiation))
+
+        this is FreshCoroutineScope &&
+            isLocal(copy(instantiation = Instantiation.root)) ->
+            copy(instantiation = rewrite(instantiation))
+
+        this is ExpressionValue && isLocal(copy(instantiation = Instantiation.root)) ->
+            copy(instantiation = rewrite(instantiation))
+
         else -> this
     }
 
 private fun CoroutineScope.transformInstantiation(
-    appliesTo: (Origin) -> Boolean,
+    isLocal: (ValueSymbol) -> Boolean,
     rewrite: (Instantiation) -> Instantiation,
-): CoroutineScope =
-    when (this) {
-        is CoroutineScope.Reference -> copy(symbol = symbol.transformInstantiation(appliesTo, rewrite))
-        CoroutineScope.Current,
-        CoroutineScope.Unknown,
-        -> this
-    }
+): CoroutineScope = mapReferenceOrSelf {
+    CoroutineScope.Reference(
+        it.transformInstantiation(isLocal, rewrite)
+    )
+}
 
 private fun CoroutineContext.transformInstantiation(
-    appliesTo: (Origin) -> Boolean,
+    isLocal: (ValueSymbol) -> Boolean,
     rewrite: (Instantiation) -> Instantiation,
-): CoroutineContext =
-    when (this) {
-        is CoroutineContext.Reference -> copy(symbol = symbol.transformInstantiation(appliesTo, rewrite))
-        CoroutineContext.Current,
-        CoroutineContext.Unknown,
-        -> this
-    }
+): CoroutineContext = mapReferenceOrSelf {
+    CoroutineContext.Reference(
+        it.transformInstantiation(isLocal, rewrite)
+    )
+}

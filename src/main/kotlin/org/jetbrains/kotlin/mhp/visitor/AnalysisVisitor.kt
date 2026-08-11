@@ -3,24 +3,8 @@ package org.jetbrains.kotlin.mhp.visitor
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.MHPAccess
-import org.jetbrains.kotlin.mhp.analysis.Origin
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
-import org.jetbrains.kotlin.mhp.mapToSet
-import org.jetbrains.kotlin.mhp.models.AccessTree
-import org.jetbrains.kotlin.mhp.models.AccessType
-import org.jetbrains.kotlin.mhp.models.AnalysisScope
-import org.jetbrains.kotlin.mhp.models.ArgumentSymbol
-import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
-import org.jetbrains.kotlin.mhp.models.CallSiteId
-import org.jetbrains.kotlin.mhp.models.CoroutineContext
-import org.jetbrains.kotlin.mhp.models.CoroutineScope
-import org.jetbrains.kotlin.mhp.models.ExpressionValue
-import org.jetbrains.kotlin.mhp.models.PropertyReference
-import org.jetbrains.kotlin.mhp.models.SyntheticValue
-import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
-import org.jetbrains.kotlin.mhp.models.classSemantics
-import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
+import org.jetbrains.kotlin.mhp.models.*
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 import org.jetbrains.kotlin.mhp.visitor.AnalysisState.Companion.foldM
@@ -87,11 +71,12 @@ class AnalysisVisitor(
             arguments = oneLevelArguments(call.arguments, resolvedArguments),
         )
         val parameters = call.arguments.symbols
+
         return result
             .prependCallSite(call.location)
             .mapState { withoutRacesOn(parameters, context.session) }
             .mapState { bindArguments(substitutionScope, call.arguments) }
-            .withOrigins(resolvedArguments.values.dynamicOrigins())
+            .withLocals(resolvedArguments.values.localsFromDynamic())
     }
 
     private fun MutableMap<ArgumentSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
@@ -118,7 +103,6 @@ class AnalysisVisitor(
         val resolved = data.resolve(context.context)
         return visit(context.child, data)
             .mapState { contexted(resolved) }
-            .withOrigins(resolved.dynamicOrigin())
     }
 
     override fun visitInvoke(
@@ -137,11 +121,13 @@ class AnalysisVisitor(
                     visit(value.tree, resolved.definitionScope)
                 }
                 result.prependCallSite(invoke.location)
-                    .mapState { bindArguments(
-                        scope = AnalysisScope.resolved(oneLevelArguments(arguments, resolvedInvokeArguments)),
-                        arguments = arguments,
-                    ) }
-                    .withOrigins(resolvedInvokeArguments.values.dynamicOrigins())
+                    .mapState {
+                        bindArguments(
+                            scope = AnalysisScope.resolved(oneLevelArguments(arguments, resolvedInvokeArguments)),
+                            arguments = arguments,
+                        )
+                    }
+                    .withLocals(resolvedInvokeArguments.values.localsFromDynamic())
             }
 
             is AnalysisScope.ResolvedValue.Value ->
@@ -151,7 +137,7 @@ class AnalysisVisitor(
 
                     is ArgumentValue.Irrelevant,
                     is ArgumentValue.Unhandled,
-                    -> accessValues(invoke.args, data)
+                        -> accessValues(invoke.args, data)
 
                     is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
                 }
@@ -166,7 +152,6 @@ class AnalysisVisitor(
         return visit(launch.child, data)
             .mapState { contexted(resolvedContext) }
             .launch(resolvedScope)
-            .withOrigins(resolvedContext.dynamicOrigin())
     }
 
     override fun visitLocals(
@@ -177,11 +162,7 @@ class AnalysisVisitor(
         val resolvedLocals = locals.locals.mapNotNullToSet {
             data.resolve(it).reference?.symbol
         }
-        return child.withOrigins(
-            resolvedLocals
-                .filterIsInstance<PropertyReference>()
-                .mapToSet { Origin.Local(it.symbol) },
-        )
+        return child.withLocals(resolvedLocals)
     }
 
     override fun visitSources(
@@ -206,12 +187,8 @@ class AnalysisVisitor(
     override fun visitScope(
         scope: AccessTree.Scope,
         data: AnalysisScope,
-    ): AnalysisState {
-        val resolved = data.resolve(scope.scope)
-        return visit(scope.child, data)
-            .scoped(resolved)
-            .withOrigins(resolved.dynamicOrigin())
-    }
+    ): AnalysisState = visit(scope.child, data)
+        .scoped(data.resolve(scope.scope))
 
     override fun visitSeq(
         seq: AccessTree.Seq,
@@ -267,27 +244,12 @@ class AnalysisVisitor(
             key = "RECURSIVE_CALL_APPROXIMATED",
             detail = "${siteId.callee.callableId} at ${siteId.location}",
         )
+
         return AnalysisState.empty
     }
 
-    private fun CoroutineContext.dynamicOrigin(): Set<Origin> =
-        (this as? CoroutineContext.Reference)
-            ?.symbol
-            ?.let { it as? ExpressionValue }
-            ?.let { setOf(Origin.Context(it.location)) }
-            ?: emptySet()
-
-    fun CoroutineScope.dynamicOrigin(): Set<Origin> =
-        (this as? CoroutineScope.Reference)
-            ?.symbol
-            ?.let { it as? FreshCoroutineScope }
-            ?.let { setOf(Origin.Scope(it.location)) }
-            ?: emptySet()
-
-    private fun Collection<AnalysisScope.ResolvedValue>.dynamicOrigins(): Set<Origin> =
-        mapNotNullToSet { (it as? AnalysisScope.ResolvedValue.Value)?.value as? ArgumentValue.Reference }
-            .mapNotNullToSet { it.symbol as? ExpressionValue }
-            .mapToSet { Origin.Context(it.location) }
+    private fun Collection<AnalysisScope.ResolvedValue>.localsFromDynamic(): Set<ValueSymbol> =
+        mapNotNullToSet { it.reference?.symbol?.dynamic() }
 
     private fun oneLevelArguments(
         arguments: CallArgumentMapping,

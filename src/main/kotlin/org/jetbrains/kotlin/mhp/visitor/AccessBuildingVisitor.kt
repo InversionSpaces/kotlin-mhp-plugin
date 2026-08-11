@@ -277,7 +277,12 @@ class AccessBuildingVisitor(
     ): VisitResult {
         val callArgs = visitCallArguments(implicitInvokeCall)
         val child = callArgs.dispatchSymbol?.let {
-            AccessTree.invoke(it, callArgs.argValues, location = implicitInvokeCall.getSourceLocation(), argumentSources = callArgs.argumentSources)
+            AccessTree.invoke(
+                it,
+                callArgs.argValues,
+                location = implicitInvokeCall.getSourceLocation(),
+                argumentSources = callArgs.argumentSources,
+            )
         } ?: AccessTree.access(callArgs.argValues, AccessType.UNKNOWN)
         val rawSource = mhpRequireNotNull(implicitInvokeCall.source, "NO_SOURCE")
         val meta = AccessTree.sources(

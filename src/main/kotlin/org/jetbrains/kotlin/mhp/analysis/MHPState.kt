@@ -26,9 +26,9 @@ data class MHPState(
             mhp = mhp + other.mhp,
         )
 
-    fun repeat(loop: Location, appliesTo: (Origin) -> Boolean): MHPState {
+    fun repeat(loop: Location, isLocal: (ValueSymbol) -> Boolean): MHPState {
         val tagged = mapAccesses {
-            it.prependToken(Token.Iteration(loop, 0), appliesTo)
+            it.prependToken(Token.Iteration(loop, 0), isLocal)
         }
         val renamed = tagged.mapAccesses {
             it.renameIteration(loop, 0, 1)

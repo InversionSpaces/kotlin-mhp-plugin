@@ -122,6 +122,11 @@ internal fun ValueSymbol.nonSynthetic(): ValueSymbol? = when (this) {
     else -> this
 }
 
+internal fun ValueSymbol.dynamic(): ValueSymbol? = when (this) {
+    is ExpressionValue, is SyntheticValue.FreshCoroutineScope -> this
+    else -> null
+}
+
 internal fun FirValueParameterSymbol.toArgumentSymbol(): ArgumentSymbol = ValueParameter(this)
 
 internal fun FirReceiverParameterSymbol.toArgumentSymbol(): ArgumentSymbol = ReceiverParameter(this)
