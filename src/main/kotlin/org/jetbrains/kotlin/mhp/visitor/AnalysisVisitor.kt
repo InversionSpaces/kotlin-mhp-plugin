@@ -58,7 +58,7 @@ class AnalysisVisitor(
         }
         val hasTreeArguments = resolvedArguments.values.any { it.isTree }
         val result = if (hasTreeArguments) {
-            val callScope = data.enterCall(arguments = resolvedArguments.filterValues { it.isTree })
+            val callScope = data.enter(arguments = resolvedArguments.filterValues { it.isTree })
             visit(callee, callScope)
         } else {
             context.session.mhpStateStorage
@@ -67,7 +67,7 @@ class AnalysisVisitor(
                 }
         }
 
-        val substitutionScope = AnalysisScope.resolved(oneLevelArguments(call.arguments, resolvedArguments))
+        val substitutionScope = AnalysisScope.resolved(resolvedArguments)
         val parameters = call.arguments.symbols
 
         return result
@@ -113,7 +113,7 @@ class AnalysisVisitor(
                 val value = resolved.value
                 val arguments = invoke.bind(value)
                 val resolvedInvokeArguments = data.resolve(arguments)
-                val invokeScope = data.enterInvoke(resolved.definitionScope, arguments)
+                val invokeScope = resolved.definitionScope.enter(resolvedInvokeArguments)
                 val result = if (invokeScope.hasTreeBinding) {
                     visit(value.tree, invokeScope)
                 } else {
@@ -122,7 +122,7 @@ class AnalysisVisitor(
                 result
                     .prependCallSite(invoke.location)
                     .bindArguments(
-                        scope = AnalysisScope.resolved(oneLevelArguments(arguments, resolvedInvokeArguments)),
+                        scope = AnalysisScope.resolved(resolvedInvokeArguments),
                         arguments = arguments,
                     )
                     .instantiateDynamic()
@@ -145,11 +145,11 @@ class AnalysisVisitor(
         launch: AccessTree.Launch,
         data: AnalysisScope,
     ): AnalysisState {
-        val resolvedContext = data.resolve(launch.context)
-        val resolvedScope = data.resolve(launch.scope)
+        val context = data.resolve(launch.context)
+        val scope = data.resolve(launch.scope)
         return visit(launch.child, data)
-            .contexted(resolvedContext)
-            .launch(resolvedScope)
+            .contexted(context)
+            .launch(scope)
     }
 
     override fun visitLocals(
@@ -230,7 +230,8 @@ class AnalysisVisitor(
             .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
             .map { tree ->
                 val treeArguments = tree.value.bind(emptyList())
-                visit(tree.value.tree, scope.enterInvoke(tree.definitionScope, treeArguments))
+                val resolvedTreeArguments = scope.resolve(treeArguments)
+                visit(tree.value.tree, tree.definitionScope.enter(resolvedTreeArguments))
             }
 
         return (listOf(accessesState) + trees).fold(AnalysisState.empty, AnalysisState::seq)
@@ -244,13 +245,4 @@ class AnalysisVisitor(
 
         return AnalysisState.empty
     }
-
-    private fun oneLevelArguments(
-        arguments: CallArgumentMapping,
-        resolved: Map<ParameterSymbol, AnalysisScope.ResolvedValue>,
-    ): Map<ParameterSymbol, AnalysisScope.ResolvedValue> =
-        resolved.mapValues { (parameter, resolvedValue) ->
-            val value = arguments[parameter] ?: return@mapValues resolvedValue
-            if (value is ArgumentValue.Tree) resolvedValue else AnalysisScope.ResolvedValue.Value(value)
-        }
 }

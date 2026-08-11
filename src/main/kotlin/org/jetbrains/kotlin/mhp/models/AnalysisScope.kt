@@ -71,14 +71,8 @@ class AnalysisScope private constructor(
         ref.instance
     }
 
-    fun enterCall(arguments: Map<ParameterSymbol, ResolvedValue>): AnalysisScope =
+    fun enter(arguments: Map<ParameterSymbol, ResolvedValue>): AnalysisScope =
         AnalysisScope(bindings = arguments, parent = this)
-
-    fun enterInvoke(
-        definitionScope: AnalysisScope,
-        arguments: CallArgumentMapping,
-    ): AnalysisScope =
-        AnalysisScope(bindings = resolve(arguments), parent = definitionScope)
 
     private fun getLocal(symbol: ValueSymbol): ResolvedValue? =
         when (symbol) {
