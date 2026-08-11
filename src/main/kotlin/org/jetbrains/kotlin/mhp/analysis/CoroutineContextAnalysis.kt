@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineContext.Reference
 import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.PropertyReference
+import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.name.CallableId
 
@@ -18,7 +19,7 @@ fun CoroutineContext.confinedContext(session: FirSession): CoroutineContext? =
 
 private fun CoroutineContext.resolveContext(session: FirSession): ResolvedCoroutineContext? =
     when (this) {
-        is CoroutineContext.Reference -> symbol.resolveContext(session)
+        is Reference -> instance.resolveContext(session)
         CoroutineContext.Current,
         CoroutineContext.Unknown,
         -> null
@@ -31,14 +32,14 @@ private data class ResolvedCoroutineContext(
     fun isConfined(): Boolean = expression?.isConfinedCoroutineContext() ?: true
 }
 
-private fun ValueSymbol.resolveContext(
+private fun ValueInstance.resolveContext(
     session: FirSession,
 ): ResolvedCoroutineContext? =
-    (this as? ExpressionValue)?.let { ResolvedCoroutineContext(Reference(it), it.expression) }
+    (symbol as? ExpressionValue)?.let { ResolvedCoroutineContext(Reference(this), it.expression) }
         ?: PropertyChainResolver(
             stoppingProperties = setOf(PropertyNames.mainDispatcher),
             forwardingProperties = setOf(PropertyNames.immediateDispatcher),
-        ).resolve(this)?.toResolvedContext(session)
+        ).resolve(symbol)?.toResolvedContext(session, this)
 
 private data class PropertyChainResult(
     val owner: FirPropertySymbol,
@@ -48,9 +49,16 @@ private data class PropertyChainResult(
 
 private fun PropertyChainResult.toResolvedContext(
     session: FirSession,
+    instance: ValueInstance,
 ): ResolvedCoroutineContext? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identity = Reference(reference ?: PropertyReference(null, owner))
+    val identitySymbol = reference ?: PropertyReference(null, owner)
+    val identityInstance = if (identitySymbol == instance.symbol) {
+        instance
+    } else {
+        ValueInstance.fromSymbol(identitySymbol)
+    }
+    val identity = Reference(identityInstance)
     return ResolvedCoroutineContext(identity, expression)
 }
 

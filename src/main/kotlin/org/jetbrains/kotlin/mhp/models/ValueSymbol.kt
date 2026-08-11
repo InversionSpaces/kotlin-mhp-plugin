@@ -22,8 +22,7 @@ sealed interface ValueSymbol {
                 is ValueParameter -> symbol.name
                 is ReceiverParameter -> SpecialNames.THIS
                 is PropertyReference -> symbol.name
-                is SyntheticValue.FreshCoroutineScope -> SpecialNames.NO_NAME_PROVIDED
-                SyntheticValue.InheritedCoroutineContext -> SpecialNames.NO_NAME_PROVIDED
+                is SyntheticValue -> SpecialNames.NO_NAME_PROVIDED
                 is ExpressionValue -> SpecialNames.NO_NAME_PROVIDED
                 is ClassReference -> symbol.classId.shortClassName
                 is ClassThis -> SpecialNames.THIS
@@ -37,7 +36,7 @@ sealed interface ValueSymbol {
                 val propName = symbol.name.asString()
                 if (root != null) "${root.render()}.$propName" else propName
             }
-            is SyntheticValue.FreshCoroutineScope -> location.toString()
+            SyntheticValue.DefinedCoroutineScope -> "<defined scope>"
             SyntheticValue.InheritedCoroutineContext -> "<inherited context>"
             is ExpressionValue -> location.toString()
             is ClassReference -> symbol.classId.shortClassName.asString()
@@ -52,11 +51,10 @@ sealed interface ValueSymbol {
                 val propFqName = symbol.callableId?.asSingleFqName()?.asString() ?: "<anonymous>"
                 (root?.fqNames() ?: emptyList()) + propFqName
             }
-            is SyntheticValue.FreshCoroutineScope -> emptyList()
-            SyntheticValue.InheritedCoroutineContext -> emptyList()
             is ExpressionValue -> emptyList()
             is ClassReference -> listOf(symbol.classId.asSingleFqName().asString())
             is ClassThis -> emptyList()
+            is SyntheticValue -> emptyList()
         }
 
     fun classId(session: FirSession): ClassId? =
@@ -64,49 +62,39 @@ sealed interface ValueSymbol {
             is ValueParameter -> symbol.resolvedReturnType.fullyExpandedType(session).classId
             is ReceiverParameter -> symbol.resolvedType.fullyExpandedType(session).classId
             is PropertyReference -> symbol.resolvedReturnType.fullyExpandedType(session).classId
-            is SyntheticValue.FreshCoroutineScope -> null
-            SyntheticValue.InheritedCoroutineContext -> null
+            is SyntheticValue -> null
             is ExpressionValue -> null
             is ClassReference -> symbol.classId
             is ClassThis -> symbol.classId
         }
 }
 
-sealed interface ArgumentSymbol : ValueSymbol
+sealed interface ParameterSymbol : ValueSymbol
 
 data class ValueParameter(
     val symbol: FirValueParameterSymbol,
-) : ArgumentSymbol
+) : ParameterSymbol
 
 data class ReceiverParameter(
     val symbol: FirReceiverParameterSymbol,
-) : ArgumentSymbol
+) : ParameterSymbol
 
 data class PropertyReference(
     val root: ValueSymbol?,
     val symbol: FirPropertySymbol,
-    val instantiation: Instantiation = Instantiation.root,
 ) : ValueSymbol {
     override val rootSymbol: ValueSymbol get() = root?.rootSymbol ?: this
 }
 
 sealed interface SyntheticValue : ValueSymbol {
-    val instantiation: Instantiation
+    data object DefinedCoroutineScope : SyntheticValue
 
-    data class FreshCoroutineScope(
-        val location: Location,
-        override val instantiation: Instantiation = Instantiation.root,
-    ) : SyntheticValue
-
-    data object InheritedCoroutineContext : SyntheticValue {
-        override val instantiation: Instantiation = Instantiation.root
-    }
+    data object InheritedCoroutineContext : SyntheticValue
 }
 
 data class ExpressionValue(
     val expression: FirExpression,
     val location: Location,
-    val instantiation: Instantiation = Instantiation.root,
 ) : ValueSymbol
 
 data class ClassReference(
@@ -115,25 +103,33 @@ data class ClassReference(
 
 data class ClassThis(
     val symbol: FirClassLikeSymbol<*>,
-) : ArgumentSymbol
+) : ParameterSymbol
 
 internal fun ValueSymbol.nonSynthetic(): ValueSymbol? = when (this) {
     is SyntheticValue -> null
     else -> this
 }
 
-internal fun ValueSymbol.dynamic(): ValueSymbol? = when (this) {
-    is ExpressionValue, is SyntheticValue.FreshCoroutineScope -> this
-    else -> null
+internal inline fun ValueSymbol.findRoot(predicate: (ValueSymbol) -> Boolean): ValueSymbol? {
+    var current = this
+    while (!predicate(current)) {
+        if (current is PropertyReference && current.root != null) {
+            current = current.root
+        } else {
+            return null
+        }
+    }
+
+    return current
 }
 
-internal fun FirValueParameterSymbol.toArgumentSymbol(): ArgumentSymbol = ValueParameter(this)
+internal fun FirValueParameterSymbol.toArgumentSymbol(): ParameterSymbol = ValueParameter(this)
 
-internal fun FirReceiverParameterSymbol.toArgumentSymbol(): ArgumentSymbol = ReceiverParameter(this)
+internal fun FirReceiverParameterSymbol.toArgumentSymbol(): ParameterSymbol = ReceiverParameter(this)
 
-internal fun FirClassLikeSymbol<*>.toArgumentSymbol(): ArgumentSymbol = ClassThis(this)
+internal fun FirClassLikeSymbol<*>.toArgumentSymbol(): ParameterSymbol = ClassThis(this)
 
-internal fun FirThisOwnerSymbol<*>?.toArgumentSymbol(): ArgumentSymbol? =
+internal fun FirThisOwnerSymbol<*>?.toArgumentSymbol(): ParameterSymbol? =
     when (this) {
         is FirReceiverParameterSymbol -> toArgumentSymbol()
         is FirClassLikeSymbol<*> -> toArgumentSymbol()

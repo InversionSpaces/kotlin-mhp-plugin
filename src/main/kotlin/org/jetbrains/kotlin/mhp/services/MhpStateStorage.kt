@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.MhpAnalysisException
-import org.jetbrains.kotlin.mhp.visitor.AnalysisState
+import org.jetbrains.kotlin.mhp.analysis.AnalysisState
 
 class MhpStateStorage(
     session: FirSession,

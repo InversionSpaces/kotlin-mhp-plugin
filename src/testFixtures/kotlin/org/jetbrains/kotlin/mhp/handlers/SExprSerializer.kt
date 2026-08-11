@@ -11,16 +11,12 @@ import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ReceiverParameter
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
-import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
 import org.jetbrains.kotlin.mhp.models.ValueParameter
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
 class SExprSerializer(
     private val treeArgumentNumber: (ArgumentValue.Tree) -> Int,
 ) : AccessTree.Visitor<Int, String>() {
-    private val scopeNames: MutableMap<FreshCoroutineScope, String> = mutableMapOf()
-    private var scopeCounter: Int = 0
-
     fun serialize(tree: AccessTree): String = visit(tree, 0)
 
     override fun visitEmpty(data: Int): String = "${prefix(data)}(empty)"
@@ -91,7 +87,7 @@ class SExprSerializer(
     override fun visitScope(
         scope: AccessTree.Scope,
         data: Int,
-    ): String = serializeWrapping(scope, "scope ${serializeScope(scope.scope)}", data)
+    ): String = serializeWrapping(scope, "scope", data)
 
     override fun visitSeq(
         seq: AccessTree.Seq,
@@ -144,8 +140,6 @@ class SExprSerializer(
         return if (entries.isEmpty()) "(arguments)" else "(arguments ${entries.joinToString(" ")})"
     }
 
-    private fun scopeName(scope: FreshCoroutineScope): String = scopeNames.getOrPut(scope) { "scope-${scopeCounter++}" }
-
     private fun serializeValueSymbol(symbol: ValueSymbol): String =
         when (symbol) {
             is ValueParameter -> symbol.symbol.name.asString()
@@ -154,7 +148,7 @@ class SExprSerializer(
                 val root = symbol.root?.let { serializeValueSymbol(it) + "." } ?: ""
                 root + symbol.symbol.name.asString()
             }
-            is FreshCoroutineScope -> scopeName(symbol)
+            SyntheticValue.DefinedCoroutineScope -> "<defined scope>"
             SyntheticValue.InheritedCoroutineContext -> "<inherited context>"
             is ExpressionValue -> "dynamic:${symbol.location}"
             is ClassReference ->
@@ -167,20 +161,20 @@ class SExprSerializer(
         when (scope) {
             is CoroutineScope.Current -> "current"
             is CoroutineScope.Reference ->
-                if (scope.symbol is FreshCoroutineScope) serializeValueSymbol(scope.symbol) else "param:${serializeValueSymbol(scope.symbol)}"
+                "param:${serializeValueSymbol(scope.instance.symbol)}"
             is CoroutineScope.Unknown -> "unknown-scope"
         }
 
     private fun serializeContext(context: CoroutineContext): String =
         when (context) {
             is CoroutineContext.Current -> "current-context"
-            is CoroutineContext.Reference -> serializeValueSymbol(context.symbol)
+            is CoroutineContext.Reference -> serializeValueSymbol(context.instance.symbol)
             is CoroutineContext.Unknown -> "unknown-context"
         }
 
     private fun serializeArgument(argument: ArgumentValue): String =
         when (argument) {
-            is ArgumentValue.Reference -> serializeValueSymbol(argument.symbol)
+            is ArgumentValue.Value -> serializeValueSymbol(argument.symbol)
             is ArgumentValue.Tree -> "<tree-argument#${treeArgumentNumber(argument)}>"
             is ArgumentValue.Irrelevant -> "*"
             is ArgumentValue.Unhandled -> "?"

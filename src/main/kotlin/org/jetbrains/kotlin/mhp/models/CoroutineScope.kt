@@ -1,11 +1,15 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.mhp.models.CoroutineScope.Reference
+
 sealed interface CoroutineScope {
     object Current : CoroutineScope
 
     data class Reference(
-        val symbol: ValueSymbol,
-    ) : CoroutineScope
+        val instance: ValueInstance,
+    ) : CoroutineScope {
+        val symbol: ValueSymbol get() = instance.symbol
+    }
 
     object Unknown : CoroutineScope
 
@@ -15,10 +19,10 @@ sealed interface CoroutineScope {
             is Reference -> "param (${symbol.render()})"
             is Unknown -> "<unknown scope>"
         }
-
-    fun mapReferenceOrSelf(f: (ValueSymbol) -> CoroutineScope): CoroutineScope =
-        when (this) {
-            is Reference -> f(symbol)
-            else -> this
-        }
 }
+
+inline fun CoroutineScope.mapInstance(f: (ValueInstance) -> ValueInstance): CoroutineScope =
+    when (this) {
+        is Reference -> copy(instance = f(instance))
+        else -> this
+    }

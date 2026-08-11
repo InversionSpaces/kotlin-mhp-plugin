@@ -3,13 +3,17 @@ package org.jetbrains.kotlin.mhp.models
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 
 sealed interface ArgumentValue {
-    class Reference(
-        val symbol: ValueSymbol,
-    ) : ArgumentValue
+    class Value(
+        val instance: ValueInstance,
+    ) : ArgumentValue {
+        val symbol: ValueSymbol get() = instance.symbol
+
+        constructor(symbol: ValueSymbol) : this(ValueInstance.fromSymbol(symbol))
+    }
 
     class Tree(
         val tree: AccessTree,
-        val parameters: List<ArgumentSymbol>,
+        val parameters: List<ParameterSymbol>,
     ) : ArgumentValue {
         fun bind(
             arguments: List<ArgumentValue>,
@@ -40,20 +44,14 @@ sealed interface ArgumentValue {
 
     fun render(): String =
         when (this) {
-            is Reference -> symbol.render()
+            is Value -> symbol.render()
             is Tree -> tree.render()
             Irrelevant -> "(*)"
             Unhandled -> "(?)"
         }
 
-    fun referenceOrError(): ValueSymbol? = when (this) {
-        is Reference -> symbol
-        is Irrelevant, is Unhandled -> null
-        is Tree -> error("Unexpected $this, expected reference")
-    }
-
     companion object {
         fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
-            symbol.toArgumentSymbol()?.let { Reference(it) }
+            symbol.toArgumentSymbol()?.let { Value(it) }
     }
 }

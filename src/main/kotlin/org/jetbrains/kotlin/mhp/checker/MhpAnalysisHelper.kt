@@ -99,7 +99,7 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = analysisState.state.mhp
+        val racePairs = analysisState.mhp
             .filter { it.isRace(context.session) }
 
         if (file != null) {

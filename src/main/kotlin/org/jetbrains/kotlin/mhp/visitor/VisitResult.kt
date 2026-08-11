@@ -40,6 +40,6 @@ sealed interface VisitResult {
         fun unhandled(tree: AccessTree): ExpressionResult = ExpressionResult(tree, ArgumentValue.Unhandled)
 
         fun reference(symbol: ValueSymbol): ExpressionResult =
-            ExpressionResult(AccessTree.Empty, ArgumentValue.Reference(symbol))
+            ExpressionResult(AccessTree.Empty, ArgumentValue.Value(symbol))
     }
 }

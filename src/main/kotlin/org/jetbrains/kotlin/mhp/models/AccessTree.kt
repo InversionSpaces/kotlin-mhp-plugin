@@ -18,11 +18,6 @@ sealed class AccessTree(
         val argumentSources: List<ResolvedSource?>,
         val location: Location,
     ) : AccessTree(emptyList()) {
-        internal fun mapArgs(transform: (ArgumentValue) -> ArgumentValue): Invoke {
-            val mappedArgs = args.mapOrSelf(transform)
-            return if (mappedArgs === args) this else Invoke(symbol, mappedArgs, argumentSources, location)
-        }
-
         internal fun bind(tree: ArgumentValue.Tree): CallArgumentMapping =
             tree.bind(args, argumentSources)
 
@@ -77,7 +72,7 @@ sealed class AccessTree(
                 type: AccessType,
             ): AccessTree {
                 val tracked = vars.filter {
-                    it is ArgumentValue.Reference || it is ArgumentValue.Tree
+                    it is ArgumentValue.Value || it is ArgumentValue.Tree
                 }
                 return if (tracked.isEmpty()) Empty else Access(tracked, type)
             }
@@ -113,14 +108,10 @@ sealed class AccessTree(
     }
 
     class Scope private constructor(
-        val scope: CoroutineScope,
         child: AccessTree,
     ) : Unary(child) {
         companion object {
-            internal fun create(
-                child: AccessTree,
-                scope: CoroutineScope,
-            ): AccessTree = child as? Empty ?: Scope(scope, child)
+            internal fun create(child: AccessTree): AccessTree = child as? Empty ?: Scope(child)
         }
     }
 
@@ -228,7 +219,7 @@ sealed class AccessTree(
             is Seq -> seq(newChildren)
             is Branch -> branch(newChildren)
             is Repeat -> repeat(newChildren.single(), location)
-            is Scope -> scope(newChildren.single(), scope)
+            is Scope -> scope(newChildren.single())
             is Launch -> launch(newChildren.single(), scope, context)
             is Context -> context(newChildren.single(), context)
             is Meta.Sources -> sources(newChildren.single(), sources, defaultSource)
@@ -260,7 +251,7 @@ sealed class AccessTree(
                 is Branch -> "branch"
                 is Launch -> "launch on ${node.scope.render()} in ${node.context.render()}"
                 is Repeat -> "repeat"
-                is Scope -> "scope ${node.scope.render()}"
+                is Scope -> "scope"
                 is Seq -> "seq"
                 is Context -> "context ${node.context.render()}"
                 is Meta.Sources -> {
@@ -329,10 +320,7 @@ sealed class AccessTree(
 
         fun seq(children: List<AccessTree>): AccessTree = Seq.create(children)
 
-        fun scope(
-            child: AccessTree,
-            scope: CoroutineScope,
-        ): AccessTree = Scope.create(child, scope)
+        fun scope(child: AccessTree): AccessTree = Scope.create(child)
 
         fun launch(
             child: AccessTree,
@@ -470,12 +458,4 @@ private fun wrapOnlyMultiple(
             it.size == 1 -> it.single()
             else -> wrap(it)
         }
-    }
-
-private fun wrapNonEmpty(
-    children: List<AccessTree>,
-    wrap: (List<AccessTree>) -> AccessTree,
-): AccessTree =
-    filterChildren(children).let {
-        if (it.isEmpty()) AccessTree.Empty else wrap(it)
     }

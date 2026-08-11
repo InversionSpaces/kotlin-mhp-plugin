@@ -1,31 +1,31 @@
 package org.jetbrains.kotlin.mhp.models
 
 class CallArgumentMapping private constructor(
-    private val arguments: Map<ArgumentSymbol, Binding>,
+    private val arguments: Map<ParameterSymbol, Binding>,
 ) {
     private data class Binding(
         val value: ArgumentValue,
         val source: ResolvedSource?,
     )
 
-    operator fun get(symbol: ArgumentSymbol): ArgumentValue? = arguments[symbol]?.value
+    operator fun get(symbol: ParameterSymbol): ArgumentValue? = arguments[symbol]?.value
 
-    operator fun contains(symbol: ArgumentSymbol): Boolean = symbol in arguments
+    operator fun contains(symbol: ParameterSymbol): Boolean = symbol in arguments
 
-    fun sourceOf(symbol: ArgumentSymbol): ResolvedSource? = arguments[symbol]?.source
+    fun sourceOf(symbol: ParameterSymbol): ResolvedSource? = arguments[symbol]?.source
 
-    fun <R> mapValues(transform: (ArgumentValue) -> R): Map<ArgumentSymbol, R> =
+    fun <R> mapValues(transform: (ArgumentValue) -> R): Map<ParameterSymbol, R> =
         arguments.mapValues { (_, binding) -> transform(binding.value) }
 
-    fun entries(): Sequence<Pair<ArgumentSymbol, ArgumentValue>> =
+    fun entries(): Sequence<Pair<ParameterSymbol, ArgumentValue>> =
         arguments.asSequence().map { (symbol, binding) -> symbol to binding.value }
 
     fun values(): List<ArgumentValue> = arguments.values.map { it.value }
 
-    val symbols: Set<ArgumentSymbol> get() = arguments.keys
+    val symbols: Set<ParameterSymbol> get() = arguments.keys
 
     fun render(): String {
-        fun renderEntries(include: (ArgumentSymbol) -> Boolean): String =
+        fun renderEntries(include: (ParameterSymbol) -> Boolean): String =
             entries()
                 .filter { (symbol) -> include(symbol) }
                 .joinToString(", ") { (symbol, value) ->
@@ -40,10 +40,10 @@ class CallArgumentMapping private constructor(
     }
 
     class Builder {
-        private val bindings = mutableMapOf<ArgumentSymbol, Binding>()
+        private val bindings = mutableMapOf<ParameterSymbol, Binding>()
 
         fun put(
-            symbol: ArgumentSymbol,
+            symbol: ParameterSymbol,
             value: ArgumentValue,
             source: ResolvedSource? = null,
         ) {

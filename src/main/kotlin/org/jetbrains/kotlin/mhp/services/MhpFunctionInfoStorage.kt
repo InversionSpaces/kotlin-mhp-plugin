@@ -10,7 +10,8 @@ import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.SyntheticValue.FreshCoroutineScope
+import org.jetbrains.kotlin.mhp.models.SyntheticValue
+import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 
 class MhpFunctionInfoStorage(
@@ -46,13 +47,10 @@ class MhpFunctionInfoStorage(
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
-                val scope = CoroutineScope.Reference(FreshCoroutineScope(Location.Special("<coroutine scope>")))
-                val arg = ArgumentValue.Reference(scope.symbol)
+                val scopeSymbol = SyntheticValue.DefinedCoroutineScope
+                val arg = ArgumentValue.Value(scopeSymbol)
                 val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
-                AccessTree.scope(
-                    child = block,
-                    scope = scope,
-                )
+                AccessTree.scope(child = block)
             }
 
             FunctionNames.launch,
@@ -65,9 +63,9 @@ class MhpFunctionInfoStorage(
                 val blockParam = symbol.valueParameterSymbols.last()
                 val contextParam = symbol.valueParameterSymbols.first()
                 val scopeSymbol = receiverSymbol.toArgumentSymbol()
-                val scope = CoroutineScope.Reference(scopeSymbol)
-                val context = CoroutineContext.Reference(contextParam.toArgumentSymbol())
-                val arg = ArgumentValue.Reference(scopeSymbol)
+                val scope = CoroutineScope.Reference(ValueInstance.fromSymbol(scopeSymbol))
+                val context = CoroutineContext.Reference(ValueInstance.fromSymbol(contextParam.toArgumentSymbol()))
+                val arg = ArgumentValue.Value(scopeSymbol)
                 val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
                 AccessTree.launch(
                     child = block,
@@ -80,9 +78,9 @@ class MhpFunctionInfoStorage(
                 val contextParam = symbol.valueParameterSymbols.first()
                 val blockParam = symbol.valueParameterSymbols.last()
                 val contextSymbol = contextParam.toArgumentSymbol()
-                val context = CoroutineContext.Reference(contextSymbol)
-                val scope = CoroutineScope.Reference(FreshCoroutineScope(Location.Special("<with context>")))
-                val arg = ArgumentValue.Reference(scope.symbol)
+                val context = CoroutineContext.Reference(ValueInstance.fromSymbol(contextSymbol))
+                val scopeSymbol = SyntheticValue.DefinedCoroutineScope
+                val arg = ArgumentValue.Value(scopeSymbol)
                 val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
                 AccessTree.scope(
                     child =
@@ -90,7 +88,6 @@ class MhpFunctionInfoStorage(
                             child = block,
                             context = context,
                         ),
-                    scope = scope,
                 )
             }
 
@@ -99,7 +96,7 @@ class MhpFunctionInfoStorage(
                 val receiverSymbol = symbol.receiverParameterSymbol
                 requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
-                val receiverRef = ArgumentValue.Reference(receiverSymbol.toArgumentSymbol())
+                val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
                 AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
             }
 
@@ -108,7 +105,7 @@ class MhpFunctionInfoStorage(
                 val receiverSymbol = symbol.receiverParameterSymbol
                 requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
-                val receiverRef = ArgumentValue.Reference(receiverSymbol.toArgumentSymbol())
+                val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
                 AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
             }
 
@@ -118,7 +115,7 @@ class MhpFunctionInfoStorage(
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverSymbol = symbol.receiverParameterSymbol
                 if (receiverSymbol != null) {
-                    val receiverRef = ArgumentValue.Reference(receiverSymbol.toArgumentSymbol())
+                    val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
                     AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
                 } else {
                     AccessTree.invoke(blockParam.toArgumentSymbol(), args = emptyList(), location = location)
@@ -130,7 +127,7 @@ class MhpFunctionInfoStorage(
                 val receiverSymbol = symbol.receiverParameterSymbol
                 requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
-                val receiverRef = ArgumentValue.Reference(receiverSymbol.toArgumentSymbol())
+                val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
                 AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
             }
 
@@ -138,7 +135,7 @@ class MhpFunctionInfoStorage(
             FunctionNames.with -> {
                 val receiverParam = symbol.valueParameterSymbols.first()
                 val blockParam = symbol.valueParameterSymbols.last()
-                val receiverRef = ArgumentValue.Reference(receiverParam.toArgumentSymbol())
+                val receiverRef = ArgumentValue.Value(receiverParam.toArgumentSymbol())
                 AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
             }
 

@@ -325,7 +325,7 @@ class AccessBuildingVisitor(
             val loc = functionCall.getSourceLocation()
             val context = ExpressionValue(functionCall, loc)
 
-            VisitResult.expression(resultTree, ArgumentValue.Reference(context))
+            VisitResult.expression(resultTree, ArgumentValue.Value(context))
         } else {
             VisitResult.unhandled(resultTree)
         }
@@ -385,9 +385,9 @@ class AccessBuildingVisitor(
                     when (value) {
                         is ArgumentValue.Unhandled -> value
 
-                        is ArgumentValue.Reference -> {
+                        is ArgumentValue.Value -> {
                             val prop = PropertyReference(value.symbol, symbol)
-                            ArgumentValue.Reference(prop)
+                            ArgumentValue.Value(prop)
                         }
 
                         else -> logUnhandled(
@@ -420,7 +420,7 @@ class AccessBuildingVisitor(
         val value = if (classSymbol == null) {
             logUnhandled("UNHANDLED_ARGUMENT_VALUE", "resolved qualifier", resolvedQualifier.render())
         } else {
-            ArgumentValue.Reference(ClassReference(classSymbol))
+            ArgumentValue.Value(ClassReference(classSymbol))
         }
 
         return VisitResult.expression(value)
@@ -560,7 +560,7 @@ class AccessBuildingVisitor(
             if (callableReferenceAccess.explicitReceiver == null) {
                 val classTag = calleeSymbol.containingClassLookupTag()
                 val classSymbol = classTag?.toClassLikeSymbol(context.session)
-                classSymbol?.let { ArgumentValue.Reference(it.toArgumentSymbol()) }
+                classSymbol?.let { ArgumentValue.Value(it.toArgumentSymbol()) }
             } else {
                 null
             }
@@ -678,7 +678,7 @@ class AccessBuildingVisitor(
         val extensionValue: ArgumentValue? get() = extension?.value
 
         val dispatchSymbol: ValueSymbol?
-            get() = (dispatch?.value as? ArgumentValue.Reference)?.symbol
+            get() = (dispatch?.value as? ArgumentValue.Value)?.symbol
 
         val dispatchValue: ArgumentValue? get() = dispatch?.value
 
@@ -689,9 +689,9 @@ class AccessBuildingVisitor(
         val unambiguousSources: Map<ValueSymbol, ResolvedSource> =
             allArguments
                 .mapNotNull { argument ->
-                    val reference = argument.value as? ArgumentValue.Reference ?: return@mapNotNull null
-                    if (reference.symbol is ExpressionValue) return@mapNotNull null
-                    argument.source?.let { reference.symbol to it }
+                    val value = argument.value as? ArgumentValue.Value ?: return@mapNotNull null
+                    if (value.symbol is ExpressionValue) return@mapNotNull null
+                    argument.source?.let { value.symbol to it }
                 }
                 .groupBy({ it.first }, { it.second })
                 .mapNotNull { (symbol, sources) ->
@@ -729,11 +729,11 @@ class AccessBuildingVisitor(
         element: FirElement,
         type: AccessType,
     ): AccessTree {
-        val reference = this as? ArgumentValue.Reference ?: return AccessTree.Empty
+        val value = this as? ArgumentValue.Value ?: return AccessTree.Empty
         val elementSource = mhpRequireNotNull(element.source, "NO_SOURCE")
         val source = ResolvedSource(elementSource, currentFile)
-        val sources = mapOf(reference.symbol to source)
-        val access = AccessTree.access(listOf(reference), type)
+        val sources = mapOf(value.symbol to source)
+        val access = AccessTree.access(listOf(value), type)
         return AccessTree.sources(access, sources, source)
     }
 

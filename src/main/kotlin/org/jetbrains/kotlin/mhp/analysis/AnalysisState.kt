@@ -7,28 +7,28 @@ import org.jetbrains.kotlin.mhp.mapToSet
 import org.jetbrains.kotlin.mhp.models.*
 import kotlin.collections.plus
 
-data class MHPState(
+data class AnalysisState(
     val acs: Set<TrackedAccess>,
     val par: Set<TrackedAccess>,
     val mhp: Set<Pair<TrackedAccess, TrackedAccess>>,
 ) {
-    fun seq(next: MHPState): MHPState =
+    fun seq(next: AnalysisState): AnalysisState =
         copy(
             acs = acs + next.acs,
             par = par + next.par,
             mhp = mhp + next.mhp + next.acs.crossProduct(par),
         )
 
-    fun branch(other: MHPState): MHPState =
+    fun branch(other: AnalysisState): AnalysisState =
         copy(
             acs = acs + other.acs,
             par = par + other.par,
             mhp = mhp + other.mhp,
         )
 
-    fun repeat(loop: Location, isLocal: (ValueSymbol) -> Boolean): MHPState {
+    fun repeat(loop: Location): AnalysisState {
         val tagged = mapAccesses {
-            it.prependToken(Token.Iteration(loop, 0), isLocal)
+            it.prependToken(Token.Iteration(loop, 0))
         }
         val renamed = tagged.mapAccesses {
             it.renameIteration(loop, 0, 1)
@@ -37,7 +37,7 @@ data class MHPState(
         return tagged.seq(renamed)
     }
 
-    fun launch(scope: CoroutineScope): MHPState {
+    fun launch(scope: CoroutineScope): AnalysisState {
         val newAcs = acs.mapToSet { it.replaceCurrentScope(scope) }
         val newMhp = mhp.mapToSet { (left, right) ->
             left.replaceCurrentScope(scope) to right.replaceCurrentScope(scope)
@@ -46,26 +46,29 @@ data class MHPState(
         return copy(acs = newAcs, par = newAcs, mhp = newMhp)
     }
 
-    fun scoped(scope: CoroutineScope): MHPState =
-        copy(par = par.filterNotToSet { it.access.scope == scope })
-
-    fun contexted(context: CoroutineContext): MHPState =
+    fun contexted(context: CoroutineContext): AnalysisState =
         mapAccesses { it.replaceCurrentContext(context) }
+
+    fun scoped(): AnalysisState = copy(
+        par = par.filterNotToSet {
+            it.scope == CoroutineScope.Current
+        }
+    )
 
     fun withInliningSources(
         sources: Map<ValueSymbol, ResolvedSource>,
         defaultSource: ResolvedSource,
-    ): MHPState = mapAccesses { it.withInliningSources(sources, defaultSource) }
+    ): AnalysisState = mapAccesses { it.withInliningSources(sources, defaultSource) }
 
     fun bindArguments(
         scope: AnalysisScope,
         arguments: CallArgumentMapping,
-    ): MHPState = mapNotNullAccesses { it.bindArguments(scope, arguments) }
+    ): AnalysisState = mapNotNullAccesses { it.bindArguments(scope, arguments) }
 
     fun withoutRacesOn(
-        parameters: Set<ArgumentSymbol>,
+        parameters: Set<ParameterSymbol>,
         session: FirSession,
-    ): MHPState =
+    ): AnalysisState =
         copy(
             // Checking only pair.first is enough: isRace requires symbol equality, so both sides share a root.
             mhp = mhp.filterNotToSet { pair ->
@@ -73,8 +76,17 @@ data class MHPState(
             },
         )
 
-    fun mapAccesses(transform: (TrackedAccess) -> TrackedAccess): MHPState =
-        MHPState(
+    fun prependCallSite(location: Location): AnalysisState =
+        mapAccesses { it.prependToken(Token.CallSite(location)) }
+
+    fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState =
+        mapAccesses { it.instantiateLocals(locals) }
+
+    fun instantiateDynamic(): AnalysisState =
+        mapAccesses { it.instantiateDynamic() }
+
+    fun mapAccesses(transform: (TrackedAccess) -> TrackedAccess): AnalysisState =
+        AnalysisState(
             acs = acs.mapToSet(transform),
             par = par.mapToSet(transform),
             mhp = mhp.mapToSet { (left, right) ->
@@ -84,8 +96,8 @@ data class MHPState(
             },
         )
 
-    private fun mapNotNullAccesses(transform: (TrackedAccess) -> TrackedAccess?): MHPState =
-        MHPState(
+    private fun mapNotNullAccesses(transform: (TrackedAccess) -> TrackedAccess?): AnalysisState =
+        AnalysisState(
             acs = acs.mapNotNullToSet(transform),
             par = par.mapNotNullToSet(transform),
             mhp = mhp.mapNotNullToSet { (left, right) ->
@@ -96,10 +108,10 @@ data class MHPState(
         )
 
     companion object {
-        val empty: MHPState = MHPState(emptySet(), emptySet(), emptySet())
+        val empty: AnalysisState = AnalysisState(emptySet(), emptySet(), emptySet())
 
-        fun acs(accesses: Set<MHPAccess>): MHPState =
-            MHPState(
+        fun acs(accesses: Set<InstanceAccess>): AnalysisState =
+            AnalysisState(
                 acs = accesses.mapToSet { TrackedAccess(it) },
                 par = emptySet(),
                 mhp = emptySet(),

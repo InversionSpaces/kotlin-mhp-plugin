@@ -1,7 +1,7 @@
 package org.jetbrains.kotlin.mhp.models
 
 data class Instantiation(val tokens: List<Token>) {
-    fun prepend(token: Token): Instantiation = Instantiation(listOf(token) + tokens)
+    fun prependToken(token: Token): Instantiation = Instantiation(listOf(token) + tokens)
 
     fun renameIteration(
         loop: Location,
