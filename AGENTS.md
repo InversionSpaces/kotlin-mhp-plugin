@@ -154,7 +154,7 @@ Wraps FIR symbols and synthetic values: `Value(FirValueParameterSymbol)`, `Recei
 
 `CoroutineScope` and `CoroutineContext` retain only the semantic states needed by MHP analysis: `Current`, `Reference`, and `Unknown`.
 
-During analysis, an omitted `launch` or `async` `context` argument is bound to `ArgumentValue.Reference(SyntheticValue.InheritedCoroutineContext)`. `AnalysisScope.resolve(CoroutineContext)` maps this value to `CoroutineContext.Current`, allowing an enclosing `withContext` or builder context to propagate to the launched body. An explicitly supplied context remains a regular reference or expression value.
+During analysis, an omitted `launch` or `async` `context` argument is bound to `Resolution.Instance(SyntheticValue.InheritedCoroutineContext)`. `ReferenceResolver.resolve(CoroutineContext)` maps this value to `CoroutineContext.Current`, allowing an enclosing `withContext` or builder context to propagate to the launched body. An explicitly supplied context remains a regular reference or expression value.
 
 ### MhpAccessTreeStorage (FIR session component)
 
@@ -172,9 +172,13 @@ Caches per-function access trees. State machine: `NotFound → Computing → Com
 
 Rules: seq adds cross-products of next.acs × current.par; launch moves acs to par; scoped removes par within that scope; branch unions.
 
-### Substitution
+### Call resolution (`AnalysisScope` / `ArgumentBindings` / `Resolution`)
 
-Maps formal parameters to actual arguments. Used during interprocedural analysis to inline callee trees. Handles value params, receiver params, coroutine scopes, explicit contexts, and inherited builder contexts.
+`ArgumentValue` is what the access tree *records* for an argument; `Resolution` is what it *means* in a scope — `Instance` (a tracked value), `Opaque` (untracked), or `Closure` (a lambda body plus its definition scope).
+
+`ArgumentBindings` maps one call's formal parameters to the `Resolution`s of its actual arguments, plus the source each came from. It plays two roles: it is the frame pushed onto `AnalysisScope` while walking the callee, and it is the substitution applied to the callee's accesses on the way back out (`bindArguments`). Unbound symbols resolve to themselves, which makes both roles the same lookup.
+
+`AnalysisScope` is a stack of those frames. References and closures are two independent namespaces: a lookup skips a frame that binds the symbol to the other kind and keeps walking. Both `AnalysisScope` and `ArgumentBindings` implement `ReferenceResolver`, which is where coroutine scope/context rebinding lives.
 
 ### Key Constants (FunctionNames)
 
@@ -252,7 +256,7 @@ requireNotNull(callee) { "Call has no resolved callee" }
 
 Use `error()` for impossible states in `when` branches:
 ```kotlin
-is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
+else -> error("Unknown option: ${option.optionName}")
 ```
 
 Early returns with elvis: `val body = declaration.body ?: return`

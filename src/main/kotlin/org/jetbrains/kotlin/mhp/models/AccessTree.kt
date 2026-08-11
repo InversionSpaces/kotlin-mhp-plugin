@@ -18,9 +18,6 @@ sealed class AccessTree(
         val argumentSources: List<ResolvedSource?>,
         val location: Location,
     ) : AccessTree(emptyList()) {
-        internal fun bind(tree: ArgumentValue.Tree): CallArgumentMapping =
-            tree.bind(args, argumentSources)
-
         companion object {
             internal fun create(
                 symbol: ValueSymbol,

@@ -60,10 +60,8 @@ data class AnalysisState(
         defaultSource: ResolvedSource,
     ): AnalysisState = mapAccesses { it.withInliningSources(sources, defaultSource) }
 
-    fun bindArguments(
-        scope: AnalysisScope,
-        arguments: CallArgumentMapping,
-    ): AnalysisState = mapNotNullAccesses { it.bindArguments(scope, arguments) }
+    fun bindArguments(arguments: ArgumentBindings): AnalysisState =
+        mapNotNullAccesses { it.bindArguments(arguments) }
 
     fun withoutRacesOn(
         parameters: Set<ParameterSymbol>,

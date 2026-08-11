@@ -1,7 +1,5 @@
 package org.jetbrains.kotlin.mhp.models
 
-import java.security.DrbgParameters.instantiation
-
 sealed interface ValueInstance {
     val symbol: ValueSymbol
 
@@ -28,18 +26,24 @@ sealed interface ValueInstance {
         is Instantiated -> copy(instantiation = f(instantiation))
     }
 
+    fun withSymbol(symbol: ValueSymbol): ValueInstance = when (this) {
+        is Uninstantiated -> Uninstantiated(symbol)
+        is Instantiated -> Instantiated(symbol, instantiation)
+    }
+
     fun instantiate(predicate: (ValueSymbol) -> Boolean): ValueInstance = when (this) {
         is Uninstantiated -> if (predicate(symbol)) Instantiated(symbol) else this
         is Instantiated -> this
     }
 
-    fun withSymbol(symbol: ValueSymbol): ValueInstance =
-        when (this) {
-            is Uninstantiated -> Uninstantiated(symbol)
-            is Instantiated -> Instantiated(symbol, instantiation)
-        }
-
     companion object {
-        fun fromSymbol(symbol: ValueSymbol): ValueInstance = Uninstantiated(symbol)
+        fun fromSymbol(symbol: ValueSymbol): Uninstantiated = Uninstantiated(symbol)
     }
+}
+
+inline fun ValueInstance.mapUninstantiated(
+    transform: (ValueInstance.Uninstantiated) -> ValueInstance,
+): ValueInstance = when (this) {
+    is ValueInstance.Uninstantiated -> transform(this)
+    is ValueInstance.Instantiated -> this
 }

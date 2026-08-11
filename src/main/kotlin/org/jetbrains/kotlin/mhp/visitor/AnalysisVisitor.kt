@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
+import org.jetbrains.kotlin.mhp.mapToSet
 import org.jetbrains.kotlin.mhp.models.*
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
@@ -52,14 +53,9 @@ class AnalysisVisitor(
         callee: AccessTree,
         data: AnalysisScope,
     ): AnalysisState {
-        val resolvedArguments = buildMap {
-            putAll(data.resolve(call.arguments))
-            addSpecialArguments(call)
-        }
-        val hasTreeArguments = resolvedArguments.values.any { it.isTree }
-        val result = if (hasTreeArguments) {
-            val callScope = data.enter(arguments = resolvedArguments.filterValues { it.isTree })
-            visit(callee, callScope)
+        val arguments = data.resolve(call.arguments).withInheritedCoroutineContext(call)
+        val result = if (arguments.hasClosures) {
+            visit(callee, data.enter(arguments.onlyClosures()))
         } else {
             context.session.mhpStateStorage
                 .getOrCompute(call.symbol) {
@@ -67,32 +63,25 @@ class AnalysisVisitor(
                 }
         }
 
-        val substitutionScope = AnalysisScope.resolved(resolvedArguments)
-        val parameters = call.arguments.symbols
-
         return result
             .prependCallSite(call.location)
-            .withoutRacesOn(parameters, context.session)
-            .bindArguments(substitutionScope, call.arguments)
+            .withoutRacesOn(call.arguments.symbols, context.session)
+            .bindArguments(arguments)
             .instantiateDynamic()
     }
 
-    private fun MutableMap<ParameterSymbol, AnalysisScope.ResolvedValue>.addSpecialArguments(
-        call: AccessTree.Call,
-    ) {
+    private fun ArgumentBindings.withInheritedCoroutineContext(call: AccessTree.Call): ArgumentBindings {
         if (
             call.symbol.callableId != FunctionNames.launch &&
             call.symbol.callableId != FunctionNames.async
         ) {
-            return
+            return this
         }
 
         val contextParameter = call.symbol.valueParameterSymbols.first().toArgumentSymbol()
-        putIfAbsent(
+        return withDefault(
             contextParameter,
-            AnalysisScope.ResolvedValue.Value(
-                ArgumentValue.Value(SyntheticValue.InheritedCoroutineContext),
-            ),
+            Resolution.Instance(ValueInstance.fromSymbol(SyntheticValue.InheritedCoroutineContext)),
         )
     }
 
@@ -107,39 +96,28 @@ class AnalysisVisitor(
     override fun visitInvoke(
         invoke: AccessTree.Invoke,
         data: AnalysisScope,
-    ): AnalysisState =
-        when (val resolved = data.resolve(ValueInstance.fromSymbol(invoke.symbol))) {
-            is AnalysisScope.ResolvedValue.Tree -> {
-                val value = resolved.value
-                val arguments = invoke.bind(value)
-                val resolvedInvokeArguments = data.resolve(arguments)
-                val invokeScope = resolved.definitionScope.enter(resolvedInvokeArguments)
-                val result = if (invokeScope.hasTreeBinding) {
-                    visit(value.tree, invokeScope)
-                } else {
-                    visit(value.tree, resolved.definitionScope)
-                }
-                result
-                    .prependCallSite(invoke.location)
-                    .bindArguments(
-                        scope = AnalysisScope.resolved(resolvedInvokeArguments),
-                        arguments = arguments,
-                    )
-                    .instantiateDynamic()
+    ): AnalysisState {
+        val closure = data.closureOrNull(invoke.symbol)
+            ?: return when (val target = data.dereference(invoke.symbol)) {
+                is Resolution.Instance ->
+                    accessValues(listOf(ArgumentValue.Value(target.instance)) + invoke.args, data)
+
+                is Resolution.Opaque -> accessValues(invoke.args, data)
             }
 
-            is AnalysisScope.ResolvedValue.Value ->
-                when (val value = resolved.value) {
-                    is ArgumentValue.Value ->
-                        accessValues(listOf(value) + invoke.args, data)
-
-                    is ArgumentValue.Irrelevant,
-                    is ArgumentValue.Unhandled ->
-                        accessValues(invoke.args, data)
-
-                    is ArgumentValue.Tree -> error("Resolved tree has no definition scope")
-                }
+        val arguments = data.resolve(closure.bind(invoke.args, invoke.argumentSources))
+        val invokeScope = closure.definitionScope.enter(arguments)
+        val result = if (invokeScope.hasClosures) {
+            visit(closure.tree, invokeScope)
+        } else {
+            visit(closure.tree, closure.definitionScope)
         }
+
+        return result
+            .prependCallSite(invoke.location)
+            .bindArguments(arguments)
+            .instantiateDynamic()
+    }
 
     override fun visitLaunch(
         launch: AccessTree.Launch,
@@ -157,8 +135,8 @@ class AnalysisVisitor(
         data: AnalysisScope,
     ): AnalysisState {
         val child = visit(locals.child, data)
-        val resolvedLocals = locals.locals.mapNotNullToSet {
-            data.resolveOrNull(it)?.reference?.symbol ?: it
+        val resolvedLocals = locals.locals.mapToSet {
+            (data.referenceOrNull(it) as? Resolution.Instance)?.symbol ?: it
         }
         return child.instantiateLocals(resolvedLocals)
     }
@@ -170,7 +148,7 @@ class AnalysisVisitor(
         val resolvedSources = buildMap {
             sources.sources.forEach { (symbol, source) ->
                 put(symbol, source)
-                data.resolveOrNull(symbol)?.reference?.let { put(it.symbol, source) }
+                (data.referenceOrNull(symbol) as? Resolution.Instance)?.let { put(it.symbol, source) }
             }
         }
         return visit(sources.child, data)
@@ -214,24 +192,20 @@ class AnalysisVisitor(
     private fun accessValues(
         values: List<ArgumentValue>,
         scope: AnalysisScope,
-        accessType: (ArgumentValue.Value) -> AccessType,
+        accessType: (Resolution.Instance) -> AccessType,
     ): AnalysisState {
-        val resolved = values.map { it to scope.resolve(it) }
-        val accesses = resolved
-            .mapNotNullToSet { (argument, value) ->
-                val reference = value.reference ?: return@mapNotNullToSet null
-                val argRef = argument as? ArgumentValue.Value
-                    ?: return@mapNotNullToSet null
-                InstanceAccess(argRef.instance, accessType(reference))
-            }
+        val accesses = values.mapNotNullToSet { value ->
+            val instance = (value as? ArgumentValue.Value)?.instance ?: return@mapNotNullToSet null
+            val resolved = scope.dereference(value) as? Resolution.Instance ?: return@mapNotNullToSet null
+            InstanceAccess(instance, accessType(resolved))
+        }
         val accessesState = AnalysisState.acs(accesses)
-        val trees = resolved
-            .map { (_, value) -> value }
-            .filterIsInstance<AnalysisScope.ResolvedValue.Tree>()
-            .map { tree ->
-                val treeArguments = tree.value.bind(emptyList())
-                val resolvedTreeArguments = scope.resolve(treeArguments)
-                visit(tree.value.tree, tree.definitionScope.enter(resolvedTreeArguments))
+        // TODO: unlike visitCall/visitInvoke, an escaping closure is visited without
+        //  prependCallSite/bindArguments/instantiateDynamic. Decide whether that is intended.
+        val trees = values.mapNotNull { scope.closureOrNull(it) }
+            .map { closure ->
+                val arguments = scope.resolve(closure.bind(emptyList()))
+                visit(closure.tree, closure.definitionScope.enter(arguments))
             }
 
         return (listOf(accessesState) + trees).fold(AnalysisState.empty, AnalysisState::seq)

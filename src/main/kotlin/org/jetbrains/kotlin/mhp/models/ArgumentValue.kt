@@ -14,29 +14,7 @@ sealed interface ArgumentValue {
     class Tree(
         val tree: AccessTree,
         val parameters: List<ParameterSymbol>,
-    ) : ArgumentValue {
-        fun bind(
-            arguments: List<ArgumentValue>,
-            sources: List<ResolvedSource?> = emptyList(),
-        ): CallArgumentMapping {
-            require(arguments.size <= parameters.size) {
-                "Expected at most ${parameters.size} arguments, got ${arguments.size}"
-            }
-            require(sources.size <= arguments.size) {
-                "Expected at most ${arguments.size} sources, got ${sources.size}"
-            }
-
-            return buildCallArgumentMapping {
-                parameters.forEachIndexed { index, parameter ->
-                    put(
-                        parameter,
-                        arguments.getOrElse(index) { Unhandled },
-                        sources.getOrNull(index),
-                    )
-                }
-            }
-        }
-    }
+    ) : ArgumentValue
 
     object Irrelevant : ArgumentValue
 

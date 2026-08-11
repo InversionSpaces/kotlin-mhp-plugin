@@ -34,9 +34,10 @@ data class InstanceAccess(
             context = context.mapInstance { it.renameIteration(loop, from, to) },
         )
 
-    fun substitute(from: AnalysisScope): InstanceAccess? {
-        val arg = from.resolve(instance).valueOrError()
-        val newInstance = arg.referenceInstance() ?: return null
+    fun substitute(from: ReferenceResolver): InstanceAccess? {
+        val newInstance = instance.mapUninstantiated {
+            (from.dereference(it) as? Resolution.Instance ?: return null).instance
+        }
 
         return copy(
             instance = newInstance.takeIf { it.symbol.nonSynthetic() != null } ?: return null,
@@ -60,17 +61,6 @@ data class InstanceAccess(
         scope = scope.mapInstance(f),
         context = context.mapInstance(f),
     )
-
-    companion object {
-        fun current(symbol: ValueSymbol, type: AccessType): InstanceAccess =
-            InstanceAccess(ValueInstance.fromSymbol(symbol), type)
-    }
-}
-
-private fun ArgumentValue.referenceInstance(): ValueInstance? = when (this) {
-    is ArgumentValue.Value -> instance
-    is ArgumentValue.Irrelevant, is ArgumentValue.Unhandled -> null
-    is ArgumentValue.Tree -> error("Unexpected $this, expected reference")
 }
 
 data class TrackedAccess(
@@ -89,21 +79,13 @@ data class TrackedAccess(
     fun replaceCurrentContext(target: CoroutineContext): TrackedAccess =
         copy(access = access.replaceCurrentContext(target))
 
-    fun bindArguments(
-        scope: AnalysisScope,
-        arguments: CallArgumentMapping,
-    ): TrackedAccess? {
-        val parameter = symbol.rootSymbol as? ParameterSymbol
-        val source = parameter?.let(arguments::sourceOf)
-        return access.substitute(scope)?.let { substituted ->
+    fun bindArguments(arguments: ArgumentBindings): TrackedAccess? {
+        val source = (symbol.rootSymbol as? ParameterSymbol)?.let(arguments::sourceOf)
+        return access.substitute(arguments)?.let { substituted ->
             copy(
                 access = substituted,
                 trace = source?.let { listOf(it) + trace } ?: trace,
-                argumentFlow = if (parameter != null && parameter in arguments && source != null) {
-                    argumentFlow + source
-                } else {
-                    argumentFlow
-                },
+                argumentFlow = source?.let { argumentFlow + it } ?: argumentFlow,
             )
         }
     }

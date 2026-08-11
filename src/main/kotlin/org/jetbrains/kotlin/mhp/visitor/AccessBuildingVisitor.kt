@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.containingClassLookupTag
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.declarations.FirProperty
+import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
 import org.jetbrains.kotlin.fir.expressions.FirAnonymousObjectExpression
 import org.jetbrains.kotlin.fir.expressions.FirBlock
@@ -67,11 +68,13 @@ import org.jetbrains.kotlin.mhp.analysis.isDynamicCoroutineContext
 import org.jetbrains.kotlin.mhp.mhpRequireNotNull
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
+import org.jetbrains.kotlin.mhp.models.Argument
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.ClassReference
 import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.ParameterSymbol
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
@@ -309,7 +312,16 @@ class AccessBuildingVisitor(
         val resultTree = if (callee is FirConstructorSymbol) {
             AccessTree.seq(callArgs.allArgTrees)
         } else {
-            val arguments = buildArgumentMapping(functionCall, callArgs)
+            val mapping = mhpRequireNotNull(
+                functionCall.resolvedArgumentMapping,
+                "NO_RESOLVED_ARGUMENT_MAPPING",
+            )
+            val arguments = buildArgumentMapping(
+                callee = callee,
+                extension = callArgs.extension,
+                dispatch = callArgs.dispatch,
+                valueArguments = callArgs.valueArguments(mapping),
+            )
             val callTree = AccessTree.call(callee, arguments, functionCall.getSourceLocation())
             val source = mhpRequireNotNull(functionCall.source, "NO_SOURCE")
             val callSource = ResolvedSource(source, currentFile)
@@ -555,38 +567,28 @@ class AccessBuildingVisitor(
             return VisitResult.unhandled(receiverTree)
         }
 
-        val dispatchValue = dispatchResult?.value ?: run {
-            // ::method inside a class - no explicit receiver means implicit this
-            if (callableReferenceAccess.explicitReceiver == null) {
-                val classTag = calleeSymbol.containingClassLookupTag()
-                val classSymbol = classTag?.toClassLikeSymbol(context.session)
-                classSymbol?.let { ArgumentValue.Value(it.toArgumentSymbol()) }
-            } else {
-                null
-            }
-        }
-        val extensionValue = extensionResult?.value
+        // ::method inside a class - no explicit receiver means implicit this
+        val implicitDispatch = calleeSymbol
+            .takeIf { callableReferenceAccess.explicitReceiver == null }
+            ?.dispatchParameterOrNull()
+            ?.let { ArgumentValue.Value(it) }
+        val dispatch = (dispatchResult?.value ?: implicitDispatch)?.let { Argument(it) }
+        val extension = extensionResult?.value?.let { Argument(it) }
 
-        val arguments = buildReceiverArguments(calleeSymbol, dispatchValue, extensionValue)
+        val arguments = buildArgumentMapping(calleeSymbol, extension, dispatch)
         val callTree = AccessTree.call(calleeSymbol, arguments, callableReferenceAccess.getSourceLocation())
         val source = mhpRequireNotNull(callableReferenceAccess.source, "NO_SOURCE")
         val callSource = ResolvedSource(source, currentFile)
         val locationTree = AccessTree.sources(callTree, emptyMap(), callSource)
 
         val parameters = buildList {
-            if (dispatchValue == null) {
-                val classTag = calleeSymbol.containingClassLookupTag()
-                val classSymbol = classTag?.toClassLikeSymbol(context.session)
-                classSymbol?.let { add(it.toArgumentSymbol()) }
+            if (dispatch == null) {
+                calleeSymbol.dispatchParameterOrNull()?.let(::add)
             }
-            if (extensionValue == null) {
-                calleeSymbol.receiverParameterSymbol?.let {
-                    add(it.toArgumentSymbol())
-                }
+            if (extension == null) {
+                calleeSymbol.extensionParameterOrNull()?.let(::add)
             }
-            calleeSymbol.valueParameterSymbols.forEach {
-                add(it.toArgumentSymbol())
-            }
+            calleeSymbol.valueParameterSymbols.mapTo(this) { it.toArgumentSymbol() }
         }
 
         return VisitResult.expression(
@@ -646,82 +648,59 @@ class AccessBuildingVisitor(
 
     private data class CallArgument(
         val expression: FirExpression,
-        val result: ExpressionResult,
-        val source: ResolvedSource?,
-    ) {
-        val value: ArgumentValue get() = result.value
-
-        val tree: AccessTree get() = result.tree
-    }
+        val argument: Argument,
+        val tree: AccessTree,
+    )
 
     private class CallArguments(
-        private val arguments: List<CallArgument>,
-        private val extension: CallArgument?,
-        private val dispatch: CallArgument?,
+        private val positional: List<CallArgument>,
+        private val extensionArgument: CallArgument?,
+        private val dispatchArgument: CallArgument?,
     ) {
-        private val argumentsByExpression: Map<FirExpression, CallArgument> =
-            arguments.associateBy { it.expression }
+        private val byExpression: Map<FirExpression, Argument> =
+            positional.associate { it.expression to it.argument }
 
-        private val allArguments: List<CallArgument> =
-            buildList {
-                extension?.let(::add)
-                dispatch?.let(::add)
-                addAll(arguments)
-            }
+        private val all: List<CallArgument> =
+            listOfNotNull(extensionArgument, dispatchArgument) + positional
 
-        val argValues: List<ArgumentValue> =
-            arguments.map { it.value }
+        val extension: Argument? get() = extensionArgument?.argument
 
-        val allArgTrees: List<AccessTree> =
-            allArguments.map { it.tree }
+        val dispatch: Argument? get() = dispatchArgument?.argument
 
-        val extensionValue: ArgumentValue? get() = extension?.value
+        val dispatchSymbol: ValueSymbol? get() = (dispatch?.value as? ArgumentValue.Value)?.symbol
 
-        val dispatchSymbol: ValueSymbol?
-            get() = (dispatch?.value as? ArgumentValue.Value)?.symbol
+        val argValues: List<ArgumentValue> = positional.map { it.argument.value }
 
-        val dispatchValue: ArgumentValue? get() = dispatch?.value
+        val argumentSources: List<ResolvedSource?> = positional.map { it.argument.source }
 
-        val argumentSources: List<ResolvedSource?> =
-            arguments.map { it.source }
+        val allArgTrees: List<AccessTree> = all.map { it.tree }
 
         // A symbol with more than one distinct source is dropped entirely, rather than last-write-wins.
         val unambiguousSources: Map<ValueSymbol, ResolvedSource> =
-            allArguments
-                .mapNotNull { argument ->
-                    val value = argument.value as? ArgumentValue.Value ?: return@mapNotNull null
-                    if (value.symbol is ExpressionValue) return@mapNotNull null
-                    argument.source?.let { value.symbol to it }
-                }
+            all.mapNotNull { (_, argument) -> argument.trackedSource() }
                 .groupBy({ it.first }, { it.second })
                 .mapNotNull { (symbol, sources) ->
                     sources.singleOrNull()?.let { symbol to it }
                 }
                 .toMap()
 
-        fun valueOf(expression: FirExpression): ArgumentValue? =
-            argumentsByExpression[expression]?.value
-
-        fun sourceOf(expression: FirExpression): ResolvedSource? =
-            argumentsByExpression[expression]?.source
-
-        val extensionSource: ResolvedSource? get() = extension?.source
-
-        val dispatchSource: ResolvedSource? get() = dispatch?.source
+        fun valueArguments(mapping: Map<FirExpression, FirValueParameter>): List<Pair<ParameterSymbol, Argument>> =
+            mapping.map { (expression, parameter) ->
+                parameter.symbol.toArgumentSymbol() to (byExpression[expression] ?: Argument.unhandled)
+            }
     }
 
     private fun visitCallArguments(call: FirFunctionCall): CallArguments {
-        fun FirExpression.toCallArgument(): CallArgument =
-            CallArgument(
-                expression = this,
-                result = toExpressionResult(),
-                source = source?.let { ResolvedSource(it, currentFile) },
-            )
+        fun FirExpression.toCallArgument(): CallArgument {
+            val result = toExpressionResult()
+            val source = source?.let { ResolvedSource(it, currentFile) }
+            return CallArgument(this, Argument(result.value, source), result.tree)
+        }
 
         return CallArguments(
-            arguments = call.arguments.map { it.toCallArgument() },
-            extension = call.extensionReceiver?.toCallArgument(),
-            dispatch = call.dispatchReceiver?.toCallArgument(),
+            positional = call.arguments.map { it.toCallArgument() },
+            extensionArgument = call.extensionReceiver?.toCallArgument(),
+            dispatchArgument = call.dispatchReceiver?.toCallArgument(),
         )
     }
 
@@ -738,70 +717,41 @@ class AccessBuildingVisitor(
     }
 
     private fun buildArgumentMapping(
-        call: FirFunctionCall,
-        callArgs: CallArguments,
-    ): CallArgumentMapping {
-        val callee = mhpRequireNotNull(
-            call.calleeReference.toResolvedFunctionSymbol(),
-            "NO_RESOLVED_CALLEE",
-        )
-
-        val mapping = mhpRequireNotNull(
-            call.resolvedArgumentMapping,
-            "NO_RESOLVED_ARGUMENT_MAPPING",
-        )
-
-        return buildCallArgumentMapping {
-            buildReceiverArgumentsImpl(
-                callee,
-                callArgs.dispatchValue,
-                callArgs.extensionValue,
-                callArgs.dispatchSource,
-                callArgs.extensionSource,
-            )
-            mapping.forEach { (arg, param) ->
-                val value = callArgs.valueOf(arg) ?: ArgumentValue.Unhandled
-                put(param.symbol.toArgumentSymbol(), value, callArgs.sourceOf(arg))
-            }
-        }
-    }
-
-    private fun buildReceiverArguments(
         callee: FirFunctionSymbol<*>,
-        dispatchValue: ArgumentValue?,
-        extensionValue: ArgumentValue?,
+        extension: Argument?,
+        dispatch: Argument?,
+        valueArguments: List<Pair<ParameterSymbol, Argument>> = emptyList(),
     ): CallArgumentMapping =
         buildCallArgumentMapping {
-            buildReceiverArgumentsImpl(callee, dispatchValue, extensionValue)
+            extension?.let { put(callee.extensionParameter(), it) }
+            dispatch?.let { put(callee.dispatchParameter(), it) }
+            valueArguments.forEach { (parameter, argument) -> put(parameter, argument) }
         }
 
-    private fun CallArgumentMapping.Builder.buildReceiverArgumentsImpl(
-        callee: FirFunctionSymbol<*>,
-        dispatchValue: ArgumentValue?,
-        extensionValue: ArgumentValue?,
-        dispatchSource: ResolvedSource? = null,
-        extensionSource: ResolvedSource? = null,
-    ) {
-        extensionValue?.let {
-            val receiverSymbol = mhpRequireNotNull(
-                callee.receiverParameterSymbol,
-                "NO_RECEIVER_PARAMETER",
-            ) { callee.callableId.toString() }
-            put(receiverSymbol.toArgumentSymbol(), it, extensionSource)
-        }
+    private fun FirFunctionSymbol<*>.extensionParameter(): ParameterSymbol =
+        mhpRequireNotNull(
+            extensionParameterOrNull(),
+            "NO_RECEIVER_PARAMETER",
+        ) { callableId.toString() }
 
-        dispatchValue?.let {
-            val classTag = mhpRequireNotNull(
-                callee.containingClassLookupTag(),
-                "NO_CONTAINING_CLASS",
-            ) { callee.callableId.toString() }
-            val classSymbol = mhpRequireNotNull(
-                classTag.toClassLikeSymbol(context.session),
-                "UNRESOLVED_CLASS_SYMBOL",
-            ) { callee.callableId.toString() }
-            put(classSymbol.toArgumentSymbol(), it, dispatchSource)
-        }
+    private fun FirFunctionSymbol<*>.extensionParameterOrNull(): ParameterSymbol? =
+        receiverParameterSymbol?.toArgumentSymbol()
+
+    private fun FirFunctionSymbol<*>.dispatchParameter(): ParameterSymbol {
+        val classTag = mhpRequireNotNull(
+            containingClassLookupTag(),
+            "NO_CONTAINING_CLASS",
+        ) { callableId.toString() }
+        val classSymbol = mhpRequireNotNull(
+            classTag.toClassLikeSymbol(context.session),
+            "UNRESOLVED_CLASS_SYMBOL",
+        ) { callableId.toString() }
+
+        return classSymbol.toArgumentSymbol()
     }
+
+    private fun FirFunctionSymbol<*>.dispatchParameterOrNull(): ParameterSymbol? =
+        containingClassLookupTag()?.toClassLikeSymbol(context.session)?.toArgumentSymbol()
 
     private fun FirElement.getSourceLocation(): Location {
         val source = mhpRequireNotNull(source, "NO_SOURCE")
@@ -886,4 +836,10 @@ class AccessBuildingVisitor(
     }
 
     // endregion
+}
+
+private fun Argument.trackedSource(): Pair<ValueSymbol, ResolvedSource>? {
+    val symbol = (value as? ArgumentValue.Value)?.symbol ?: return null
+    if (symbol is ExpressionValue) return null
+    return source?.let { symbol to it }
 }

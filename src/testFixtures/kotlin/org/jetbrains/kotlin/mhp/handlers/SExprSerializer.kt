@@ -118,8 +118,8 @@ class SExprSerializer(
         fun serializeEntries(include: (ValueSymbol) -> Boolean): String =
             arguments.entries()
                 .filter { (symbol) -> include(symbol) }
-                .joinToString(" ") { (symbol, value) ->
-                    "(${serializeValueSymbol(symbol)} ${serializeArgument(value)})"
+                .joinToString(" ") { (symbol, argument) ->
+                    "(${serializeValueSymbol(symbol)} ${serializeArgument(argument.value)})"
                 }
 
         val entries = buildList {

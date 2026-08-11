@@ -1,24 +1,10 @@
 package org.jetbrains.kotlin.mhp.models
 
 class CallArgumentMapping private constructor(
-    private val arguments: Map<ParameterSymbol, Binding>,
+    private val arguments: Map<ParameterSymbol, Argument>,
 ) {
-    private data class Binding(
-        val value: ArgumentValue,
-        val source: ResolvedSource?,
-    )
-
-    operator fun get(symbol: ParameterSymbol): ArgumentValue? = arguments[symbol]?.value
-
-    operator fun contains(symbol: ParameterSymbol): Boolean = symbol in arguments
-
-    fun sourceOf(symbol: ParameterSymbol): ResolvedSource? = arguments[symbol]?.source
-
-    fun <R> mapValues(transform: (ArgumentValue) -> R): Map<ParameterSymbol, R> =
-        arguments.mapValues { (_, binding) -> transform(binding.value) }
-
-    fun entries(): Sequence<Pair<ParameterSymbol, ArgumentValue>> =
-        arguments.asSequence().map { (symbol, binding) -> symbol to binding.value }
+    fun entries(): Sequence<Pair<ParameterSymbol, Argument>> =
+        arguments.asSequence().map { (symbol, argument) -> symbol to argument }
 
     fun values(): List<ArgumentValue> = arguments.values.map { it.value }
 
@@ -28,8 +14,8 @@ class CallArgumentMapping private constructor(
         fun renderEntries(include: (ParameterSymbol) -> Boolean): String =
             entries()
                 .filter { (symbol) -> include(symbol) }
-                .joinToString(", ") { (symbol, value) ->
-                    "${symbol.render()} -> ${value.render()}"
+                .joinToString(", ") { (symbol, argument) ->
+                    "${symbol.render()} -> ${argument.value.render()}"
                 }
 
         return listOf(
@@ -40,17 +26,16 @@ class CallArgumentMapping private constructor(
     }
 
     class Builder {
-        private val bindings = mutableMapOf<ParameterSymbol, Binding>()
+        private val arguments = mutableMapOf<ParameterSymbol, Argument>()
 
         fun put(
-            symbol: ParameterSymbol,
-            value: ArgumentValue,
-            source: ResolvedSource? = null,
+            parameter: ParameterSymbol,
+            argument: Argument,
         ) {
-            bindings[symbol] = Binding(value, source)
+            arguments[parameter] = argument
         }
 
-        fun build(): CallArgumentMapping = CallArgumentMapping(bindings.toMap())
+        fun build(): CallArgumentMapping = CallArgumentMapping(arguments.toMap())
     }
 }
 
