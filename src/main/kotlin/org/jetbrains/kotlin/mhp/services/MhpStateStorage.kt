@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.MhpAnalysisException
-import org.jetbrains.kotlin.mhp.analysis.MHPState
+import org.jetbrains.kotlin.mhp.visitor.AnalysisState
 
 class MhpStateStorage(
     session: FirSession,
@@ -13,8 +13,8 @@ class MhpStateStorage(
 
     fun getOrCompute(
         symbol: FirFunctionSymbol<*>,
-        block: () -> MHPState,
-    ): MHPState =
+        block: () -> AnalysisState,
+    ): AnalysisState =
         when (val result = results[symbol]) {
             is StateResult.Found -> result.state
             is StateResult.Failed -> throw result.exception
@@ -23,8 +23,8 @@ class MhpStateStorage(
 
     private fun compute(
         symbol: FirFunctionSymbol<*>,
-        block: () -> MHPState,
-    ): MHPState =
+        block: () -> AnalysisState,
+    ): AnalysisState =
         try {
             block().also {
                 results[symbol] = StateResult.Found(it)
@@ -38,7 +38,7 @@ class MhpStateStorage(
 
     private sealed interface StateResult {
         data class Found(
-            val state: MHPState,
+            val state: AnalysisState,
         ) : StateResult
 
         data class Failed(

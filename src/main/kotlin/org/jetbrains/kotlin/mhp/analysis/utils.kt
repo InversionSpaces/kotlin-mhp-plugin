@@ -1,7 +1,7 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.mhp.analysis.MHPState.Companion.empty
+import org.jetbrains.kotlin.mhp.flatMapToSet
 
 fun Pair<TrackedAccess, TrackedAccess>.isRace(session: FirSession): Boolean =
     first.access.canRaceWith(second.access, session)
@@ -17,4 +17,5 @@ fun MHPAccess.canRaceWith(other: MHPAccess, session: FirSession): Boolean {
     return symbol == other.symbol && type.canRaceWith(other.type) && contextsCanRace
 }
 
-fun Iterable<MHPState>.foldM(combine: (MHPState, MHPState) -> MHPState): MHPState = fold(empty, combine)
+fun <A, B> Set<A>.crossProduct(other: Set<B>): Set<Pair<A, B>> =
+    flatMapToSet { left -> other.map { right -> left to right } }

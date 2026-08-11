@@ -24,7 +24,7 @@ import org.jetbrains.kotlin.mhp.report.TraceEntry
 import org.jetbrains.kotlin.mhp.report.VariableInfo
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.visitor.AccessBuildingVisitor
-import org.jetbrains.kotlin.mhp.visitor.MhpAnalysisVisitor
+import org.jetbrains.kotlin.mhp.visitor.AnalysisVisitor
 
 object MhpAnalysisHelper {
     @OptIn(SymbolInternals::class)
@@ -77,8 +77,8 @@ object MhpAnalysisHelper {
         }
 
         val accessBuildingVisitor = AccessBuildingVisitor(context, messageCollector)
-        val analysisVisitor = MhpAnalysisVisitor(context, accessBuildingVisitor)
-        val (tree, mhp) =
+        val analysisVisitor = AnalysisVisitor(context, accessBuildingVisitor)
+        val (tree, analysisState) =
             try {
                 val tree = accessBuildingVisitor.getAccessTree(symbol, body)
                 tree to analysisVisitor.analyze(tree)
@@ -99,7 +99,7 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = mhp.mhp
+        val racePairs = analysisState.state.mhp
             .filter { it.isRace(context.session) }
 
         if (file != null) {

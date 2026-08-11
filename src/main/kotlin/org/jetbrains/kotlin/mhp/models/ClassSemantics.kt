@@ -1,6 +1,7 @@
 package org.jetbrains.kotlin.mhp.models
 
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.mhp.mapToSet
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 
@@ -102,7 +103,7 @@ object HardcodedClassSemantics {
         }
 
     private fun classIds(vararg fqNames: String): Set<ClassId> =
-        fqNames.mapTo(mutableSetOf()) { ClassId.topLevel(FqName(it)) }
+        fqNames.mapToSet { ClassId.topLevel(FqName(it)) }
 }
 
 fun ValueSymbol.classSemantics(session: FirSession): ClassSemantics? =
