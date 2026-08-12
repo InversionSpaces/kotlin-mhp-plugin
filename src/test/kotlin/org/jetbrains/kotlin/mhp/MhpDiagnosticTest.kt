@@ -142,6 +142,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testClosureIntroducedParameterRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/closureIntroducedParameterRace.kt")
+    }
+
+    @Test
     fun testSafeCallLambdaDoesNotDuplicateInvocation() {
         runTest("src/test/resources/testData/mhpDiagnostic/safeCallLambdaDoesNotDuplicateInvocation.kt")
     }
