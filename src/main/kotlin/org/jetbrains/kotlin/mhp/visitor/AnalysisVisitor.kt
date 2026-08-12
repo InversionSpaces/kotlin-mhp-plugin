@@ -4,8 +4,9 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.AccessTrace
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
-import org.jetbrains.kotlin.mhp.analysis.ExecutionStep
+import org.jetbrains.kotlin.mhp.analysis.BindingStep
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
+import org.jetbrains.kotlin.mhp.analysis.TraceStep
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
@@ -14,7 +15,6 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
-import org.jetbrains.kotlin.mhp.models.BindingStep
 import org.jetbrains.kotlin.mhp.models.BoundResolution
 import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CallSiteId
@@ -59,9 +59,8 @@ class AnalysisVisitor(
         call: AccessTree.Call,
         data: AnalysisContext,
     ): AnalysisState {
-        val execution = ExecutionStep.FunctionCall(
-            callee = call.symbol,
-            location = call.location,
+        val execution = TraceStep.Execution.FunctionCall(
+            callSite = call.siteId,
         )
 
         val callee = accessBuildingVisitor.getAccessTree(call.symbol)
@@ -79,7 +78,8 @@ class AnalysisVisitor(
         return try {
             val arguments = resolveArguments(
                 arguments = call.arguments,
-                environment = data.environment,
+                data = data,
+                execution = execution,
                 createBindingStep = BindingStep::FunctionArgument,
             )
             val environment = arguments.withInheritedCoroutineContext(call)
@@ -128,7 +128,7 @@ class AnalysisVisitor(
         data: AnalysisContext,
     ): AnalysisState {
         val invokeLocation = invoke.location as? Location.Source
-        val binding = resolveSymbol(invoke.symbol, data.environment)
+        val binding = resolveSymbol(invoke.symbol, data)
         val closure = when (binding.resolution) {
             is Resolution.Instance -> {
                 val self = LocatedValue(ArgumentValue.Value(invoke.symbol), invokeLocation)
@@ -143,16 +143,17 @@ class AnalysisVisitor(
             is Resolution.Closure -> binding.resolution
         }
 
+        val execution = TraceStep.Execution.LambdaExpansion(
+            closurePath = binding.path,
+            location = invokeLocation,
+        )
         val arguments = resolveArguments(
             arguments = closure.bind(invoke.arguments),
-            environment = data.environment,
+            data = data,
+            execution = execution,
             createBindingStep = BindingStep::LambdaArgument,
         )
         val environment = closure.definitionEnvironment.enter(arguments)
-        val execution = ExecutionStep.LambdaExpansion(
-            closureBindings = binding.bindings,
-            location = invokeLocation,
-        )
 
         return analyzeInvocation(
             body = closure.tree,
@@ -181,7 +182,7 @@ class AnalysisVisitor(
     ): AnalysisState {
         val child = visit(locals.child, data)
         val resolvedLocals = locals.locals.mapToSet {
-            resolveSymbol(it, data.environment)
+            resolveSymbol(it, data)
                 .instanceOrNull()
                 ?.resolution
                 ?.symbol
@@ -233,19 +234,16 @@ class AnalysisVisitor(
     ): Set<TrackedAccess> =
         values.mapNotNullToSet { located ->
             val value = located.value as? ArgumentValue.Value ?: return@mapNotNullToSet null
-            val resolved = resolveSymbol(value.symbol, data.environment).instanceOrNull()
+            val resolved = resolveSymbol(value.symbol, data).instanceOrNull()
                 ?: return@mapNotNullToSet null
             val instance = resolved.resolution
             if (instance.symbol.nonSynthetic() == null) return@mapNotNullToSet null
-            TrackedAccess(
-                access = InstanceAccess(instance.instance, accessType(instance)),
-                trace =
-                    AccessTrace(
-                        location = located.location,
-                        execution = data.execution,
-                        bindings = resolved.bindings,
-                    ),
+            val access = InstanceAccess(instance.instance, accessType(instance))
+            val trace = AccessTrace(
+                location = located.location,
+                path = resolved.path,
             )
+            TrackedAccess(access, trace)
         }
 
     private fun accessClosures(
@@ -254,26 +252,19 @@ class AnalysisVisitor(
     ): AnalysisState {
         val trees = values
             .mapNotNull { located ->
-                resolveValue(located.value, data.environment)
+                resolveValue(located.value, data)
                     .closureOrNull()
                     ?.let { located to it }
             }.map { (located, closureBinding) ->
                 val closure = closureBinding.resolution
-                val arguments = resolveArguments(
-                    arguments = closure.bind(emptyList()),
-                    environment = data.environment,
-                    createBindingStep = BindingStep::LambdaArgument,
+                val execution = TraceStep.Execution.ConservativelyExecutedClosure(
+                    closurePath = closureBinding.path,
+                    location = located.location,
                 )
+                val closureData = data.enter(execution)
+                val arguments = opaqueArguments(closure.parameters, closureData.execution)
                 val environment = closure.definitionEnvironment.enter(arguments)
-                val closureData = data
-                    .withEnvironment(environment)
-                    .enter(
-                        ExecutionStep.ConservativelyExecutedClosure(
-                            closureBindings = closureBinding.bindings,
-                            location = located.location,
-                        ),
-                    )
-                visit(closure.tree, closureData)
+                visit(closure.tree, closureData.withEnvironment(environment))
             }
 
         return trees.foldM(AnalysisState::seq)
@@ -283,7 +274,7 @@ class AnalysisVisitor(
         body: AccessTree,
         environment: ResolutionEnvironment,
         location: Location,
-        execution: ExecutionStep,
+        execution: TraceStep.Execution,
         data: AnalysisContext,
     ): AnalysisState {
         val invocationData = data
@@ -306,51 +297,70 @@ class AnalysisVisitor(
 
     data class AnalysisContext(
         val environment: ResolutionEnvironment = ArgumentBindings.empty,
-        val execution: List<ExecutionStep> = emptyList(),
+        val execution: List<TraceStep.Execution> = emptyList(),
     ) {
         fun withEnvironment(environment: ResolutionEnvironment): AnalysisContext = copy(environment = environment)
 
-        fun enter(step: ExecutionStep): AnalysisContext = copy(execution = execution + step)
+        fun enter(step: TraceStep.Execution): AnalysisContext = copy(execution = execution + step)
     }
 
-    private fun freshBinding(symbol: ValueSymbol): BoundResolution<Resolution.Instance> =
-        BoundResolution(Resolution.Instance(ValueInstance.fromSymbol(symbol)))
+    private fun freshBinding(
+        symbol: ValueSymbol,
+        execution: List<TraceStep.Execution>,
+    ): BoundResolution<Resolution.Instance> =
+        BoundResolution(Resolution.Instance(ValueInstance.fromSymbol(symbol)), execution)
 
     private fun closureBinding(
         value: ArgumentValue.Tree,
         environment: ResolutionEnvironment,
+        execution: List<TraceStep.Execution>,
     ): BoundResolution<Resolution.Closure> =
-        BoundResolution(Resolution.Closure(value.tree, value.parameters, environment))
+        BoundResolution(Resolution.Closure(value.tree, value.parameters, environment), execution)
 
     private fun resolveSymbol(
         symbol: ValueSymbol,
-        environment: ResolutionEnvironment,
-    ): BoundResolution<Resolution> = environment.bindingOrNull(symbol) ?: freshBinding(symbol)
+        data: AnalysisContext,
+    ): BoundResolution<Resolution> =
+        data.environment
+            .bindingOrNull(symbol)
+            ?.continueAlong(data.execution)
+            ?: freshBinding(symbol, data.execution)
 
     private fun resolveValue(
         value: ArgumentValue,
-        environment: ResolutionEnvironment,
+        data: AnalysisContext,
     ): BoundResolution<Resolution> =
         when (value) {
-            is ArgumentValue.Tree -> closureBinding(value, environment)
-            is ArgumentValue.Value -> resolveSymbol(value.symbol, environment)
+            is ArgumentValue.Tree -> closureBinding(value, data.environment, data.execution)
+            is ArgumentValue.Value -> resolveSymbol(value.symbol, data)
 
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
-            -> BoundResolution(Resolution.Opaque)
+            -> BoundResolution(Resolution.Opaque, data.execution)
         }
 
     private fun resolveArguments(
         arguments: CallArgumentMapping,
-        environment: ResolutionEnvironment,
+        data: AnalysisContext,
+        execution: TraceStep.Execution,
         createBindingStep: (ParameterSymbol, Location.Source?) -> BindingStep,
     ): ArgumentBindings =
         buildArgumentBindings {
             arguments.entries().forEach { (parameter, argument) ->
-                val resolution = resolveValue(argument.value, environment)
-                val step = createBindingStep(parameter, argument.location)
-                val binding = resolution.through(step)
-                put(parameter, binding)
+                val resolution = resolveValue(argument.value, data)
+                val binding = createBindingStep(parameter, argument.location)
+                val boundResolution = resolution.through(execution, binding)
+                put(parameter, boundResolution)
+            }
+        }
+
+    private fun opaqueArguments(
+        parameters: List<ParameterSymbol>,
+        execution: List<TraceStep.Execution>,
+    ): ArgumentBindings =
+        buildArgumentBindings {
+            parameters.forEach { parameter ->
+                put(parameter, BoundResolution(Resolution.Opaque, execution))
             }
         }
 

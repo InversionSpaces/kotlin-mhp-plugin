@@ -12,7 +12,7 @@ fun CoroutineScope.processItems(x: MutableList<String>) {
 suspend fun test(x: MutableList<String>) {
     coroutineScope {
         while (true) {
-            processItems(<!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>x<!>)
+            processItems(<!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>x<!>)
         }
     }
 }

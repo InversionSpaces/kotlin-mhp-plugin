@@ -16,7 +16,6 @@ suspend fun runAction(
 }
 
 suspend fun test(list: MutableList<String>) {
-    // TODO: Fix duplicated data-race
     runAction(<!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>) { value ->
         value.add("lambda")
     }

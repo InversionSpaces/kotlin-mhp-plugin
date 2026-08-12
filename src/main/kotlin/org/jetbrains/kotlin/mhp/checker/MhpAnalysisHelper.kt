@@ -13,6 +13,9 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
+import org.jetbrains.kotlin.mhp.analysis.AccessTrace
+import org.jetbrains.kotlin.mhp.analysis.BindingStep
+import org.jetbrains.kotlin.mhp.analysis.TraceStep.Execution
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.isRace
 import org.jetbrains.kotlin.mhp.models.Location
@@ -124,21 +127,61 @@ object MhpAnalysisHelper {
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess, TrackedAccess>>) {
-        racePairs.forEach { (left, right) ->
-            reporter.reportOn(
-                left.reportingLocation().source,
-                POSSIBLE_DATA_RACE,
-                left.symbol.name,
-                "${left.type.name} access in ${left.context.render()}",
-            )
-            reporter.reportOn(
-                right.reportingLocation().source,
-                POSSIBLE_DATA_RACE,
-                right.symbol.name,
-                "${right.type.name} access in ${right.context.render()}",
-            )
+        racePairs.filter { it.shouldReport() }.forEach { (left, right) ->
+            reportDiagnostic(left)
+            reportDiagnostic(right)
         }
     }
+
+    context(context: CheckerContext, reporter: DiagnosticReporter)
+    private fun reportDiagnostic(access: TrackedAccess) {
+        reporter.reportOn(
+            access.reportingLocation().source,
+            POSSIBLE_DATA_RACE,
+            access.symbol.name,
+            "${access.type.name} access in ${access.context.render()}",
+        )
+    }
+
+    // TODO: Understand if this predicate is right
+    private fun Pair<TrackedAccess, TrackedAccess>.shouldReport(): Boolean {
+        val sharedPath = first.trace.path
+            .zip(second.trace.path)
+            .takeWhile { (left, right) -> left.execution == right.execution }
+
+        if (sharedPath.size == first.trace.path.size &&
+            sharedPath.size == second.trace.path.size
+        ) {
+            return true
+        }
+
+        for ((left, right) in sharedPath) {
+            val call = left.execution as? Execution.FunctionCall ?: continue
+            val leftExecutesClosure = first.trace.executesClosurePassedAt(call)
+            val rightExecutesClosure = second.trace.executesClosurePassedAt(call)
+            if (leftExecutesClosure && rightExecutesClosure) continue
+
+            val leftBinding = left.binding as? BindingStep.FunctionArgument ?: return true
+            val rightBinding = right.binding as? BindingStep.FunctionArgument ?: return true
+            return leftBinding.parameter != rightBinding.parameter ||
+                leftExecutesClosure ||
+                rightExecutesClosure
+        }
+
+        return true
+    }
+
+    private fun AccessTrace.executesClosurePassedAt(call: Execution.FunctionCall): Boolean =
+        path.any { step ->
+            val closurePath = when (val execution = step.execution) {
+                is Execution.LambdaExpansion -> execution.closurePath
+                is Execution.ConservativelyExecutedClosure -> execution.closurePath
+                is Execution.FunctionCall -> return@any false
+            }
+            closurePath.any { closureStep ->
+                closureStep.execution == call && closureStep.binding is BindingStep.FunctionArgument
+            }
+        }
 
     private fun collectFindings(racePairs: List<Pair<TrackedAccess, TrackedAccess>>): List<MhpFinding> =
         racePairs.map { (left, right) ->

@@ -18,6 +18,5 @@ class MyClass {
 }
 
 suspend fun test(obj: MyClass, list: MutableList<String>) {
-    // TODO: Fix duplicated data-race
-    <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>obj<!>.process(<!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>)
+    obj.process(list)
 }
