@@ -23,7 +23,7 @@ suspend fun test(list: MutableList<String>) {
 }
 ```
 
-Conceptual tree with call effects expanded and metadata omitted:
+Conceptual tree with call effects expanded and tracking details omitted:
 
 ```text
 (scope S
@@ -51,21 +51,18 @@ resolved and interpreted by the MHP analysis.
 | `Scope` | Structured-concurrency join boundary. |
 | `Launch` | Launched body with a scope and coroutine context. |
 | `Context` | `withContext` boundary. |
-| `Meta.Sources` | Source locations used for diagnostics and call traces. |
-| `Meta.Locals` | Lexical locals that must not escape the subtree. |
-
-Smart constructors remove empty wrappers and collapse sequences with zero or one child.
+| `Locals` | Lexical locals whose identities belong to the subtree. |
 
 ## Accesses and State
 
-An `MHPAccess` contains:
+Each access contains:
 
-- the accessed symbol or property path;
-- its `AccessType`;
+- the identity of the accessed value and its property path;
+- the access kind;
 - coroutine scope and context;
-- source locations across calls.
+- source location, execution history, and value-flow history.
 
-`MHPState` contains three sets:
+The analysis state contains three sets:
 
 - `acs`: all accesses in the subtree;
 - `par`: accesses that may remain active after the subtree;
@@ -93,27 +90,19 @@ Tree-valued entries in an `Access` are executed in sequence with its direct acce
 
 ### Call
 
-For a `Call`, the analyzer obtains the callee tree and binds its formal value and receiver
-parameters to the actual arguments. Coroutine scopes and `CoroutineContext` values passed
-through ordinary value parameters are substituted like other values. Call-site locations are
-prepended to generated scope identifiers.
-
-Callee states without tree-valued arguments are cached and substituted at each call site.
-Calls with lambda or callable-reference arguments are interpreted directly so their trees can
-be invoked in the correct lexical scope. A repeated recursive call site contributes an empty
-state and a report warning.
-
-Before substituting actual arguments, pairs that are already data races in the callee are
-removed. Other MHP pairs remain available to become races through argument substitution.
+For a `Call`, the analyzer obtains the callee tree, resolves its value and receiver arguments,
+and interprets the tree using those values. Coroutine scopes and contexts flow through
+arguments in the same way. A repeated recursive call site contributes an empty state and a
+report warning.
 
 #### Unknown Function Bodies
 
-If no callee body or hardcoded model exists, the call is approximated as follows:
+If no callee body or known model exists, the call is approximated as follows:
 
 - every tracked receiver and argument may be accessed;
-- duplicate references passed through several arguments produce one access;
+- the same value passed through different arguments retains each value-flow history;
 - lambda and callable-reference arguments are assumed to run once, with unavailable
-  parameters treated as unknown values;
+  parameters ignored;
 - no additional launches, scopes, or context changes are invented beyond those already
   present in supplied callable bodies.
 
@@ -124,9 +113,11 @@ call site.
 
 ### Invoke
 
-For `Invoke`, a resolved tree-valued argument is analyzed in its definition scope. Existing
-races are removed before its parameters are bound to invocation arguments. An unresolved
-callable is treated conservatively as accessing itself and its tracked arguments.
+For `Invoke`, a resolved closure is analyzed using its captured values and invocation
+arguments.
+
+If no closure body is available, the invocation conservatively accesses the callable and
+argument values that remain trackable.
 
 ### Sequence and Branch
 
@@ -149,14 +140,13 @@ are mutually exclusive, so no cross-branch pairs are added.
 
 ```text
 repeat(child):
-    acs = child.acs
-    par = child.par
-    mhp = child.mhp ∪ (child.acs × child.par)
+    first = child with first-iteration identities
+    next = child with next-iteration identities
+    result = seq(first, next)
 ```
 
-The cross-product accounts for accesses that may execute in parallel across iterations.
-Dynamic context instances are freshened before this rule, because each iteration may construct
-a distinct dispatcher.
+Two representative iterations account for accesses that may execute in parallel across loop
+iterations. Values whose identity belongs to the loop are distinguished between them.
 
 ### Launch
 
@@ -193,19 +183,21 @@ context(C, child):
 Context identity is retained for the final race filter. A stable single-thread context can
 therefore suppress pairs confined to the same dispatcher.
 
-### Metadata
+### Access History
 
-`Meta.Sources` prepends argument-specific or call-site source locations to every access.
+Each access retains its source location, the calls or closures through which it executed, and
+the arguments through which its value flowed. Execution and value flow remain separate, so 
+captured access executed by a lambda is distinct from a value passed as a lambda argument.
 
-`Meta.Locals` removes accesses to its locals from `acs` and `par`, but retains `mhp` pairs
-already found inside the scope. Confined contexts rooted in escaping locals are freshened
-before those locals are removed.
+### Value Identity
+
+Lexical locals receive distinct identities across calls and loop iterations.
 
 ## Race Filtering
 
 After a function is analyzed, an MHP pair becomes a possible data race only when:
 
-1. both accesses have the same symbol/property path;
+1. both accesses refer to the same value instance and property path;
 2. at least one access is `WRITE` or `UNKNOWN`;
 3. both accesses are not confined to the same stable single-thread context.
 

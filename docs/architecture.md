@@ -15,18 +15,17 @@ converts FIR into an `AccessTree`. The tree retains relevant control flow, corou
 variable accesses, function calls, and source locations.
 
 The traversal also tracks property paths and lexical scopes. This distinguishes accesses to
-different properties or object instances and prevents local variables from leaking into
-surrounding analysis.
+different properties or object instances and distinguishes locals across calls and loop
+iterations.
 
 ## Interprocedural Analysis
 
 Function calls retain their callee and argument mapping in the access tree. During analysis,
-the callee tree is loaded or built, its parameters are bound to the call arguments, and its
-result is interpreted in the caller's scope. Reusable results are cached.
+arguments are resolved and the callee is interpreted using those values.
 
 Lambdas and callable references are represented as tree-valued arguments. Their bodies are
-interpreted when the corresponding callable parameter is invoked, preserving captured values
-and argument flow.
+interpreted using captured values and invocation arguments when the corresponding callable
+parameter is invoked.
 
 Calls without an available body are approximated conservatively. The plugin also provides
 models for common coroutine, standard-library, collection, and builder functions. Recursive
@@ -34,7 +33,7 @@ calls are cut off while preserving the analysis completed before the recursive e
 
 ## MHP Analysis
 
-[`MhpAnalysisVisitor`](../src/main/kotlin/org/jetbrains/kotlin/mhp/visitor/MhpAnalysisVisitor.kt)
+[`AnalysisVisitor`](../src/main/kotlin/org/jetbrains/kotlin/mhp/visitor/AnalysisVisitor.kt)
 interprets the tree into a state containing:
 
 - all accesses in the subtree;
@@ -53,7 +52,7 @@ context. The plugin suppresses pairs known to be safe, including compatible read
 confined to the same single-thread context.
 
 Each remaining pair produces compiler diagnostics at both access sites. The analysis uses
-exact access paths and does not perform general alias analysis.
+exact value identities and property paths and does not perform general alias analysis.
 
 ## Reporting
 
