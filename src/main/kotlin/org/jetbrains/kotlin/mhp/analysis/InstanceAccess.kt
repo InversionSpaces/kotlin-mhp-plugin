@@ -7,8 +7,8 @@ import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.ParameterSymbol
-import org.jetbrains.kotlin.mhp.models.ReferenceResolver
 import org.jetbrains.kotlin.mhp.models.Resolution
+import org.jetbrains.kotlin.mhp.models.ResolutionEnvironment
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueInstance
@@ -52,7 +52,7 @@ data class InstanceAccess(
             context = context.mapInstance { it.renameIteration(loop, from, to) },
         )
 
-    fun substitute(from: ReferenceResolver): InstanceAccess? {
+    fun substitute(from: ResolutionEnvironment): InstanceAccess? {
         val newInstance = instance.mapUninstantiated {
             (from.dereference(it) as? Resolution.Instance ?: return null).instance
         }

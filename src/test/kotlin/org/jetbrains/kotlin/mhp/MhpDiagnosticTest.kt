@@ -337,6 +337,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testRecursiveOpaqueArgumentDoesNotReuseOuterClosure() {
+        runTest("src/test/resources/testData/mhpDiagnostic/recursiveOpaqueArgumentDoesNotReuseOuterClosure.kt")
+    }
+
+    @Test
     fun testThreadConfinedLoopInvokeDispatcherRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopInvokeDispatcherRace.kt")
     }

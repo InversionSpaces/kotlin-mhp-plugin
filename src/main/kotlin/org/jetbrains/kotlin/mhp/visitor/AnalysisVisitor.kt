@@ -8,15 +8,17 @@ import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
-import org.jetbrains.kotlin.mhp.models.AnalysisScope
 import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CallSiteId
 import org.jetbrains.kotlin.mhp.models.Resolution
+import org.jetbrains.kotlin.mhp.models.ResolutionEnvironment
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.classSemantics
+import org.jetbrains.kotlin.mhp.models.closureOrNull
 import org.jetbrains.kotlin.mhp.models.dereference
+import org.jetbrains.kotlin.mhp.models.enter
 import org.jetbrains.kotlin.mhp.models.resolve
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
@@ -25,26 +27,26 @@ import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 class AnalysisVisitor(
     private val context: CheckerContext,
     private val accessBuildingVisitor: AccessBuildingVisitor,
-) : AccessTree.Visitor<AnalysisScope, AnalysisState>() {
+) : AccessTree.Visitor<ResolutionEnvironment, AnalysisState>() {
     private val activeCallSites = mutableSetOf<CallSiteId>()
 
-    fun analyze(tree: AccessTree): AnalysisState = visit(tree, AnalysisScope.root())
+    fun analyze(tree: AccessTree): AnalysisState = visit(tree, ArgumentBindings.empty)
 
-    override fun visitEmpty(data: AnalysisScope): AnalysisState = AnalysisState.empty
+    override fun visitEmpty(data: ResolutionEnvironment): AnalysisState = AnalysisState.empty
 
     override fun visitAccess(
         access: AccessTree.Access,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState = accessValues(access.vars, access.type, data)
 
     override fun visitBranch(
         branch: AccessTree.Branch,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState = branch.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::branch)
 
     override fun visitCall(
         call: AccessTree.Call,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val callee = accessBuildingVisitor.getAccessTree(call.symbol)
             ?: return accessValues(call.arguments.values(), data)
@@ -63,11 +65,11 @@ class AnalysisVisitor(
     private fun visitCallImpl(
         call: AccessTree.Call,
         callee: AccessTree,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val arguments = data.resolve(call.arguments).withInheritedCoroutineContext(call)
         val result = if (arguments.hasClosures) {
-            visit(callee, data.enter(arguments.onlyClosures()))
+            visit(callee, arguments.onlyClosures())
         } else {
             context.session.mhpStateStorage
                 .getOrCompute(call.symbol) {
@@ -101,7 +103,7 @@ class AnalysisVisitor(
 
     override fun visitContext(
         context: AccessTree.Context,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val resolved = data.resolve(context.context)
         return visit(context.child, data).contexted(resolved)
@@ -109,7 +111,7 @@ class AnalysisVisitor(
 
     override fun visitInvoke(
         invoke: AccessTree.Invoke,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val closure = data.closureOrNull(invoke.symbol)
             ?: return when (val target = data.dereference(invoke.symbol)) {
@@ -120,11 +122,11 @@ class AnalysisVisitor(
             }
 
         val arguments = data.resolve(closure.bind(invoke.args, invoke.argumentSources))
-        val invokeScope = closure.definitionScope.enter(arguments)
+        val invokeScope = closure.definitionEnvironment.enter(arguments)
         val result = if (invokeScope.hasClosures) {
             visit(closure.tree, invokeScope)
         } else {
-            visit(closure.tree, closure.definitionScope)
+            visit(closure.tree, closure.definitionEnvironment)
         }
 
         return result
@@ -135,7 +137,7 @@ class AnalysisVisitor(
 
     override fun visitLaunch(
         launch: AccessTree.Launch,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val context = data.resolve(launch.context)
         val scope = data.resolve(launch.scope)
@@ -146,7 +148,7 @@ class AnalysisVisitor(
 
     override fun visitLocals(
         locals: AccessTree.Meta.Locals,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val child = visit(locals.child, data)
         val resolvedLocals = locals.locals.mapToSet {
@@ -157,7 +159,7 @@ class AnalysisVisitor(
 
     override fun visitSources(
         sources: AccessTree.Meta.Sources,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState {
         val resolvedSources = buildMap {
             sources.sources.forEach { (symbol, source) ->
@@ -171,28 +173,28 @@ class AnalysisVisitor(
 
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState = visit(repeat.child, data).repeat(repeat.location)
 
     override fun visitScope(
         scope: AccessTree.Scope,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState = visit(scope.child, data).scoped()
 
     override fun visitSeq(
         seq: AccessTree.Seq,
-        data: AnalysisScope,
+        data: ResolutionEnvironment,
     ): AnalysisState = seq.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::seq)
 
     private fun accessValues(
         values: List<ArgumentValue>,
         type: AccessType,
-        scope: AnalysisScope,
+        scope: ResolutionEnvironment,
     ): AnalysisState = accessValues(values, scope) { type }
 
     private fun accessValues(
         values: List<ArgumentValue>,
-        scope: AnalysisScope,
+        scope: ResolutionEnvironment,
     ): AnalysisState =
         accessValues(values, scope) {
             if (it.symbol.classSemantics(context.session) != null) {
@@ -204,7 +206,7 @@ class AnalysisVisitor(
 
     private fun accessValues(
         values: List<ArgumentValue>,
-        scope: AnalysisScope,
+        scope: ResolutionEnvironment,
         accessType: (Resolution.Instance) -> AccessType,
     ): AnalysisState {
         val accesses = values.mapNotNullToSet { value ->
@@ -219,7 +221,7 @@ class AnalysisVisitor(
             .mapNotNull { scope.closureOrNull(it) }
             .map { closure ->
                 val arguments = scope.resolve(closure.bind(emptyList()))
-                visit(closure.tree, closure.definitionScope.enter(arguments))
+                visit(closure.tree, closure.definitionEnvironment.enter(arguments))
             }
 
         return (listOf(accessesState) + trees).fold(AnalysisState.empty, AnalysisState::seq)

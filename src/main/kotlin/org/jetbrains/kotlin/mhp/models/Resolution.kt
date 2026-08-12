@@ -14,7 +14,7 @@ sealed interface Resolution {
     data class Closure(
         val tree: AccessTree,
         val parameters: List<ParameterSymbol>,
-        val definitionScope: AnalysisScope,
+        val definitionEnvironment: ResolutionEnvironment,
     ) : Resolution {
         fun bind(
             arguments: List<ArgumentValue>,

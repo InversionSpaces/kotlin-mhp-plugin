@@ -2,19 +2,19 @@ package org.jetbrains.kotlin.mhp.models
 
 class ArgumentBindings private constructor(
     private val bindings: Map<ParameterSymbol, Binding>,
-) : ReferenceResolver {
+) : ResolutionEnvironment {
     private data class Binding(
         val value: Resolution,
         val source: ResolvedSource?,
     )
 
-    val hasClosures: Boolean get() = bindings.values.any { it.value is Resolution.Closure }
+    override val hasClosures: Boolean get() = bindings.values.any { it.value is Resolution.Closure }
 
     fun onlyClosures(): ArgumentBindings = ArgumentBindings(bindings.filterValues { it.value is Resolution.Closure })
 
     fun sourceOf(parameter: ParameterSymbol): ResolvedSource? = bindings[parameter]?.source
 
-    fun closureOrNull(symbol: ValueSymbol): Resolution.Closure? =
+    override fun closureOrNull(symbol: ValueSymbol): Resolution.Closure? =
         (symbol as? ParameterSymbol)?.let { bindings[it]?.value as? Resolution.Closure }
 
     override fun referenceOrNull(symbol: ValueSymbol): Resolution.Value? =
