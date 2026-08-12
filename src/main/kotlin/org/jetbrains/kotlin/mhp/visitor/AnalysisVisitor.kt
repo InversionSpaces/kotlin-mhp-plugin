@@ -2,8 +2,11 @@ package org.jetbrains.kotlin.mhp.visitor
 
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
+import org.jetbrains.kotlin.mhp.analysis.AccessTrace
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
+import org.jetbrains.kotlin.mhp.analysis.ExecutionStep
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
+import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
@@ -11,7 +14,10 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.BoundResolution
 import org.jetbrains.kotlin.mhp.models.CallSiteId
+import org.jetbrains.kotlin.mhp.models.LocatedValue
+import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.Resolution
 import org.jetbrains.kotlin.mhp.models.ResolutionEnvironment
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
@@ -20,68 +26,63 @@ import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.models.closureOrNull
 import org.jetbrains.kotlin.mhp.models.dereference
 import org.jetbrains.kotlin.mhp.models.enter
+import org.jetbrains.kotlin.mhp.models.nonSynthetic
+import org.jetbrains.kotlin.mhp.models.referenceOrNull
 import org.jetbrains.kotlin.mhp.models.resolve
+import org.jetbrains.kotlin.mhp.models.resolveFunctionArguments
+import org.jetbrains.kotlin.mhp.models.resolveLambdaArguments
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
-import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
 class AnalysisVisitor(
     private val context: CheckerContext,
     private val accessBuildingVisitor: AccessBuildingVisitor,
-) : AccessTree.Visitor<ResolutionEnvironment, AnalysisState>() {
+) : AccessTree.Visitor<AnalysisVisitor.AnalysisContext, AnalysisState>() {
     private val activeCallSites = mutableSetOf<CallSiteId>()
 
-    fun analyze(tree: AccessTree): AnalysisState = visit(tree, ArgumentBindings.empty)
+    fun analyze(tree: AccessTree): AnalysisState = visit(tree, AnalysisContext(ArgumentBindings.empty))
 
-    override fun visitEmpty(data: ResolutionEnvironment): AnalysisState = AnalysisState.empty
+    override fun visitEmpty(data: AnalysisContext): AnalysisState = AnalysisState.empty
 
     override fun visitAccess(
         access: AccessTree.Access,
-        data: ResolutionEnvironment,
-    ): AnalysisState = accessValues(access.vars, access.type, data)
+        data: AnalysisContext,
+    ): AnalysisState = accessValues(access.values, access.type, data)
 
     override fun visitBranch(
         branch: AccessTree.Branch,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState = branch.children.map { visit(it, data) }.foldM(AnalysisState::branch)
 
     override fun visitCall(
         call: AccessTree.Call,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState {
+        val execution = ExecutionStep.FunctionCall(
+            callee = call.symbol,
+            location = call.location,
+        )
         val callee = accessBuildingVisitor.getAccessTree(call.symbol)
-            ?: return accessValues(call.arguments.values(), data)
+            ?: return accessValues(call.arguments.values(), data.enter(execution))
 
         if (!activeCallSites.add(call.siteId)) {
             return approximateRecursiveCall(call.siteId)
         }
 
         return try {
-            visitCallImpl(call, callee, data)
+            val environment = data.environment
+                .resolveFunctionArguments(call.arguments)
+                .withInheritedCoroutineContext(call)
+            analyzeInvocation(
+                body = callee,
+                environment = environment,
+                location = call.location,
+                execution = execution,
+                data = data,
+            )
         } finally {
             activeCallSites.remove(call.siteId)
         }
-    }
-
-    private fun visitCallImpl(
-        call: AccessTree.Call,
-        callee: AccessTree,
-        data: ResolutionEnvironment,
-    ): AnalysisState {
-        val arguments = data.resolve(call.arguments).withInheritedCoroutineContext(call)
-        val result = if (arguments.hasClosures) {
-            visit(callee, arguments.onlyClosures())
-        } else {
-            context.session.mhpStateStorage
-                .getOrCompute(call.symbol) {
-                    analyze(callee)
-                }
-        }
-
-        return result
-            .prependCallSite(call.location)
-            .bindArguments(arguments)
-            .instantiateDynamic()
     }
 
     private fun ArgumentBindings.withInheritedCoroutineContext(call: AccessTree.Call): ArgumentBindings {
@@ -97,140 +98,170 @@ class AnalysisVisitor(
             .toArgumentSymbol()
         return withDefault(
             contextParameter,
-            Resolution.Instance(ValueInstance.fromSymbol(SyntheticValue.InheritedCoroutineContext)),
+            BoundResolution(
+                Resolution.Instance(ValueInstance.fromSymbol(SyntheticValue.InheritedCoroutineContext)),
+            ),
         )
     }
 
     override fun visitContext(
         context: AccessTree.Context,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState {
-        val resolved = data.resolve(context.context)
+        val resolved = data.environment.resolve(context.context)
         return visit(context.child, data).contexted(resolved)
     }
 
     override fun visitInvoke(
         invoke: AccessTree.Invoke,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState {
-        val closure = data.closureOrNull(invoke.symbol)
-            ?: return when (val target = data.dereference(invoke.symbol)) {
+        val invokeLocation = invoke.location as? Location.Source
+        val closureBinding = data.environment.closureOrNull(invoke.symbol)
+            ?: return when (data.environment.dereference(invoke.symbol).resolution) {
                 is Resolution.Instance ->
-                    accessValues(listOf(ArgumentValue.Value(target.symbol)) + invoke.args, data)
+                    accessValues(
+                        listOf(LocatedValue(ArgumentValue.Value(invoke.symbol), invokeLocation)) + invoke.arguments,
+                        data,
+                    )
 
-                is Resolution.Opaque -> accessValues(invoke.args, data)
+                is Resolution.Opaque -> accessValues(invoke.arguments, data)
+
+                is Resolution.Closure -> error("Closure resolution was not returned by closureOrNull")
             }
-
-        val arguments = data.resolve(closure.bind(invoke.args, invoke.argumentSources))
-        val invokeScope = closure.definitionEnvironment.enter(arguments)
-        val result = if (invokeScope.hasClosures) {
-            visit(closure.tree, invokeScope)
-        } else {
-            visit(closure.tree, closure.definitionEnvironment)
-        }
-
-        return result
-            .prependCallSite(invoke.location)
-            .bindArguments(arguments)
-            .instantiateDynamic()
+        val closure = closureBinding.resolution as Resolution.Closure
+        val arguments = data.environment.resolveLambdaArguments(closure.bind(invoke.arguments))
+        val environment = closure.definitionEnvironment.enter(arguments)
+        return analyzeInvocation(
+            body = closure.tree,
+            environment = environment,
+            location = invoke.location,
+            execution =
+                ExecutionStep.LambdaExpansion(
+                    closureBindings = closureBinding.bindings,
+                    location = invokeLocation,
+                ),
+            data = data,
+        )
     }
 
     override fun visitLaunch(
         launch: AccessTree.Launch,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState {
-        val context = data.resolve(launch.context)
-        val scope = data.resolve(launch.scope)
+        val context = data.environment.resolve(launch.context)
+        val scope = data.environment.resolve(launch.scope)
         return visit(launch.child, data)
             .contexted(context)
             .launch(scope)
     }
 
     override fun visitLocals(
-        locals: AccessTree.Meta.Locals,
-        data: ResolutionEnvironment,
+        locals: AccessTree.Locals,
+        data: AnalysisContext,
     ): AnalysisState {
         val child = visit(locals.child, data)
         val resolvedLocals = locals.locals.mapToSet {
-            (data.referenceOrNull(it) as? Resolution.Instance)?.symbol ?: it
+            val resolution = data.environment.referenceOrNull(it)?.resolution
+            (resolution as? Resolution.Instance)?.symbol ?: it
         }
         return child.instantiateLocals(resolvedLocals)
     }
 
-    override fun visitSources(
-        sources: AccessTree.Meta.Sources,
-        data: ResolutionEnvironment,
-    ): AnalysisState {
-        val resolvedSources = buildMap {
-            sources.sources.forEach { (symbol, source) ->
-                put(symbol, source)
-                (data.referenceOrNull(symbol) as? Resolution.Instance)?.let { put(it.symbol, source) }
-            }
-        }
-        return visit(sources.child, data)
-            .withInliningSources(resolvedSources, sources.defaultSource)
-    }
-
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState = visit(repeat.child, data).repeat(repeat.location)
 
     override fun visitScope(
         scope: AccessTree.Scope,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState = visit(scope.child, data).scoped()
 
     override fun visitSeq(
         seq: AccessTree.Seq,
-        data: ResolutionEnvironment,
+        data: AnalysisContext,
     ): AnalysisState = seq.children.map { visit(it, data) }.foldM(AnalysisState::seq)
 
     private fun accessValues(
-        values: List<ArgumentValue>,
+        values: List<LocatedValue>,
         type: AccessType,
-        scope: ResolutionEnvironment,
-    ): AnalysisState = AnalysisState.acs(resolveAccesses(values, scope) { type })
+        data: AnalysisContext,
+    ): AnalysisState = AnalysisState.acs(resolveAccesses(values, data) { type })
 
     private fun accessValues(
-        values: List<ArgumentValue>,
-        scope: ResolutionEnvironment,
+        values: List<LocatedValue>,
+        data: AnalysisContext,
     ): AnalysisState {
-        val accesses = resolveAccesses(values, scope) {
+        val accesses = resolveAccesses(values, data) {
             if (it.symbol.classSemantics(context.session) != null) {
                 AccessType.THREAD_SAFE
             } else {
                 AccessType.UNKNOWN
             }
         }
-        return AnalysisState.acs(accesses).seq(accessClosures(values, scope))
+        return AnalysisState.acs(accesses).seq(accessClosures(values, data))
     }
 
     private fun resolveAccesses(
-        values: List<ArgumentValue>,
-        scope: ResolutionEnvironment,
+        values: List<LocatedValue>,
+        data: AnalysisContext,
         accessType: (Resolution.Instance) -> AccessType,
-    ): Set<InstanceAccess> =
-        values.mapNotNullToSet { value ->
-            val symbol = (value as? ArgumentValue.Value)?.symbol ?: return@mapNotNullToSet null
-            val resolved = scope.dereference(value) as? Resolution.Instance ?: return@mapNotNullToSet null
-            InstanceAccess(ValueInstance.fromSymbol(symbol), accessType(resolved))
+    ): Set<TrackedAccess> =
+        values.mapNotNullToSet { located ->
+            val value = located.value as? ArgumentValue.Value ?: return@mapNotNullToSet null
+            val resolved = data.environment.dereference(value)
+            val instance = resolved.resolution as? Resolution.Instance ?: return@mapNotNullToSet null
+            if (instance.symbol.nonSynthetic() == null) return@mapNotNullToSet null
+            TrackedAccess(
+                access = InstanceAccess(instance.instance, accessType(instance)),
+                trace =
+                    AccessTrace(
+                        location = located.location,
+                        execution = data.execution,
+                        bindings = resolved.bindings,
+                    ),
+            )
         }
 
     private fun accessClosures(
-        values: List<ArgumentValue>,
-        scope: ResolutionEnvironment,
+        values: List<LocatedValue>,
+        data: AnalysisContext,
     ): AnalysisState {
-        // TODO: unlike visitCall/visitInvoke, an escaping closure is visited without
-        //  prependCallSite/bindArguments/instantiateDynamic. Decide whether that is intended.
         val trees = values
-            .mapNotNull { scope.closureOrNull(it) }
-            .map { closure ->
-                val arguments = scope.resolve(closure.bind(emptyList()))
-                visit(closure.tree, closure.definitionEnvironment.enter(arguments))
+            .mapNotNull { located ->
+                data.environment.closureOrNull(located.value)?.let { located to it }
+            }.map { (located, closureBinding) ->
+                val closure = closureBinding.resolution as Resolution.Closure
+                val arguments = data.environment.resolveLambdaArguments(closure.bind(emptyList()))
+                val environment = closure.definitionEnvironment.enter(arguments)
+                val closureData = data
+                    .withEnvironment(environment)
+                    .enter(
+                        ExecutionStep.ConservativelyExecutedClosure(
+                            closureBindings = closureBinding.bindings,
+                            location = located.location,
+                        ),
+                    )
+                visit(closure.tree, closureData)
             }
 
         return trees.foldM(AnalysisState::seq)
+    }
+
+    private fun analyzeInvocation(
+        body: AccessTree,
+        environment: ResolutionEnvironment,
+        location: Location,
+        execution: ExecutionStep,
+        data: AnalysisContext,
+    ): AnalysisState {
+        val invocationData = data
+            .withEnvironment(environment)
+            .enter(execution)
+        return visit(body, invocationData)
+            .prependCallSite(location)
+            .instantiateDynamic()
     }
 
     private fun approximateRecursiveCall(siteId: CallSiteId): AnalysisState {
@@ -240,5 +271,14 @@ class AnalysisVisitor(
         )
 
         return AnalysisState.empty
+    }
+
+    data class AnalysisContext(
+        val environment: ResolutionEnvironment,
+        val execution: List<ExecutionStep> = emptyList(),
+    ) {
+        fun withEnvironment(environment: ResolutionEnvironment): AnalysisContext = copy(environment = environment)
+
+        fun enter(step: ExecutionStep): AnalysisContext = copy(execution = execution + step)
     }
 }

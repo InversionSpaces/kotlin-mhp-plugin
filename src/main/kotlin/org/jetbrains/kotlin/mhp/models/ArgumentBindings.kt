@@ -1,34 +1,29 @@
 package org.jetbrains.kotlin.mhp.models
 
 class ArgumentBindings private constructor(
-    private val bindings: Map<ParameterSymbol, Binding>,
+    private val bindings: Map<ParameterSymbol, BoundResolution>,
 ) : ResolutionEnvironment {
-    private data class Binding(
-        val value: Resolution,
-        val source: ResolvedSource?,
-    )
-
-    override val hasClosures: Boolean get() = bindings.values.any { it.value is Resolution.Closure }
-
-    fun onlyClosures(): ArgumentBindings = ArgumentBindings(bindings.filterValues { it.value is Resolution.Closure })
-
-    fun sourceOf(parameter: ParameterSymbol): ResolvedSource? = bindings[parameter]?.source
-
-    override fun closureOrNull(symbol: ValueSymbol): Resolution.Closure? =
-        (symbol as? ParameterSymbol)?.let { bindings[it]?.value as? Resolution.Closure }
-
-    override fun referenceOrNull(symbol: ValueSymbol): Resolution.Value? =
+    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution? =
         when (symbol) {
             is ValueParameter,
             is ReceiverParameter,
             is ClassThis,
-            -> bindings[symbol]?.value as? Resolution.Value
+            -> bindings[symbol]
 
             is PropertyReference -> {
                 val root = symbol.root ?: return null
-                val rootReference = referenceOrNull(root) as? Resolution.Instance ?: return null
-                val property = PropertyReference(rootReference.symbol, symbol.symbol)
-                Resolution.Instance(rootReference.instance.withSymbol(property))
+                val rootBinding = bindingOrNull(root) ?: return null
+                when (val rootResolution = rootBinding.resolution) {
+                    is Resolution.Instance -> {
+                        val property = PropertyReference(rootResolution.symbol, symbol.symbol)
+                        rootBinding.copy(
+                            resolution = Resolution.Instance(rootResolution.instance.withSymbol(property)),
+                        )
+                    }
+
+                    is Resolution.Closure -> rootBinding.copy(resolution = Resolution.Opaque)
+                    is Resolution.Opaque -> rootBinding
+                }
             }
 
             is SyntheticValue,
@@ -39,23 +34,22 @@ class ArgumentBindings private constructor(
 
     fun withDefault(
         parameter: ParameterSymbol,
-        value: Resolution,
+        value: BoundResolution,
     ): ArgumentBindings =
         if (parameter in bindings) {
             this
         } else {
-            ArgumentBindings(bindings + (parameter to Binding(value, null)))
+            ArgumentBindings(bindings + (parameter to value))
         }
 
     class Builder {
-        private val bindings = mutableMapOf<ParameterSymbol, Binding>()
+        private val bindings = mutableMapOf<ParameterSymbol, BoundResolution>()
 
         fun put(
             parameter: ParameterSymbol,
-            value: Resolution,
-            source: ResolvedSource? = null,
+            value: BoundResolution,
         ) {
-            bindings[parameter] = Binding(value, source)
+            bindings[parameter] = value
         }
 
         fun build(): ArgumentBindings = ArgumentBindings(bindings.toMap())

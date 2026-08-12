@@ -2,6 +2,7 @@ package org.jetbrains.kotlin.mhp.handlers
 
 import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.LocatedValue
 import java.util.IdentityHashMap
 
 class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Unit>() {
@@ -22,7 +23,7 @@ class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Uni
         access: AccessTree.Access,
         data: Unit,
     ) {
-        collectArguments(access.vars)
+        collectArguments(access.values)
     }
 
     override fun visitBranch(
@@ -50,7 +51,7 @@ class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Uni
         invoke: AccessTree.Invoke,
         data: Unit,
     ) {
-        collectArguments(invoke.args)
+        collectArguments(invoke.arguments)
     }
 
     override fun visitLaunch(
@@ -61,17 +62,10 @@ class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Uni
     }
 
     override fun visitLocals(
-        locals: AccessTree.Meta.Locals,
+        locals: AccessTree.Locals,
         data: Unit,
     ) {
         visit(locals.child, Unit)
-    }
-
-    override fun visitSources(
-        sources: AccessTree.Meta.Sources,
-        data: Unit,
-    ) {
-        visit(sources.child, Unit)
     }
 
     override fun visitRepeat(
@@ -99,8 +93,8 @@ class TreeArgumentCollector private constructor() : AccessTree.Visitor<Unit, Uni
         tree.children.forEach { visit(it, Unit) }
     }
 
-    private fun collectArguments(arguments: Iterable<ArgumentValue>) {
-        arguments.filterIsInstance<ArgumentValue.Tree>().forEach(::collectArgument)
+    private fun collectArguments(arguments: Iterable<LocatedValue>) {
+        arguments.forEach { if (it.value is ArgumentValue.Tree) collectArgument(it.value) }
     }
 
     private fun collectArgument(treeArgument: ArgumentValue.Tree) {

@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.isRace
-import org.jetbrains.kotlin.mhp.models.ResolvedSource
+import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.FunctionInfo
 import org.jetbrains.kotlin.mhp.report.LocationInfo
@@ -126,13 +126,13 @@ object MhpAnalysisHelper {
     private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess, TrackedAccess>>) {
         racePairs.forEach { (left, right) ->
             reporter.reportOn(
-                left.reportingSource().source,
+                left.reportingLocation().source,
                 POSSIBLE_DATA_RACE,
                 left.symbol.name,
                 "${left.type.name} access in ${left.context.render()}",
             )
             reporter.reportOn(
-                right.reportingSource().source,
+                right.reportingLocation().source,
                 POSSIBLE_DATA_RACE,
                 right.symbol.name,
                 "${right.type.name} access in ${right.context.render()}",
@@ -159,13 +159,13 @@ object MhpAnalysisHelper {
         AccessInfo(
             type = access.type,
             message = "${access.type.name} access in ${access.context.render()}",
-            location = access.reportingSource().extractLocation(),
-            trace = access.trace.map { TraceEntry(location = it.extractLocation()) },
+            location = access.reportingLocation().extractLocation(),
+            trace = access.trace.traceLocations().map { TraceEntry(location = it.extractLocation()) },
             scope = access.scope.render(),
             context = access.context.render(),
         )
 
-    private fun ResolvedSource.extractLocation(): LocationInfo = extractLocation(file, source)
+    private fun Location.Source.extractLocation(): LocationInfo = extractLocation(file, source)
 
     private fun extractLocation(
         file: FirFile,

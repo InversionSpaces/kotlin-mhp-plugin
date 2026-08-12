@@ -25,7 +25,7 @@ class SExprSerializer(
         access: AccessTree.Access,
         data: Int,
     ): String {
-        val vars = access.vars.joinToString(" ") { serializeArgument(it) }
+        val vars = access.values.joinToString(" ") { serializeArgument(it.value) }
         val type = access.type.name.lowercase()
         return if (vars.isEmpty()) "${prefix(data)}($type)" else "${prefix(data)}($type $vars)"
     }
@@ -50,7 +50,7 @@ class SExprSerializer(
         data: Int,
     ): String {
         val name = serializeValueSymbol(invoke.symbol)
-        val args = invoke.args.joinToString(" ") { serializeArgument(it) }
+        val args = invoke.arguments.joinToString(" ") { serializeArgument(it.value) }
         return if (args.isEmpty()) "${prefix(data)}(call $name)" else "${prefix(data)}(call $name $args)"
     }
 
@@ -63,20 +63,11 @@ class SExprSerializer(
     }
 
     override fun visitLocals(
-        locals: AccessTree.Meta.Locals,
+        locals: AccessTree.Locals,
         data: Int,
     ): String {
         val symbols = locals.locals.joinToString(" ") { serializeValueSymbol(it) }
         return serializeWrapping(locals, "meta locals $symbols", data)
-    }
-
-    override fun visitSources(
-        sources: AccessTree.Meta.Sources,
-        data: Int,
-    ): String {
-        val keys = sources.sources.keys.joinToString(" ") { serializeValueSymbol(it) }
-        val suffix = if (keys.isEmpty()) "" else " $keys"
-        return serializeWrapping(sources, "meta sources$suffix", data)
     }
 
     override fun visitRepeat(

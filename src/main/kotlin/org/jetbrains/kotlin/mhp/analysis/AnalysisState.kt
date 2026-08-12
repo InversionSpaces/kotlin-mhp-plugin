@@ -1,15 +1,10 @@
 package org.jetbrains.kotlin.mhp.analysis
 
-import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.mhp.filterNotToSet
-import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
-import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.ParameterSymbol
-import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import kotlin.collections.plus
@@ -62,13 +57,6 @@ data class AnalysisState(
             },
         )
 
-    fun withInliningSources(
-        sources: Map<ValueSymbol, ResolvedSource>,
-        defaultSource: ResolvedSource,
-    ): AnalysisState = mapAccesses { it.withInliningSources(sources, defaultSource) }
-
-    fun bindArguments(arguments: ArgumentBindings): AnalysisState = mapNotNullAccesses { it.bindArguments(arguments) }
-
     fun prependCallSite(location: Location): AnalysisState = mapAccesses { it.prependToken(Token.CallSite(location)) }
 
     fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState = mapAccesses { it.instantiateLocals(locals) }
@@ -86,23 +74,12 @@ data class AnalysisState(
             },
         )
 
-    private fun mapNotNullAccesses(transform: (TrackedAccess) -> TrackedAccess?): AnalysisState =
-        AnalysisState(
-            acs = acs.mapNotNullToSet(transform),
-            par = par.mapNotNullToSet(transform),
-            mhp = mhp.mapNotNullToSet { (left, right) ->
-                transform(left)?.let { l ->
-                    transform(right)?.let { r -> l to r }
-                }
-            },
-        )
-
     companion object {
         val empty: AnalysisState = AnalysisState(emptySet(), emptySet(), emptySet())
 
-        fun acs(accesses: Set<InstanceAccess>): AnalysisState =
+        fun acs(accesses: Set<TrackedAccess>): AnalysisState =
             AnalysisState(
-                acs = accesses.mapToSet { TrackedAccess(it) },
+                acs = accesses,
                 par = emptySet(),
                 mhp = emptySet(),
             )

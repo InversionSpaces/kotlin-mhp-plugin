@@ -4,13 +4,8 @@ class ClosureInvocationEnvironment private constructor(
     private val frame: ArgumentBindings,
     private val parent: ResolutionEnvironment,
 ) : ResolutionEnvironment {
-    override val hasClosures: Boolean get() = frame.hasClosures || parent.hasClosures
-
-    override fun referenceOrNull(symbol: ValueSymbol): Resolution.Value? =
-        frame.referenceOrNull(symbol) ?: parent.referenceOrNull(symbol)
-
-    override fun closureOrNull(symbol: ValueSymbol): Resolution.Closure? =
-        frame.closureOrNull(symbol) ?: parent.closureOrNull(symbol)
+    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution? =
+        frame.bindingOrNull(symbol) ?: parent.bindingOrNull(symbol)
 
     companion object {
         fun enter(

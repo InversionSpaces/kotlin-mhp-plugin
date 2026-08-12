@@ -134,6 +134,15 @@ private class JsonBuilder(
             .append(value)
     }
 
+    infix fun String.boolean(value: Boolean) {
+        comma()
+        sb
+            .append("\"")
+            .append(escapeJson(this))
+            .append("\": ")
+            .append(value)
+    }
+
     infix fun String.obj(block: JsonBuilder.() -> Unit) {
         comma()
         sb.append("\"").append(escapeJson(this)).append("\": ")

@@ -13,8 +13,8 @@ fun recurse(
 suspend fun test(list: MutableList<String>) {
     coroutineScope {
         launch {
-            recurse(1, <!POSSIBLE_DATA_RACE!>list<!>)
+            recurse(1, <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>)
         }
-        <!POSSIBLE_DATA_RACE!>list<!>.add("parallel")
+        <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>.add("parallel")
     }
 }

@@ -1,24 +1,15 @@
 package org.jetbrains.kotlin.mhp.analysis
 
 import org.jetbrains.kotlin.mhp.models.AccessType
-import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Location
-import org.jetbrains.kotlin.mhp.models.ParameterSymbol
-import org.jetbrains.kotlin.mhp.models.Resolution
-import org.jetbrains.kotlin.mhp.models.ResolutionEnvironment
-import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
-import org.jetbrains.kotlin.mhp.models.dereference
 import org.jetbrains.kotlin.mhp.models.findRoot
 import org.jetbrains.kotlin.mhp.models.mapInstance
-import org.jetbrains.kotlin.mhp.models.mapUninstantiated
-import org.jetbrains.kotlin.mhp.models.nonSynthetic
-import org.jetbrains.kotlin.mhp.models.resolve
 
 data class InstanceAccess(
     val instance: ValueInstance,
@@ -52,18 +43,6 @@ data class InstanceAccess(
             context = context.mapInstance { it.renameIteration(loop, from, to) },
         )
 
-    fun substitute(from: ResolutionEnvironment): InstanceAccess? {
-        val newInstance = instance.mapUninstantiated {
-            (from.dereference(it) as? Resolution.Instance ?: return null).instance
-        }
-
-        return copy(
-            instance = newInstance.takeIf { it.symbol.nonSynthetic() != null } ?: return null,
-            scope = from.resolve(scope),
-            context = from.resolve(context),
-        )
-    }
-
     fun instantiateLocals(locals: Set<ValueSymbol>): InstanceAccess =
         mapInstances { inst ->
             inst.instantiate { symbol ->
@@ -83,8 +62,7 @@ data class InstanceAccess(
 
 data class TrackedAccess(
     val access: InstanceAccess,
-    val trace: List<ResolvedSource> = emptyList(),
-    val argumentFlow: List<ResolvedSource> = emptyList(),
+    val trace: AccessTrace,
 ) {
     val symbol: ValueSymbol get() = access.symbol
     val type: AccessType get() = access.type
@@ -95,27 +73,6 @@ data class TrackedAccess(
 
     fun replaceCurrentContext(target: CoroutineContext): TrackedAccess =
         copy(access = access.replaceCurrentContext(target))
-
-    fun bindArguments(arguments: ArgumentBindings): TrackedAccess? {
-        val source = (symbol.rootSymbol as? ParameterSymbol)?.let(arguments::sourceOf)
-        return access.substitute(arguments)?.let { substituted ->
-            copy(
-                access = substituted,
-                trace = source?.let { listOf(it) + trace } ?: trace,
-                argumentFlow = source?.let { argumentFlow + it } ?: argumentFlow,
-            )
-        }
-    }
-
-    fun withInliningSources(
-        sources: Map<ValueSymbol, ResolvedSource>,
-        defaultSource: ResolvedSource,
-    ): TrackedAccess {
-        val source = symbol.findRoot { it in sources }?.let { sources[it] }
-        return copy(
-            trace = listOf(source ?: defaultSource) + trace,
-        )
-    }
 
     fun prependToken(token: Token): TrackedAccess = copy(access = access.prependToken(token))
 
@@ -129,8 +86,5 @@ data class TrackedAccess(
         to: Int,
     ): TrackedAccess = copy(access = access.renameIteration(loop, from, to))
 
-    fun reportingSource(): ResolvedSource =
-        argumentFlow.lastOrNull()
-            ?: trace.lastOrNull()
-            ?: error("Tracked access has no source for ${symbol.render()}")
+    fun reportingLocation(): Location.Source = trace.reportingLocation()
 }

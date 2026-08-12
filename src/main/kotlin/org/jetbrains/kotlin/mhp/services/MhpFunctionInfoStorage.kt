@@ -9,9 +9,11 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.LocatedValue
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.ValueInstance
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 
 class MhpFunctionInfoStorage(
@@ -44,12 +46,22 @@ class MhpFunctionInfoStorage(
 
     private fun getHardcodedTree(symbol: FirFunctionSymbol<*>): AccessTree? {
         val location = Location.Special("<${symbol.callableId}>")
+
+        fun invoke(
+            target: ValueSymbol,
+            vararg arguments: ArgumentValue,
+        ): AccessTree = AccessTree.invoke(
+            target,
+            arguments.map(::LocatedValue),
+            location
+        )
+
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {
                 val blockParam = symbol.valueParameterSymbols.single()
                 val scopeSymbol = SyntheticValue.DefinedCoroutineScope
                 val arg = ArgumentValue.Value(scopeSymbol)
-                val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
+                val block = invoke(blockParam.toArgumentSymbol(), arg)
                 AccessTree.scope(child = block)
             }
 
@@ -66,7 +78,7 @@ class MhpFunctionInfoStorage(
                 val scope = CoroutineScope.Reference(ValueInstance.fromSymbol(scopeSymbol))
                 val context = CoroutineContext.Reference(ValueInstance.fromSymbol(contextParam.toArgumentSymbol()))
                 val arg = ArgumentValue.Value(scopeSymbol)
-                val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
+                val block = invoke(blockParam.toArgumentSymbol(), arg)
                 AccessTree.launch(
                     child = block,
                     scope = scope,
@@ -81,7 +93,7 @@ class MhpFunctionInfoStorage(
                 val context = CoroutineContext.Reference(ValueInstance.fromSymbol(contextSymbol))
                 val scopeSymbol = SyntheticValue.DefinedCoroutineScope
                 val arg = ArgumentValue.Value(scopeSymbol)
-                val block = AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(arg), location = location)
+                val block = invoke(blockParam.toArgumentSymbol(), arg)
                 AccessTree.scope(
                     child =
                         AccessTree.context(
@@ -97,7 +109,7 @@ class MhpFunctionInfoStorage(
                 requireNotNull(receiverSymbol) { "let function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
-                AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
+                invoke(blockParam.toArgumentSymbol(), receiverRef)
             }
 
             // T.also { block(this) } - receiver flows as regular parameter
@@ -106,7 +118,7 @@ class MhpFunctionInfoStorage(
                 requireNotNull(receiverSymbol) { "also function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
-                AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
+                invoke(blockParam.toArgumentSymbol(), receiverRef)
             }
 
             // T.run { this.block() } - receiver flows as lambda receiver
@@ -116,9 +128,9 @@ class MhpFunctionInfoStorage(
                 val receiverSymbol = symbol.receiverParameterSymbol
                 if (receiverSymbol != null) {
                     val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
-                    AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
+                    invoke(blockParam.toArgumentSymbol(), receiverRef)
                 } else {
-                    AccessTree.invoke(blockParam.toArgumentSymbol(), args = emptyList(), location = location)
+                    invoke(blockParam.toArgumentSymbol())
                 }
             }
 
@@ -128,7 +140,7 @@ class MhpFunctionInfoStorage(
                 requireNotNull(receiverSymbol) { "apply function should have a receiver parameter" }
                 val blockParam = symbol.valueParameterSymbols.single()
                 val receiverRef = ArgumentValue.Value(receiverSymbol.toArgumentSymbol())
-                AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
+                invoke(blockParam.toArgumentSymbol(), receiverRef)
             }
 
             // with(receiver) { receiver.block() } - first param flows as lambda receiver
@@ -136,24 +148,20 @@ class MhpFunctionInfoStorage(
                 val receiverParam = symbol.valueParameterSymbols.first()
                 val blockParam = symbol.valueParameterSymbols.last()
                 val receiverRef = ArgumentValue.Value(receiverParam.toArgumentSymbol())
-                AccessTree.invoke(blockParam.toArgumentSymbol(), args = listOf(receiverRef), location = location)
+                invoke(blockParam.toArgumentSymbol(), receiverRef)
             }
 
             // synchronized(lock) { block() } - lock not passed to block
             FunctionNames.synchronized -> {
                 val blockParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(blockParam.toArgumentSymbol(), args = emptyList(), location = location)
+                invoke(blockParam.toArgumentSymbol())
             }
 
             // repeat(times) { action(index) } - index is unhandled
             FunctionNames.repeat -> {
                 val actionParam = symbol.valueParameterSymbols.last()
                 AccessTree.repeat(
-                    AccessTree.invoke(
-                        actionParam.toArgumentSymbol(),
-                        args = listOf(ArgumentValue.Unhandled),
-                        location = location,
-                    ),
+                    invoke(actionParam.toArgumentSymbol(), ArgumentValue.Unhandled),
                     location = location,
                 )
             }
@@ -162,11 +170,7 @@ class MhpFunctionInfoStorage(
             FunctionNames.forEach -> {
                 val actionParam = symbol.valueParameterSymbols.single()
                 AccessTree.repeat(
-                    AccessTree.invoke(
-                        actionParam.toArgumentSymbol(),
-                        args = listOf(ArgumentValue.Unhandled),
-                        location = location,
-                    ),
+                    invoke(actionParam.toArgumentSymbol(), ArgumentValue.Unhandled),
                     location = location,
                 )
             }
@@ -175,11 +179,7 @@ class MhpFunctionInfoStorage(
             FunctionNames.map -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.repeat(
-                    AccessTree.invoke(
-                        transformParam.toArgumentSymbol(),
-                        args = listOf(ArgumentValue.Unhandled),
-                        location = location,
-                    ),
+                    invoke(transformParam.toArgumentSymbol(), ArgumentValue.Unhandled),
                     location = location,
                 )
             }
@@ -188,11 +188,7 @@ class MhpFunctionInfoStorage(
             FunctionNames.filter -> {
                 val predicateParam = symbol.valueParameterSymbols.single()
                 AccessTree.repeat(
-                    AccessTree.invoke(
-                        predicateParam.toArgumentSymbol(),
-                        args = listOf(ArgumentValue.Unhandled),
-                        location = location,
-                    ),
+                    invoke(predicateParam.toArgumentSymbol(), ArgumentValue.Unhandled),
                     location = location,
                 )
             }
@@ -201,11 +197,7 @@ class MhpFunctionInfoStorage(
             FunctionNames.flatMap -> {
                 val transformParam = symbol.valueParameterSymbols.single()
                 AccessTree.repeat(
-                    AccessTree.invoke(
-                        transformParam.toArgumentSymbol(),
-                        args = listOf(ArgumentValue.Unhandled),
-                        location = location,
-                    ),
+                    invoke(transformParam.toArgumentSymbol(), ArgumentValue.Unhandled),
                     location = location,
                 )
             }
@@ -213,41 +205,25 @@ class MhpFunctionInfoStorage(
             // buildList { builderAction(this) } - builder is unhandled
             FunctionNames.buildList -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(
-                    builderActionParam.toArgumentSymbol(),
-                    args = listOf(ArgumentValue.Unhandled),
-                    location = location,
-                )
+                invoke(builderActionParam.toArgumentSymbol(), ArgumentValue.Unhandled)
             }
 
             // buildSet { builderAction(this) } - builder is unhandled
             FunctionNames.buildSet -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(
-                    builderActionParam.toArgumentSymbol(),
-                    args = listOf(ArgumentValue.Unhandled),
-                    location = location,
-                )
+                invoke(builderActionParam.toArgumentSymbol(), ArgumentValue.Unhandled)
             }
 
             // buildMap { builderAction(this) } - builder is unhandled
             FunctionNames.buildMap -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(
-                    builderActionParam.toArgumentSymbol(),
-                    args = listOf(ArgumentValue.Unhandled),
-                    location = location,
-                )
+                invoke(builderActionParam.toArgumentSymbol(), ArgumentValue.Unhandled)
             }
 
             // buildString { builderAction(this) } - builder is unhandled
             FunctionNames.buildString -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(
-                    builderActionParam.toArgumentSymbol(),
-                    args = listOf(ArgumentValue.Unhandled),
-                    location = location,
-                )
+                invoke(builderActionParam.toArgumentSymbol(), ArgumentValue.Unhandled)
             }
 
             else -> null

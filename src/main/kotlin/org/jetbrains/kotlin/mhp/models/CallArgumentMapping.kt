@@ -1,14 +1,12 @@
 package org.jetbrains.kotlin.mhp.models
 
 class CallArgumentMapping private constructor(
-    private val arguments: Map<ParameterSymbol, Argument>,
+    private val arguments: Map<ParameterSymbol, LocatedValue>,
 ) {
-    fun entries(): Sequence<Pair<ParameterSymbol, Argument>> =
+    fun entries(): Sequence<Pair<ParameterSymbol, LocatedValue>> =
         arguments.asSequence().map { (symbol, argument) -> symbol to argument }
 
-    fun values(): List<ArgumentValue> = arguments.values.map { it.value }
-
-    val symbols: Set<ParameterSymbol> get() = arguments.keys
+    fun values(): List<LocatedValue> = arguments.values.toList()
 
     fun render(): String {
         fun renderEntries(include: (ParameterSymbol) -> Boolean): String =
@@ -26,11 +24,11 @@ class CallArgumentMapping private constructor(
     }
 
     class Builder {
-        private val arguments = mutableMapOf<ParameterSymbol, Argument>()
+        private val arguments = mutableMapOf<ParameterSymbol, LocatedValue>()
 
         fun put(
             parameter: ParameterSymbol,
-            argument: Argument,
+            argument: LocatedValue,
         ) {
             arguments[parameter] = argument
         }

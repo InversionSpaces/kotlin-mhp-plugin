@@ -14,17 +14,15 @@ sealed class AccessTree(
 
     class Invoke private constructor(
         val symbol: ValueSymbol,
-        val args: List<ArgumentValue>,
-        val argumentSources: List<ResolvedSource?>,
+        val arguments: List<LocatedValue>,
         val location: Location,
     ) : AccessTree(emptyList()) {
         companion object {
             internal fun create(
                 symbol: ValueSymbol,
-                args: List<ArgumentValue>,
-                argumentSources: List<ResolvedSource?>,
+                arguments: List<LocatedValue>,
                 location: Location,
-            ): Invoke = Invoke(symbol, args, argumentSources, location)
+            ): Invoke = Invoke(symbol, arguments, location)
         }
     }
 
@@ -32,7 +30,7 @@ sealed class AccessTree(
         val siteId: CallSiteId,
         val symbol: FirFunctionSymbol<*>,
         val arguments: CallArgumentMapping,
-        val location: Location,
+        val location: Location.Source,
     ) : AccessTree(emptyList()) {
         internal fun mapArguments(transform: (CallArgumentMapping) -> CallArgumentMapping): Call {
             val mappedArguments = transform(arguments)
@@ -43,7 +41,7 @@ sealed class AccessTree(
             internal fun create(
                 symbol: FirFunctionSymbol<*>,
                 arguments: CallArgumentMapping,
-                location: Location,
+                location: Location.Source,
             ): Call =
                 Call(
                     CallSiteId.create(symbol, location),
@@ -55,21 +53,16 @@ sealed class AccessTree(
     }
 
     class Access private constructor(
-        val vars: List<ArgumentValue>,
+        val values: List<LocatedValue>,
         val type: AccessType,
     ) : AccessTree(emptyList()) {
-        internal fun mapVars(transform: (ArgumentValue) -> ArgumentValue): AccessTree {
-            val mappedVars = vars.mapOrSelf(transform)
-            return if (mappedVars === vars) this else create(mappedVars, type)
-        }
-
         companion object {
             internal fun create(
-                vars: List<ArgumentValue>,
+                values: List<LocatedValue>,
                 type: AccessType,
             ): AccessTree {
-                val tracked = vars.filter {
-                    it is ArgumentValue.Value || it is ArgumentValue.Tree
+                val tracked = values.filter {
+                    it.value is ArgumentValue.Value || it.value is ArgumentValue.Tree
                 }
                 return if (tracked.isEmpty()) Empty else Access(tracked, type)
             }
@@ -138,51 +131,20 @@ sealed class AccessTree(
         }
     }
 
-    sealed class Meta(
+    class Locals private constructor(
+        val locals: Set<ValueSymbol>,
         child: AccessTree,
     ) : Unary(child) {
-        class Sources private constructor(
-            val sources: Map<ValueSymbol, ResolvedSource>,
-            val defaultSource: ResolvedSource,
-            child: AccessTree,
-        ) : Meta(child) {
-            internal fun mapContent(
-                transformChild: (AccessTree) -> AccessTree,
-                transformSources: (Map<ValueSymbol, ResolvedSource>) -> Map<ValueSymbol, ResolvedSource>,
-            ): AccessTree {
-                val mappedChild = transformChild(child)
-                val mappedSources = transformSources(sources)
-                return if (mappedChild === child && mappedSources == sources) {
-                    this
+        companion object {
+            internal fun create(
+                child: AccessTree,
+                locals: Set<ValueSymbol>,
+            ): AccessTree =
+                if (locals.isEmpty() || child is Empty) {
+                    child
                 } else {
-                    create(mappedChild, mappedSources, defaultSource)
+                    Locals(locals, child)
                 }
-            }
-
-            companion object {
-                internal fun create(
-                    child: AccessTree,
-                    sources: Map<ValueSymbol, ResolvedSource>,
-                    defaultSource: ResolvedSource,
-                ): AccessTree = child as? Empty ?: Sources(sources, defaultSource, child)
-            }
-        }
-
-        class Locals private constructor(
-            val locals: Set<ValueSymbol>,
-            child: AccessTree,
-        ) : Meta(child) {
-            companion object {
-                internal fun create(
-                    child: AccessTree,
-                    locals: Set<ValueSymbol>,
-                ): AccessTree =
-                    if (locals.isEmpty() || child is Empty) {
-                        child
-                    } else {
-                        Locals(locals, child)
-                    }
-            }
         }
     }
 
@@ -219,8 +181,7 @@ sealed class AccessTree(
             is Scope -> scope(newChildren.single())
             is Launch -> launch(newChildren.single(), scope, context)
             is Context -> context(newChildren.single(), context)
-            is Meta.Sources -> sources(newChildren.single(), sources, defaultSource)
-            is Meta.Locals -> locals(newChildren.single(), locals)
+            is Locals -> locals(newChildren.single(), locals)
         }
 
     internal fun mapChildren(transform: (AccessTree) -> AccessTree): AccessTree {
@@ -234,12 +195,12 @@ sealed class AccessTree(
                 is Empty -> "empty"
 
                 is Access -> {
-                    val vars = node.vars.joinToString(", ") { it.render() }
+                    val vars = node.values.joinToString(", ") { it.value.render() }
                     "${node.type.name} access ($vars)"
                 }
 
                 is Invoke -> {
-                    val args = node.args.joinToString(", ") { it.render() }
+                    val args = node.arguments.joinToString(", ") { it.value.render() }
                     "call ${node.symbol.render()}($args)"
                 }
 
@@ -251,15 +212,7 @@ sealed class AccessTree(
                 is Scope -> "scope"
                 is Seq -> "seq"
                 is Context -> "context ${node.context.render()}"
-                is Meta.Sources -> {
-                    val entries = node.sources.entries
-                        .map { "${it.key.render()} -> ${it.value.source}" }
-                        .sorted()
-                        .joinToString(", ")
-                    "meta sources [$entries] @ ${node.defaultSource.source}"
-                }
-
-                is Meta.Locals -> {
+                is Locals -> {
                     val symbols = node.locals
                         .map { it.render() }
                         .sorted()
@@ -284,25 +237,24 @@ sealed class AccessTree(
         val empty: AccessTree get() = Empty
 
         fun access(
-            vars: List<ArgumentValue>,
+            values: List<LocatedValue>,
             type: AccessType,
-        ): AccessTree = Access.create(vars, type)
+        ): AccessTree = Access.create(values, type)
 
         fun invoke(
             symbol: ValueSymbol,
-            args: List<ArgumentValue>,
+            arguments: List<LocatedValue>,
             location: Location,
-            argumentSources: List<ResolvedSource?> = emptyList(),
-        ): AccessTree = Invoke.create(symbol, args, argumentSources, location)
+        ): AccessTree = Invoke.create(symbol, arguments, location)
 
         fun call(
             symbol: FirFunctionSymbol<*>,
             arguments: CallArgumentMapping,
-            location: Location,
+            location: Location.Source,
         ): AccessTree = Call.create(symbol, arguments, location)
 
         fun access(
-            vararg children: ArgumentValue,
+            vararg children: LocatedValue,
             type: AccessType,
         ): AccessTree = access(children.toList(), type)
 
@@ -332,12 +284,6 @@ sealed class AccessTree(
             context: CoroutineContext,
         ): AccessTree = Context.create(child, context)
 
-        fun sources(
-            child: AccessTree,
-            sources: Map<ValueSymbol, ResolvedSource>,
-            defaultSource: ResolvedSource,
-        ): AccessTree = Meta.Sources.create(child, sources, defaultSource)
-
         fun firLocals(
             child: AccessTree,
             locals: Set<FirPropertySymbol>,
@@ -346,7 +292,7 @@ sealed class AccessTree(
         fun locals(
             child: AccessTree,
             locals: Set<ValueSymbol>,
-        ): AccessTree = Meta.Locals.create(child, locals)
+        ): AccessTree = Locals.create(child, locals)
     }
 
     abstract class Visitor<D, R> {
@@ -362,8 +308,7 @@ sealed class AccessTree(
                 is Context -> visitContext(tree, data)
                 is Invoke -> visitInvoke(tree, data)
                 is Launch -> visitLaunch(tree, data)
-                is Meta.Locals -> visitLocals(tree, data)
-                is Meta.Sources -> visitSources(tree, data)
+                is Locals -> visitLocals(tree, data)
                 is Repeat -> visitRepeat(tree, data)
                 is Scope -> visitScope(tree, data)
                 is Seq -> visitSeq(tree, data)
@@ -402,12 +347,7 @@ sealed class AccessTree(
         ): R
 
         abstract fun visitLocals(
-            locals: Meta.Locals,
-            data: D,
-        ): R
-
-        abstract fun visitSources(
-            sources: Meta.Sources,
+            locals: Locals,
             data: D,
         ): R
 
