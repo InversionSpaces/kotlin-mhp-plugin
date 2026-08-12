@@ -11,20 +11,17 @@ class ArgumentBindings private constructor(
             -> bindings[symbol]
 
             is PropertyReference -> {
-                val root = symbol.root ?: return null
+                val root = symbol.rootSymbol ?: return null
                 val rootBinding = bindingOrNull(root) ?: return null
-                when (val rootResolution = rootBinding.resolution) {
-                    is Resolution.Instance -> {
-                        val property = PropertyReference(rootResolution.symbol, symbol.symbol)
-                        BoundResolution(
-                            Resolution.Instance(rootResolution.instance.withSymbol(property)),
-                            rootBinding.bindings,
-                        )
-                    }
+                val rootInstance = rootBinding.instanceOrNull()
+                    ?: return BoundResolution(Resolution.Opaque, rootBinding.bindings)
+                val property = symbol.reroot(rootInstance.resolution.symbol)
+                val instance = rootInstance.resolution.instance.withSymbol(property)
 
-                    is Resolution.Closure -> BoundResolution(Resolution.Opaque, rootBinding.bindings)
-                    is Resolution.Opaque -> rootBinding
-                }
+                BoundResolution(
+                    Resolution.Instance(instance),
+                    rootInstance.bindings,
+                )
             }
 
             is SyntheticValue,

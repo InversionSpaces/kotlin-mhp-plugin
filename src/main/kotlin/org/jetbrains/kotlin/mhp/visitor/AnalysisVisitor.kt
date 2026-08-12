@@ -14,23 +14,24 @@ import org.jetbrains.kotlin.mhp.models.AccessTree
 import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.ArgumentBindings
 import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.BindingStep
 import org.jetbrains.kotlin.mhp.models.BoundResolution
+import org.jetbrains.kotlin.mhp.models.CallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.CallSiteId
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.LocatedValue
 import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.ParameterSymbol
 import org.jetbrains.kotlin.mhp.models.Resolution
 import org.jetbrains.kotlin.mhp.models.ResolutionEnvironment
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.ValueInstance
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.mhp.models.buildArgumentBindings
 import org.jetbrains.kotlin.mhp.models.classSemantics
-import org.jetbrains.kotlin.mhp.models.closureOrNull
-import org.jetbrains.kotlin.mhp.models.dereference
 import org.jetbrains.kotlin.mhp.models.enter
-import org.jetbrains.kotlin.mhp.models.instanceOrNull
 import org.jetbrains.kotlin.mhp.models.nonSynthetic
-import org.jetbrains.kotlin.mhp.models.resolve
-import org.jetbrains.kotlin.mhp.models.resolveFunctionArguments
-import org.jetbrains.kotlin.mhp.models.resolveLambdaArguments
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 
@@ -76,9 +77,12 @@ class AnalysisVisitor(
         }
 
         return try {
-            val environment = data.environment
-                .resolveFunctionArguments(call.arguments)
-                .withInheritedCoroutineContext(call)
+            val arguments = resolveArguments(
+                arguments = call.arguments,
+                environment = data.environment,
+                createBindingStep = BindingStep::FunctionArgument,
+            )
+            val environment = arguments.withInheritedCoroutineContext(call)
 
             analyzeInvocation(
                 body = callee,
@@ -115,7 +119,7 @@ class AnalysisVisitor(
         context: AccessTree.Context,
         data: AnalysisContext,
     ): AnalysisState {
-        val resolved = data.environment.resolve(context.context)
+        val resolved = resolveCoroutineContext(context.context, data.environment)
         return visit(context.child, data).contexted(resolved)
     }
 
@@ -124,7 +128,7 @@ class AnalysisVisitor(
         data: AnalysisContext,
     ): AnalysisState {
         val invokeLocation = invoke.location as? Location.Source
-        val binding = data.environment.dereference(invoke.symbol)
+        val binding = resolveSymbol(invoke.symbol, data.environment)
         val closure = when (binding.resolution) {
             is Resolution.Instance -> {
                 val self = LocatedValue(ArgumentValue.Value(invoke.symbol), invokeLocation)
@@ -139,7 +143,11 @@ class AnalysisVisitor(
             is Resolution.Closure -> binding.resolution
         }
 
-        val arguments = data.environment.resolveLambdaArguments(closure.bind(invoke.arguments))
+        val arguments = resolveArguments(
+            arguments = closure.bind(invoke.arguments),
+            environment = data.environment,
+            createBindingStep = BindingStep::LambdaArgument,
+        )
         val environment = closure.definitionEnvironment.enter(arguments)
         val execution = ExecutionStep.LambdaExpansion(
             closureBindings = binding.bindings,
@@ -159,8 +167,8 @@ class AnalysisVisitor(
         launch: AccessTree.Launch,
         data: AnalysisContext,
     ): AnalysisState {
-        val context = data.environment.resolve(launch.context)
-        val scope = data.environment.resolve(launch.scope)
+        val context = resolveCoroutineContext(launch.context, data.environment)
+        val scope = resolveCoroutineScope(launch.scope, data.environment)
 
         return visit(launch.child, data)
             .contexted(context)
@@ -173,8 +181,8 @@ class AnalysisVisitor(
     ): AnalysisState {
         val child = visit(locals.child, data)
         val resolvedLocals = locals.locals.mapToSet {
-            data.environment
-                .instanceOrNull(it)
+            resolveSymbol(it, data.environment)
+                .instanceOrNull()
                 ?.resolution
                 ?.symbol
                 ?: it
@@ -225,7 +233,8 @@ class AnalysisVisitor(
     ): Set<TrackedAccess> =
         values.mapNotNullToSet { located ->
             val value = located.value as? ArgumentValue.Value ?: return@mapNotNullToSet null
-            val resolved = data.environment.instanceOrNull(value.symbol) ?: return@mapNotNullToSet null
+            val resolved = resolveSymbol(value.symbol, data.environment).instanceOrNull()
+                ?: return@mapNotNullToSet null
             val instance = resolved.resolution
             if (instance.symbol.nonSynthetic() == null) return@mapNotNullToSet null
             TrackedAccess(
@@ -245,10 +254,16 @@ class AnalysisVisitor(
     ): AnalysisState {
         val trees = values
             .mapNotNull { located ->
-                data.environment.closureOrNull(located.value)?.let { located to it }
+                resolveValue(located.value, data.environment)
+                    .closureOrNull()
+                    ?.let { located to it }
             }.map { (located, closureBinding) ->
                 val closure = closureBinding.resolution
-                val arguments = data.environment.resolveLambdaArguments(closure.bind(emptyList()))
+                val arguments = resolveArguments(
+                    arguments = closure.bind(emptyList()),
+                    environment = data.environment,
+                    createBindingStep = BindingStep::LambdaArgument,
+                )
                 val environment = closure.definitionEnvironment.enter(arguments)
                 val closureData = data
                     .withEnvironment(environment)
@@ -297,4 +312,98 @@ class AnalysisVisitor(
 
         fun enter(step: ExecutionStep): AnalysisContext = copy(execution = execution + step)
     }
+
+    private fun freshBinding(symbol: ValueSymbol): BoundResolution<Resolution.Instance> =
+        BoundResolution(Resolution.Instance(ValueInstance.fromSymbol(symbol)))
+
+    private fun closureBinding(
+        value: ArgumentValue.Tree,
+        environment: ResolutionEnvironment,
+    ): BoundResolution<Resolution.Closure> =
+        BoundResolution(Resolution.Closure(value.tree, value.parameters, environment))
+
+    private fun resolveSymbol(
+        symbol: ValueSymbol,
+        environment: ResolutionEnvironment,
+    ): BoundResolution<Resolution> = environment.bindingOrNull(symbol) ?: freshBinding(symbol)
+
+    private fun resolveValue(
+        value: ArgumentValue,
+        environment: ResolutionEnvironment,
+    ): BoundResolution<Resolution> =
+        when (value) {
+            is ArgumentValue.Tree -> closureBinding(value, environment)
+            is ArgumentValue.Value -> resolveSymbol(value.symbol, environment)
+
+            is ArgumentValue.Irrelevant,
+            is ArgumentValue.Unhandled,
+            -> BoundResolution(Resolution.Opaque)
+        }
+
+    private fun resolveArguments(
+        arguments: CallArgumentMapping,
+        environment: ResolutionEnvironment,
+        createBindingStep: (ParameterSymbol, Location.Source?) -> BindingStep,
+    ): ArgumentBindings =
+        buildArgumentBindings {
+            arguments.entries().forEach { (parameter, argument) ->
+                val resolution = resolveValue(argument.value, environment)
+                val step = createBindingStep(parameter, argument.location)
+                val binding = resolution.through(step)
+                put(parameter, binding)
+            }
+        }
+
+    private fun resolveInstance(
+        instance: ValueInstance,
+        environment: ResolutionEnvironment,
+    ): ValueInstance? =
+        when (instance) {
+            is ValueInstance.Instantiated -> instance
+            is ValueInstance.Uninstantiated ->
+                environment
+                    .bindingOrNull(instance.symbol)
+                    ?.instanceOrNull()
+                    ?.resolution
+                    ?.instance ?: instance
+        }
+
+    private fun resolveCoroutineScope(
+        scope: CoroutineScope,
+        environment: ResolutionEnvironment,
+    ): CoroutineScope =
+        when (scope) {
+            CoroutineScope.Current,
+            CoroutineScope.Unknown,
+            -> scope
+
+            is CoroutineScope.Reference -> {
+                val instance = resolveInstance(scope.instance, environment) ?: return CoroutineScope.Unknown
+                if (instance.symbol == SyntheticValue.DefinedCoroutineScope) {
+                    CoroutineScope.Current
+                } else {
+                    CoroutineScope.Reference(instance)
+                }
+            }
+        }
+
+    private fun resolveCoroutineContext(
+        context: CoroutineContext,
+        environment: ResolutionEnvironment,
+    ): CoroutineContext =
+        when (context) {
+            CoroutineContext.Current,
+            CoroutineContext.Unknown,
+            -> context
+
+            is CoroutineContext.Reference -> {
+                val instance = resolveInstance(context.instance, environment)
+                    ?: return CoroutineContext.Unknown
+                if (instance.symbol == SyntheticValue.InheritedCoroutineContext) {
+                    CoroutineContext.Current
+                } else {
+                    CoroutineContext.Reference(instance)
+                }
+            }
+        }
 }

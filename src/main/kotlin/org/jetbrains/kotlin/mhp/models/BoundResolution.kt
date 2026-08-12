@@ -7,13 +7,6 @@ data class BoundResolution<out T : Resolution>(
     fun through(step: BindingStep): BoundResolution<T> = copy(bindings = bindings + step)
 
     @Suppress("UNCHECKED_CAST")
-    fun valueOrNull(): BoundResolution<Resolution.Value>? =
-        when (resolution) {
-            is Resolution.Value -> this as BoundResolution<Resolution.Value>
-            is Resolution.Closure -> null
-        }
-
-    @Suppress("UNCHECKED_CAST")
     fun instanceOrNull(): BoundResolution<Resolution.Instance>? =
         when (resolution) {
             is Resolution.Instance -> this as BoundResolution<Resolution.Instance>

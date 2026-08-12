@@ -14,8 +14,6 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 
 sealed interface ValueSymbol {
-    val rootSymbol: ValueSymbol get() = this
-
     val name: Name
         get() =
             when (this) {
@@ -83,7 +81,13 @@ data class PropertyReference(
     val root: ValueSymbol?,
     val symbol: FirPropertySymbol,
 ) : ValueSymbol {
-    override val rootSymbol: ValueSymbol get() = root?.rootSymbol ?: this
+    val rootSymbol: ValueSymbol? get() = when (root) {
+        is PropertyReference -> root.rootSymbol
+        else -> root
+    }
+
+    fun reroot(newRoot: ValueSymbol): PropertyReference =
+        copy(root = (root as? PropertyReference)?.reroot(newRoot) ?: newRoot)
 }
 
 sealed interface SyntheticValue : ValueSymbol {
