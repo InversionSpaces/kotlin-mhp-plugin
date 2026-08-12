@@ -9,7 +9,7 @@ suspend fun CoroutineScope.reenter(
     if (false) {
         reenter(null, traversal)
     }
-    action!!()
+    action?.invoke()
 }
 
 suspend fun test(list: MutableList<String>) {

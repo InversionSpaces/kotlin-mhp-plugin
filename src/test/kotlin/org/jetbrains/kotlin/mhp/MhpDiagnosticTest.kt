@@ -142,6 +142,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testSafeCallLambdaDoesNotDuplicateInvocation() {
+        runTest("src/test/resources/testData/mhpDiagnostic/safeCallLambdaDoesNotDuplicateInvocation.kt")
+    }
+
+    @Test
     fun testInvokeSharedArgumentRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/invokeSharedArgumentRace.kt")
     }

@@ -119,3 +119,6 @@ data class AnalysisState(
             )
     }
 }
+
+fun Iterable<AnalysisState>.foldM(operation: (AnalysisState, AnalysisState) -> AnalysisState): AnalysisState =
+    fold(AnalysisState.empty, operation)

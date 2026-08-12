@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
+import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
 import org.jetbrains.kotlin.mhp.models.AccessTree
@@ -42,7 +43,7 @@ class AnalysisVisitor(
     override fun visitBranch(
         branch: AccessTree.Branch,
         data: ResolutionEnvironment,
-    ): AnalysisState = branch.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::branch)
+    ): AnalysisState = branch.children.map { visit(it, data) }.foldM(AnalysisState::branch)
 
     override fun visitCall(
         call: AccessTree.Call,
@@ -184,37 +185,43 @@ class AnalysisVisitor(
     override fun visitSeq(
         seq: AccessTree.Seq,
         data: ResolutionEnvironment,
-    ): AnalysisState = seq.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::seq)
+    ): AnalysisState = seq.children.map { visit(it, data) }.foldM(AnalysisState::seq)
 
     private fun accessValues(
         values: List<ArgumentValue>,
         type: AccessType,
         scope: ResolutionEnvironment,
-    ): AnalysisState = accessValues(values, scope) { type }
+    ): AnalysisState = AnalysisState.acs(resolveAccesses(values, scope) { type })
 
     private fun accessValues(
         values: List<ArgumentValue>,
         scope: ResolutionEnvironment,
-    ): AnalysisState =
-        accessValues(values, scope) {
+    ): AnalysisState {
+        val accesses = resolveAccesses(values, scope) {
             if (it.symbol.classSemantics(context.session) != null) {
                 AccessType.THREAD_SAFE
             } else {
                 AccessType.UNKNOWN
             }
         }
+        return AnalysisState.acs(accesses).seq(accessClosures(values, scope))
+    }
 
-    private fun accessValues(
+    private fun resolveAccesses(
         values: List<ArgumentValue>,
         scope: ResolutionEnvironment,
         accessType: (Resolution.Instance) -> AccessType,
-    ): AnalysisState {
-        val accesses = values.mapNotNullToSet { value ->
+    ): Set<InstanceAccess> =
+        values.mapNotNullToSet { value ->
             val symbol = (value as? ArgumentValue.Value)?.symbol ?: return@mapNotNullToSet null
             val resolved = scope.dereference(value) as? Resolution.Instance ?: return@mapNotNullToSet null
             InstanceAccess(ValueInstance.fromSymbol(symbol), accessType(resolved))
         }
-        val accessesState = AnalysisState.acs(accesses)
+
+    private fun accessClosures(
+        values: List<ArgumentValue>,
+        scope: ResolutionEnvironment,
+    ): AnalysisState {
         // TODO: unlike visitCall/visitInvoke, an escaping closure is visited without
         //  prependCallSite/bindArguments/instantiateDynamic. Decide whether that is intended.
         val trees = values
@@ -224,7 +231,7 @@ class AnalysisVisitor(
                 visit(closure.tree, closure.definitionEnvironment.enter(arguments))
             }
 
-        return (listOf(accessesState) + trees).fold(AnalysisState.empty, AnalysisState::seq)
+        return trees.foldM(AnalysisState::seq)
     }
 
     private fun approximateRecursiveCall(siteId: CallSiteId): AnalysisState {
