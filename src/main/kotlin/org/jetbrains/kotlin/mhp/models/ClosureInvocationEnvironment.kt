@@ -4,7 +4,7 @@ class ClosureInvocationEnvironment private constructor(
     private val frame: ArgumentBindings,
     private val parent: ResolutionEnvironment,
 ) : ResolutionEnvironment {
-    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution? =
+    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution<Resolution>? =
         frame.bindingOrNull(symbol) ?: parent.bindingOrNull(symbol)
 
     companion object {

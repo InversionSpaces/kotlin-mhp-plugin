@@ -50,11 +50,12 @@ class MhpFunctionInfoStorage(
         fun invoke(
             target: ValueSymbol,
             vararg arguments: ArgumentValue,
-        ): AccessTree = AccessTree.invoke(
-            target,
-            arguments.map(::LocatedValue),
-            location
-        )
+        ): AccessTree =
+            AccessTree.invoke(
+                target,
+                arguments.map(::LocatedValue),
+                location,
+            )
 
         val tree = when (symbol.callableId) {
             FunctionNames.coroutineScope -> {

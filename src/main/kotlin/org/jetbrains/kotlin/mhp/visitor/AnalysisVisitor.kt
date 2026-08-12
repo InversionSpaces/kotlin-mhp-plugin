@@ -26,8 +26,8 @@ import org.jetbrains.kotlin.mhp.models.classSemantics
 import org.jetbrains.kotlin.mhp.models.closureOrNull
 import org.jetbrains.kotlin.mhp.models.dereference
 import org.jetbrains.kotlin.mhp.models.enter
+import org.jetbrains.kotlin.mhp.models.instanceOrNull
 import org.jetbrains.kotlin.mhp.models.nonSynthetic
-import org.jetbrains.kotlin.mhp.models.referenceOrNull
 import org.jetbrains.kotlin.mhp.models.resolve
 import org.jetbrains.kotlin.mhp.models.resolveFunctionArguments
 import org.jetbrains.kotlin.mhp.models.resolveLambdaArguments
@@ -40,7 +40,7 @@ class AnalysisVisitor(
 ) : AccessTree.Visitor<AnalysisVisitor.AnalysisContext, AnalysisState>() {
     private val activeCallSites = mutableSetOf<CallSiteId>()
 
-    fun analyze(tree: AccessTree): AnalysisState = visit(tree, AnalysisContext(ArgumentBindings.empty))
+    fun analyze(tree: AccessTree): AnalysisState = visit(tree, AnalysisContext())
 
     override fun visitEmpty(data: AnalysisContext): AnalysisState = AnalysisState.empty
 
@@ -62,8 +62,14 @@ class AnalysisVisitor(
             callee = call.symbol,
             location = call.location,
         )
+
         val callee = accessBuildingVisitor.getAccessTree(call.symbol)
-            ?: return accessValues(call.arguments.values(), data.enter(execution))
+        if (callee == null) {
+            val values = call.arguments.values()
+            val ctx = data.enter(execution)
+
+            return accessValues(values, ctx)
+        }
 
         if (!activeCallSites.add(call.siteId)) {
             return approximateRecursiveCall(call.siteId)
@@ -73,6 +79,7 @@ class AnalysisVisitor(
             val environment = data.environment
                 .resolveFunctionArguments(call.arguments)
                 .withInheritedCoroutineContext(call)
+
             analyzeInvocation(
                 body = callee,
                 environment = environment,
@@ -117,30 +124,33 @@ class AnalysisVisitor(
         data: AnalysisContext,
     ): AnalysisState {
         val invokeLocation = invoke.location as? Location.Source
-        val closureBinding = data.environment.closureOrNull(invoke.symbol)
-            ?: return when (data.environment.dereference(invoke.symbol).resolution) {
-                is Resolution.Instance ->
-                    accessValues(
-                        listOf(LocatedValue(ArgumentValue.Value(invoke.symbol), invokeLocation)) + invoke.arguments,
-                        data,
-                    )
+        val binding = data.environment.dereference(invoke.symbol)
+        val closure = when (binding.resolution) {
+            is Resolution.Instance -> {
+                val self = LocatedValue(ArgumentValue.Value(invoke.symbol), invokeLocation)
 
-                is Resolution.Opaque -> accessValues(invoke.arguments, data)
-
-                is Resolution.Closure -> error("Closure resolution was not returned by closureOrNull")
+                return accessValues(listOf(self) + invoke.arguments, data)
             }
-        val closure = closureBinding.resolution as Resolution.Closure
+
+            is Resolution.Opaque -> {
+                return accessValues(invoke.arguments, data)
+            }
+
+            is Resolution.Closure -> binding.resolution
+        }
+
         val arguments = data.environment.resolveLambdaArguments(closure.bind(invoke.arguments))
         val environment = closure.definitionEnvironment.enter(arguments)
+        val execution = ExecutionStep.LambdaExpansion(
+            closureBindings = binding.bindings,
+            location = invokeLocation,
+        )
+
         return analyzeInvocation(
             body = closure.tree,
             environment = environment,
             location = invoke.location,
-            execution =
-                ExecutionStep.LambdaExpansion(
-                    closureBindings = closureBinding.bindings,
-                    location = invokeLocation,
-                ),
+            execution = execution,
             data = data,
         )
     }
@@ -151,6 +161,7 @@ class AnalysisVisitor(
     ): AnalysisState {
         val context = data.environment.resolve(launch.context)
         val scope = data.environment.resolve(launch.scope)
+
         return visit(launch.child, data)
             .contexted(context)
             .launch(scope)
@@ -162,9 +173,13 @@ class AnalysisVisitor(
     ): AnalysisState {
         val child = visit(locals.child, data)
         val resolvedLocals = locals.locals.mapToSet {
-            val resolution = data.environment.referenceOrNull(it)?.resolution
-            (resolution as? Resolution.Instance)?.symbol ?: it
+            data.environment
+                .instanceOrNull(it)
+                ?.resolution
+                ?.symbol
+                ?: it
         }
+
         return child.instantiateLocals(resolvedLocals)
     }
 
@@ -210,8 +225,8 @@ class AnalysisVisitor(
     ): Set<TrackedAccess> =
         values.mapNotNullToSet { located ->
             val value = located.value as? ArgumentValue.Value ?: return@mapNotNullToSet null
-            val resolved = data.environment.dereference(value)
-            val instance = resolved.resolution as? Resolution.Instance ?: return@mapNotNullToSet null
+            val resolved = data.environment.instanceOrNull(value.symbol) ?: return@mapNotNullToSet null
+            val instance = resolved.resolution
             if (instance.symbol.nonSynthetic() == null) return@mapNotNullToSet null
             TrackedAccess(
                 access = InstanceAccess(instance.instance, accessType(instance)),
@@ -232,7 +247,7 @@ class AnalysisVisitor(
             .mapNotNull { located ->
                 data.environment.closureOrNull(located.value)?.let { located to it }
             }.map { (located, closureBinding) ->
-                val closure = closureBinding.resolution as Resolution.Closure
+                val closure = closureBinding.resolution
                 val arguments = data.environment.resolveLambdaArguments(closure.bind(emptyList()))
                 val environment = closure.definitionEnvironment.enter(arguments)
                 val closureData = data
@@ -259,6 +274,7 @@ class AnalysisVisitor(
         val invocationData = data
             .withEnvironment(environment)
             .enter(execution)
+
         return visit(body, invocationData)
             .prependCallSite(location)
             .instantiateDynamic()
@@ -274,7 +290,7 @@ class AnalysisVisitor(
     }
 
     data class AnalysisContext(
-        val environment: ResolutionEnvironment,
+        val environment: ResolutionEnvironment = ArgumentBindings.empty,
         val execution: List<ExecutionStep> = emptyList(),
     ) {
         fun withEnvironment(environment: ResolutionEnvironment): AnalysisContext = copy(environment = environment)

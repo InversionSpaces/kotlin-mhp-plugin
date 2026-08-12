@@ -1,16 +1,19 @@
 package org.jetbrains.kotlin.mhp.models
 
 interface ResolutionEnvironment {
-    fun bindingOrNull(symbol: ValueSymbol): BoundResolution?
+    fun bindingOrNull(symbol: ValueSymbol): BoundResolution<Resolution>?
 }
 
-fun ResolutionEnvironment.referenceOrNull(symbol: ValueSymbol): BoundResolution? =
-    bindingOrNull(symbol)?.takeIf { it.resolution is Resolution.Value }
+fun ResolutionEnvironment.instanceOrNull(symbol: ValueSymbol): BoundResolution<Resolution.Instance>? =
+    dereference(symbol).instanceOrNull()
 
-fun ResolutionEnvironment.closureOrNull(symbol: ValueSymbol): BoundResolution? =
-    bindingOrNull(symbol)?.takeIf { it.resolution is Resolution.Closure }
+fun ResolutionEnvironment.instanceOrNull(instance: ValueInstance): BoundResolution<Resolution.Instance>? =
+    dereference(instance).instanceOrNull()
 
-fun ResolutionEnvironment.closureOrNull(value: ArgumentValue): BoundResolution? =
+fun ResolutionEnvironment.closureOrNull(symbol: ValueSymbol): BoundResolution<Resolution.Closure>? =
+    bindingOrNull(symbol)?.closureOrNull()
+
+fun ResolutionEnvironment.closureOrNull(value: ArgumentValue): BoundResolution<Resolution.Closure>? =
     when (value) {
         is ArgumentValue.Tree -> BoundResolution(Resolution.Closure(value.tree, value.parameters, this))
         is ArgumentValue.Value -> closureOrNull(value.symbol)
@@ -20,7 +23,8 @@ fun ResolutionEnvironment.closureOrNull(value: ArgumentValue): BoundResolution? 
         -> null
     }
 
-fun ResolutionEnvironment.resolve(value: ArgumentValue): BoundResolution = closureOrNull(value) ?: dereference(value)
+fun ResolutionEnvironment.resolve(value: ArgumentValue): BoundResolution<Resolution> =
+    closureOrNull(value) ?: dereference(value)
 
 fun ResolutionEnvironment.resolveFunctionArguments(arguments: CallArgumentMapping): ArgumentBindings =
     resolveArguments(arguments) { parameter, location -> BindingStep.FunctionArgument(parameter, location) }
@@ -38,16 +42,16 @@ private fun ResolutionEnvironment.resolveArguments(
         }
     }
 
-fun ResolutionEnvironment.dereference(symbol: ValueSymbol): BoundResolution =
+fun ResolutionEnvironment.dereference(symbol: ValueSymbol): BoundResolution<Resolution> =
     bindingOrNull(symbol) ?: BoundResolution(Resolution.Instance(ValueInstance.fromSymbol(symbol)))
 
-fun ResolutionEnvironment.dereference(instance: ValueInstance): BoundResolution =
+fun ResolutionEnvironment.dereference(instance: ValueInstance): BoundResolution<Resolution> =
     when (instance) {
         is ValueInstance.Instantiated -> BoundResolution(Resolution.Instance(instance))
         is ValueInstance.Uninstantiated -> dereference(instance.symbol)
     }
 
-fun ResolutionEnvironment.dereference(value: ArgumentValue): BoundResolution =
+fun ResolutionEnvironment.dereference(value: ArgumentValue): BoundResolution<Resolution> =
     when (value) {
         is ArgumentValue.Value -> dereference(value.symbol)
 
@@ -59,7 +63,7 @@ fun ResolutionEnvironment.dereference(value: ArgumentValue): BoundResolution =
 
 fun ResolutionEnvironment.resolve(scope: CoroutineScope): CoroutineScope =
     scope.mapInstance { instance ->
-        val reference = dereference(instance).resolution as? Resolution.Instance ?: return CoroutineScope.Unknown
+        val reference = instanceOrNull(instance)?.resolution ?: return CoroutineScope.Unknown
         if (reference.symbol == SyntheticValue.DefinedCoroutineScope) {
             return CoroutineScope.Current
         }
@@ -69,7 +73,7 @@ fun ResolutionEnvironment.resolve(scope: CoroutineScope): CoroutineScope =
 
 fun ResolutionEnvironment.resolve(context: CoroutineContext): CoroutineContext =
     context.mapInstance { instance ->
-        val reference = dereference(instance).resolution as? Resolution.Instance ?: return CoroutineContext.Unknown
+        val reference = instanceOrNull(instance)?.resolution ?: return CoroutineContext.Unknown
         if (reference.symbol == SyntheticValue.InheritedCoroutineContext) {
             return CoroutineContext.Current
         }

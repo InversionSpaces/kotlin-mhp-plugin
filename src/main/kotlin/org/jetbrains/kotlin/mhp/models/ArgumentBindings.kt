@@ -1,9 +1,9 @@
 package org.jetbrains.kotlin.mhp.models
 
 class ArgumentBindings private constructor(
-    private val bindings: Map<ParameterSymbol, BoundResolution>,
+    private val bindings: Map<ParameterSymbol, BoundResolution<Resolution>>,
 ) : ResolutionEnvironment {
-    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution? =
+    override fun bindingOrNull(symbol: ValueSymbol): BoundResolution<Resolution>? =
         when (symbol) {
             is ValueParameter,
             is ReceiverParameter,
@@ -16,12 +16,13 @@ class ArgumentBindings private constructor(
                 when (val rootResolution = rootBinding.resolution) {
                     is Resolution.Instance -> {
                         val property = PropertyReference(rootResolution.symbol, symbol.symbol)
-                        rootBinding.copy(
-                            resolution = Resolution.Instance(rootResolution.instance.withSymbol(property)),
+                        BoundResolution(
+                            Resolution.Instance(rootResolution.instance.withSymbol(property)),
+                            rootBinding.bindings,
                         )
                     }
 
-                    is Resolution.Closure -> rootBinding.copy(resolution = Resolution.Opaque)
+                    is Resolution.Closure -> BoundResolution(Resolution.Opaque, rootBinding.bindings)
                     is Resolution.Opaque -> rootBinding
                 }
             }
@@ -34,7 +35,7 @@ class ArgumentBindings private constructor(
 
     fun withDefault(
         parameter: ParameterSymbol,
-        value: BoundResolution,
+        value: BoundResolution<Resolution>,
     ): ArgumentBindings =
         if (parameter in bindings) {
             this
@@ -43,11 +44,11 @@ class ArgumentBindings private constructor(
         }
 
     class Builder {
-        private val bindings = mutableMapOf<ParameterSymbol, BoundResolution>()
+        private val bindings = mutableMapOf<ParameterSymbol, BoundResolution<Resolution>>()
 
         fun put(
             parameter: ParameterSymbol,
-            value: BoundResolution,
+            value: BoundResolution<Resolution>,
         ) {
             bindings[parameter] = value
         }
