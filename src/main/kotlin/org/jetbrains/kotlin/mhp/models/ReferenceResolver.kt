@@ -15,7 +15,7 @@ fun ReferenceResolver.dereference(instance: ValueInstance): Resolution.Value =
 
 fun ReferenceResolver.dereference(value: ArgumentValue): Resolution.Value =
     when (value) {
-        is ArgumentValue.Value -> dereference(value.instance)
+        is ArgumentValue.Value -> dereference(value.symbol)
 
         is ArgumentValue.Tree,
         is ArgumentValue.Irrelevant,

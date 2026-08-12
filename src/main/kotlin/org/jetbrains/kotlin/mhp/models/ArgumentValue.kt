@@ -4,12 +4,8 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 
 sealed interface ArgumentValue {
     class Value(
-        val instance: ValueInstance,
-    ) : ArgumentValue {
-        val symbol: ValueSymbol get() = instance.symbol
-
-        constructor(symbol: ValueSymbol) : this(ValueInstance.fromSymbol(symbol))
-    }
+        val symbol: ValueSymbol,
+    ) : ArgumentValue
 
     class Tree(
         val tree: AccessTree,

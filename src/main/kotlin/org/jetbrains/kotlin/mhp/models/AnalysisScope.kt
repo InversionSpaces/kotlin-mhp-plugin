@@ -13,11 +13,7 @@ class AnalysisScope private constructor(
     fun closureOrNull(value: ArgumentValue): Resolution.Closure? =
         when (value) {
             is ArgumentValue.Tree -> Resolution.Closure(value.tree, value.parameters, this)
-
-            is ArgumentValue.Value -> when (val instance = value.instance) {
-                is ValueInstance.Uninstantiated -> closureOrNull(instance.symbol)
-                is ValueInstance.Instantiated -> null
-            }
+            is ArgumentValue.Value -> closureOrNull(value.symbol)
 
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,

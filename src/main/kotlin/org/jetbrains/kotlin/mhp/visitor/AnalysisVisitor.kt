@@ -114,7 +114,7 @@ class AnalysisVisitor(
         val closure = data.closureOrNull(invoke.symbol)
             ?: return when (val target = data.dereference(invoke.symbol)) {
                 is Resolution.Instance ->
-                    accessValues(listOf(ArgumentValue.Value(target.instance)) + invoke.args, data)
+                    accessValues(listOf(ArgumentValue.Value(target.symbol)) + invoke.args, data)
 
                 is Resolution.Opaque -> accessValues(invoke.args, data)
             }
@@ -208,9 +208,9 @@ class AnalysisVisitor(
         accessType: (Resolution.Instance) -> AccessType,
     ): AnalysisState {
         val accesses = values.mapNotNullToSet { value ->
-            val instance = (value as? ArgumentValue.Value)?.instance ?: return@mapNotNullToSet null
+            val symbol = (value as? ArgumentValue.Value)?.symbol ?: return@mapNotNullToSet null
             val resolved = scope.dereference(value) as? Resolution.Instance ?: return@mapNotNullToSet null
-            InstanceAccess(instance, accessType(resolved))
+            InstanceAccess(ValueInstance.fromSymbol(symbol), accessType(resolved))
         }
         val accessesState = AnalysisState.acs(accesses)
         // TODO: unlike visitCall/visitInvoke, an escaping closure is visited without
