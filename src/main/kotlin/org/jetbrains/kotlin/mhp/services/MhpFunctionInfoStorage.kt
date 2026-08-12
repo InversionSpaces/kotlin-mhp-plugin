@@ -149,7 +149,11 @@ class MhpFunctionInfoStorage(
             FunctionNames.repeat -> {
                 val actionParam = symbol.valueParameterSymbols.last()
                 AccessTree.repeat(
-                    AccessTree.invoke(actionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location),
+                    AccessTree.invoke(
+                        actionParam.toArgumentSymbol(),
+                        args = listOf(ArgumentValue.Unhandled),
+                        location = location,
+                    ),
                     location = location,
                 )
             }
@@ -158,7 +162,11 @@ class MhpFunctionInfoStorage(
             FunctionNames.forEach -> {
                 val actionParam = symbol.valueParameterSymbols.single()
                 AccessTree.repeat(
-                    AccessTree.invoke(actionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location),
+                    AccessTree.invoke(
+                        actionParam.toArgumentSymbol(),
+                        args = listOf(ArgumentValue.Unhandled),
+                        location = location,
+                    ),
                     location = location,
                 )
             }
@@ -205,25 +213,41 @@ class MhpFunctionInfoStorage(
             // buildList { builderAction(this) } - builder is unhandled
             FunctionNames.buildList -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location)
+                AccessTree.invoke(
+                    builderActionParam.toArgumentSymbol(),
+                    args = listOf(ArgumentValue.Unhandled),
+                    location = location,
+                )
             }
 
             // buildSet { builderAction(this) } - builder is unhandled
             FunctionNames.buildSet -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location)
+                AccessTree.invoke(
+                    builderActionParam.toArgumentSymbol(),
+                    args = listOf(ArgumentValue.Unhandled),
+                    location = location,
+                )
             }
 
             // buildMap { builderAction(this) } - builder is unhandled
             FunctionNames.buildMap -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location)
+                AccessTree.invoke(
+                    builderActionParam.toArgumentSymbol(),
+                    args = listOf(ArgumentValue.Unhandled),
+                    location = location,
+                )
             }
 
             // buildString { builderAction(this) } - builder is unhandled
             FunctionNames.buildString -> {
                 val builderActionParam = symbol.valueParameterSymbols.last()
-                AccessTree.invoke(builderActionParam.toArgumentSymbol(), args = listOf(ArgumentValue.Unhandled), location = location)
+                AccessTree.invoke(
+                    builderActionParam.toArgumentSymbol(),
+                    args = listOf(ArgumentValue.Unhandled),
+                    location = location,
+                )
             }
 
             else -> null

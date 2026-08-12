@@ -102,8 +102,7 @@ object HardcodedClassSemantics {
             else -> null
         }
 
-    private fun classIds(vararg fqNames: String): Set<ClassId> =
-        fqNames.mapToSet { ClassId.topLevel(FqName(it)) }
+    private fun classIds(vararg fqNames: String): Set<ClassId> = fqNames.mapToSet { ClassId.topLevel(FqName(it)) }
 }
 
 fun ValueSymbol.classSemantics(session: FirSession): ClassSemantics? =

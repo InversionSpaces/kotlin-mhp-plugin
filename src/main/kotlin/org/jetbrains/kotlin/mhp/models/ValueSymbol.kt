@@ -105,10 +105,11 @@ data class ClassThis(
     val symbol: FirClassLikeSymbol<*>,
 ) : ParameterSymbol
 
-internal fun ValueSymbol.nonSynthetic(): ValueSymbol? = when (this) {
-    is SyntheticValue -> null
-    else -> this
-}
+internal fun ValueSymbol.nonSynthetic(): ValueSymbol? =
+    when (this) {
+        is SyntheticValue -> null
+        else -> this
+    }
 
 internal inline fun ValueSymbol.findRoot(predicate: (ValueSymbol) -> Boolean): ValueSymbol? {
     var current = this

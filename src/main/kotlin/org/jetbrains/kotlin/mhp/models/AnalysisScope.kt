@@ -1,10 +1,5 @@
 package org.jetbrains.kotlin.mhp.models
 
-/**
- * A stack of [ArgumentBindings] frames. References and closures form two independent
- * namespaces: a lookup skips frames binding the symbol to the other kind rather than
- * stopping there.
- */
 class AnalysisScope private constructor(
     private val frame: ArgumentBindings,
     private val parent: AnalysisScope?,
@@ -26,7 +21,7 @@ class AnalysisScope private constructor(
 
             is ArgumentValue.Irrelevant,
             is ArgumentValue.Unhandled,
-                -> null
+            -> null
         }
 
     fun resolve(value: ArgumentValue): Resolution = closureOrNull(value) ?: dereference(value)

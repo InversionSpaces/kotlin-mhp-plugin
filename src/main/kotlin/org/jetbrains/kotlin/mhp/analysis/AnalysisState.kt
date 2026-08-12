@@ -4,7 +4,14 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.mhp.filterNotToSet
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
-import org.jetbrains.kotlin.mhp.models.*
+import org.jetbrains.kotlin.mhp.models.ArgumentBindings
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.ParameterSymbol
+import org.jetbrains.kotlin.mhp.models.ResolvedSource
+import org.jetbrains.kotlin.mhp.models.Token
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import kotlin.collections.plus
 
 data class AnalysisState(
@@ -46,22 +53,21 @@ data class AnalysisState(
         return copy(acs = newAcs, par = newAcs, mhp = newMhp)
     }
 
-    fun contexted(context: CoroutineContext): AnalysisState =
-        mapAccesses { it.replaceCurrentContext(context) }
+    fun contexted(context: CoroutineContext): AnalysisState = mapAccesses { it.replaceCurrentContext(context) }
 
-    fun scoped(): AnalysisState = copy(
-        par = par.filterNotToSet {
-            it.scope == CoroutineScope.Current
-        }
-    )
+    fun scoped(): AnalysisState =
+        copy(
+            par = par.filterNotToSet {
+                it.scope == CoroutineScope.Current
+            },
+        )
 
     fun withInliningSources(
         sources: Map<ValueSymbol, ResolvedSource>,
         defaultSource: ResolvedSource,
     ): AnalysisState = mapAccesses { it.withInliningSources(sources, defaultSource) }
 
-    fun bindArguments(arguments: ArgumentBindings): AnalysisState =
-        mapNotNullAccesses { it.bindArguments(arguments) }
+    fun bindArguments(arguments: ArgumentBindings): AnalysisState = mapNotNullAccesses { it.bindArguments(arguments) }
 
     fun withoutRacesOn(
         parameters: Set<ParameterSymbol>,
@@ -74,14 +80,11 @@ data class AnalysisState(
             },
         )
 
-    fun prependCallSite(location: Location): AnalysisState =
-        mapAccesses { it.prependToken(Token.CallSite(location)) }
+    fun prependCallSite(location: Location): AnalysisState = mapAccesses { it.prependToken(Token.CallSite(location)) }
 
-    fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState =
-        mapAccesses { it.instantiateLocals(locals) }
+    fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState = mapAccesses { it.instantiateLocals(locals) }
 
-    fun instantiateDynamic(): AnalysisState =
-        mapAccesses { it.instantiateDynamic() }
+    fun instantiateDynamic(): AnalysisState = mapAccesses { it.instantiateDynamic() }
 
     fun mapAccesses(transform: (TrackedAccess) -> TrackedAccess): AnalysisState =
         AnalysisState(

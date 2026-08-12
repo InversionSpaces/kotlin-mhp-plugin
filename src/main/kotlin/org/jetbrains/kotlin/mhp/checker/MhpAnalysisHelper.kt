@@ -123,9 +123,7 @@ object MhpAnalysisHelper {
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(
-        racePairs: List<Pair<TrackedAccess, TrackedAccess>>,
-    ) {
+    private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess, TrackedAccess>>) {
         racePairs.forEach { (left, right) ->
             reporter.reportOn(
                 left.reportingSource().source,
@@ -142,9 +140,7 @@ object MhpAnalysisHelper {
         }
     }
 
-    private fun collectFindings(
-        racePairs: List<Pair<TrackedAccess, TrackedAccess>>,
-    ): List<MhpFinding> =
+    private fun collectFindings(racePairs: List<Pair<TrackedAccess, TrackedAccess>>): List<MhpFinding> =
         racePairs.map { (left, right) ->
             MhpFinding(
                 ruleId = "POSSIBLE_DATA_RACE",
@@ -159,10 +155,8 @@ object MhpAnalysisHelper {
             )
         }
 
-    private fun buildAccessInfo(
-        access: TrackedAccess,
-    ): AccessInfo {
-        return AccessInfo(
+    private fun buildAccessInfo(access: TrackedAccess): AccessInfo =
+        AccessInfo(
             type = access.type,
             message = "${access.type.name} access in ${access.context.render()}",
             location = access.reportingSource().extractLocation(),
@@ -170,7 +164,6 @@ object MhpAnalysisHelper {
             scope = access.scope.render(),
             context = access.context.render(),
         )
-    }
 
     private fun ResolvedSource.extractLocation(): LocationInfo = extractLocation(file, source)
 

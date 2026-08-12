@@ -1,6 +1,24 @@
 package org.jetbrains.kotlin.mhp.analysis
 
-import org.jetbrains.kotlin.mhp.models.*
+import org.jetbrains.kotlin.mhp.models.AccessType
+import org.jetbrains.kotlin.mhp.models.ArgumentBindings
+import org.jetbrains.kotlin.mhp.models.CoroutineContext
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.ExpressionValue
+import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.ParameterSymbol
+import org.jetbrains.kotlin.mhp.models.ReferenceResolver
+import org.jetbrains.kotlin.mhp.models.Resolution
+import org.jetbrains.kotlin.mhp.models.ResolvedSource
+import org.jetbrains.kotlin.mhp.models.Token
+import org.jetbrains.kotlin.mhp.models.ValueInstance
+import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.mhp.models.dereference
+import org.jetbrains.kotlin.mhp.models.findRoot
+import org.jetbrains.kotlin.mhp.models.mapInstance
+import org.jetbrains.kotlin.mhp.models.mapUninstantiated
+import org.jetbrains.kotlin.mhp.models.nonSynthetic
+import org.jetbrains.kotlin.mhp.models.resolve
 
 data class InstanceAccess(
     val instance: ValueInstance,
@@ -53,14 +71,14 @@ data class InstanceAccess(
             }
         }
 
-    fun instantiateDynamic(): InstanceAccess =
-        mapInstances { it.instantiate { s -> s is ExpressionValue } }
+    fun instantiateDynamic(): InstanceAccess = mapInstances { it.instantiate { s -> s is ExpressionValue } }
 
-    private fun mapInstances(f: (ValueInstance) -> ValueInstance): InstanceAccess = copy(
-        instance = f(instance),
-        scope = scope.mapInstance(f),
-        context = context.mapInstance(f),
-    )
+    private fun mapInstances(f: (ValueInstance) -> ValueInstance): InstanceAccess =
+        copy(
+            instance = f(instance),
+            scope = scope.mapInstance(f),
+            context = context.mapInstance(f),
+        )
 }
 
 data class TrackedAccess(
@@ -73,8 +91,7 @@ data class TrackedAccess(
     val scope: CoroutineScope get() = access.scope
     val context: CoroutineContext get() = access.context
 
-    fun replaceCurrentScope(target: CoroutineScope): TrackedAccess =
-        copy(access = access.replaceCurrentScope(target))
+    fun replaceCurrentScope(target: CoroutineScope): TrackedAccess = copy(access = access.replaceCurrentScope(target))
 
     fun replaceCurrentContext(target: CoroutineContext): TrackedAccess =
         copy(access = access.replaceCurrentContext(target))
@@ -96,19 +113,15 @@ data class TrackedAccess(
     ): TrackedAccess {
         val source = symbol.findRoot { it in sources }?.let { sources[it] }
         return copy(
-            trace = listOf(source ?: defaultSource) + trace
+            trace = listOf(source ?: defaultSource) + trace,
         )
     }
 
+    fun prependToken(token: Token): TrackedAccess = copy(access = access.prependToken(token))
 
-    fun prependToken(token: Token): TrackedAccess =
-        copy(access = access.prependToken(token))
+    fun instantiateLocals(locals: Set<ValueSymbol>): TrackedAccess = copy(access = access.instantiateLocals(locals))
 
-    fun instantiateLocals(locals: Set<ValueSymbol>): TrackedAccess =
-        copy(access = access.instantiateLocals(locals))
-
-    fun instantiateDynamic(): TrackedAccess =
-        copy(access = access.instantiateDynamic())
+    fun instantiateDynamic(): TrackedAccess = copy(access = access.instantiateDynamic())
 
     fun renameIteration(
         loop: Location,

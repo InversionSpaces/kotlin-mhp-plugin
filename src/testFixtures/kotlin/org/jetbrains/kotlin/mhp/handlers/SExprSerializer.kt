@@ -116,7 +116,8 @@ class SExprSerializer(
 
     private fun serializeArguments(arguments: CallArgumentMapping): String {
         fun serializeEntries(include: (ValueSymbol) -> Boolean): String =
-            arguments.entries()
+            arguments
+                .entries()
                 .filter { (symbol) -> include(symbol) }
                 .joinToString(" ") { (symbol, argument) ->
                     "(${serializeValueSymbol(symbol)} ${serializeArgument(argument.value)})"

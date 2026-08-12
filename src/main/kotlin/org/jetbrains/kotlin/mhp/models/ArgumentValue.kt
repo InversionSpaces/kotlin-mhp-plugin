@@ -29,7 +29,6 @@ sealed interface ArgumentValue {
         }
 
     companion object {
-        fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? =
-            symbol.toArgumentSymbol()?.let { Value(it) }
+        fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? = symbol.toArgumentSymbol()?.let { Value(it) }
     }
 }

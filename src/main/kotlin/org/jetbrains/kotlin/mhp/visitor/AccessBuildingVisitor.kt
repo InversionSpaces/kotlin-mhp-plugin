@@ -78,12 +78,12 @@ import org.jetbrains.kotlin.mhp.models.ParameterSymbol
 import org.jetbrains.kotlin.mhp.models.PropertyReference
 import org.jetbrains.kotlin.mhp.models.ResolvedSource
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
+import org.jetbrains.kotlin.mhp.models.buildCallArgumentMapping
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.MhpFunctionInfoStorage.FunctionInfoResult
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpFunctionInfoStorage
 import org.jetbrains.kotlin.mhp.visitor.VisitResult.ExpressionResult
-import org.jetbrains.kotlin.mhp.models.buildCallArgumentMapping
 
 class AccessBuildingVisitor(
     private val context: CheckerContext,
@@ -208,7 +208,7 @@ class AccessBuildingVisitor(
 
             AccessTree.seq(
                 condition,
-                AccessTree.branch(branch, acc)
+                AccessTree.branch(branch, acc),
             )
         }
         val tree = AccessTree.seq(subject, branches)
@@ -677,12 +677,12 @@ class AccessBuildingVisitor(
 
         // A symbol with more than one distinct source is dropped entirely, rather than last-write-wins.
         val unambiguousSources: Map<ValueSymbol, ResolvedSource> =
-            all.mapNotNull { (_, argument) -> argument.trackedSource() }
+            all
+                .mapNotNull { (_, argument) -> argument.trackedSource() }
                 .groupBy({ it.first }, { it.second })
                 .mapNotNull { (symbol, sources) ->
                     sources.singleOrNull()?.let { symbol to it }
-                }
-                .toMap()
+                }.toMap()
 
         fun valueArguments(mapping: Map<FirExpression, FirValueParameter>): List<Pair<ParameterSymbol, Argument>> =
             mapping.map { (expression, parameter) ->
@@ -815,10 +815,9 @@ class AccessBuildingVisitor(
     ): AccessTree = getFunctionInfo(symbol, body)
 
     @OptIn(SymbolInternals::class)
-    fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? {
-        return getAvailableFunctionInfo(symbol)
+    fun getAccessTree(symbol: FirFunctionSymbol<*>): AccessTree? =
+        getAvailableFunctionInfo(symbol)
             ?: symbol.fir.body?.let { analyzeFunction(symbol, it) }
-    }
 
     private fun getFunctionInfo(
         symbol: FirFunctionSymbol<*>,

@@ -2,11 +2,23 @@ package org.jetbrains.kotlin.mhp.visitor
 
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.mhp.FunctionNames
-import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
+import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
 import org.jetbrains.kotlin.mhp.mapNotNullToSet
 import org.jetbrains.kotlin.mhp.mapToSet
-import org.jetbrains.kotlin.mhp.models.*
+import org.jetbrains.kotlin.mhp.models.AccessTree
+import org.jetbrains.kotlin.mhp.models.AccessType
+import org.jetbrains.kotlin.mhp.models.AnalysisScope
+import org.jetbrains.kotlin.mhp.models.ArgumentBindings
+import org.jetbrains.kotlin.mhp.models.ArgumentValue
+import org.jetbrains.kotlin.mhp.models.CallSiteId
+import org.jetbrains.kotlin.mhp.models.Resolution
+import org.jetbrains.kotlin.mhp.models.SyntheticValue
+import org.jetbrains.kotlin.mhp.models.ValueInstance
+import org.jetbrains.kotlin.mhp.models.classSemantics
+import org.jetbrains.kotlin.mhp.models.dereference
+import org.jetbrains.kotlin.mhp.models.resolve
+import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
 import org.jetbrains.kotlin.mhp.services.mhpStateStorage
 
@@ -78,7 +90,9 @@ class AnalysisVisitor(
             return this
         }
 
-        val contextParameter = call.symbol.valueParameterSymbols.first().toArgumentSymbol()
+        val contextParameter = call.symbol.valueParameterSymbols
+            .first()
+            .toArgumentSymbol()
         return withDefault(
             contextParameter,
             Resolution.Instance(ValueInstance.fromSymbol(SyntheticValue.InheritedCoroutineContext)),
@@ -168,8 +182,7 @@ class AnalysisVisitor(
     override fun visitSeq(
         seq: AccessTree.Seq,
         data: AnalysisScope,
-    ): AnalysisState =
-        seq.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::seq)
+    ): AnalysisState = seq.children.map { visit(it, data) }.fold(AnalysisState.empty, AnalysisState::seq)
 
     private fun accessValues(
         values: List<ArgumentValue>,
@@ -202,7 +215,8 @@ class AnalysisVisitor(
         val accessesState = AnalysisState.acs(accesses)
         // TODO: unlike visitCall/visitInvoke, an escaping closure is visited without
         //  prependCallSite/bindArguments/instantiateDynamic. Decide whether that is intended.
-        val trees = values.mapNotNull { scope.closureOrNull(it) }
+        val trees = values
+            .mapNotNull { scope.closureOrNull(it) }
             .map { closure ->
                 val arguments = scope.resolve(closure.bind(emptyList()))
                 visit(closure.tree, closure.definitionScope.enter(arguments))

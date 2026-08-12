@@ -32,9 +32,7 @@ private data class ResolvedCoroutineContext(
     fun isConfined(): Boolean = expression?.isConfinedCoroutineContext() ?: true
 }
 
-private fun ValueInstance.resolveContext(
-    session: FirSession,
-): ResolvedCoroutineContext? =
+private fun ValueInstance.resolveContext(session: FirSession): ResolvedCoroutineContext? =
     (symbol as? ExpressionValue)?.let { ResolvedCoroutineContext(Reference(this), it.expression) }
         ?: PropertyChainResolver(
             stoppingProperties = setOf(PropertyNames.mainDispatcher),

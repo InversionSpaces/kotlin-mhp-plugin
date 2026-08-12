@@ -1,9 +1,5 @@
 package org.jetbrains.kotlin.mhp.models
 
-/**
- * Rebinds value symbols to what they stand for. An unbound symbol keeps its identity,
- * so resolving is total and idempotent for callers.
- */
 interface ReferenceResolver {
     fun referenceOrNull(symbol: ValueSymbol): Resolution.Value?
 }
@@ -24,27 +20,29 @@ fun ReferenceResolver.dereference(value: ArgumentValue): Resolution.Value =
         is ArgumentValue.Tree,
         is ArgumentValue.Irrelevant,
         is ArgumentValue.Unhandled,
-            -> Resolution.Opaque
+        -> Resolution.Opaque
     }
 
-fun ReferenceResolver.resolve(scope: CoroutineScope): CoroutineScope = scope.mapInstance { instance ->
-    instance.mapUninstantiated {
-        val reference = dereference(it) as? Resolution.Instance ?: return CoroutineScope.Unknown
-        if (reference.symbol == SyntheticValue.DefinedCoroutineScope) {
-            return CoroutineScope.Current
+fun ReferenceResolver.resolve(scope: CoroutineScope): CoroutineScope =
+    scope.mapInstance { instance ->
+        instance.mapUninstantiated {
+            val reference = dereference(it) as? Resolution.Instance ?: return CoroutineScope.Unknown
+            if (reference.symbol == SyntheticValue.DefinedCoroutineScope) {
+                return CoroutineScope.Current
+            }
+
+            reference.instance
         }
-
-        reference.instance
     }
-}
 
-fun ReferenceResolver.resolve(context: CoroutineContext): CoroutineContext = context.mapInstance { instance ->
-    instance.mapUninstantiated {
-        val reference = dereference(it) as? Resolution.Instance ?: return CoroutineContext.Unknown
-        if (reference.symbol == SyntheticValue.InheritedCoroutineContext) {
-            return CoroutineContext.Current
+fun ReferenceResolver.resolve(context: CoroutineContext): CoroutineContext =
+    context.mapInstance { instance ->
+        instance.mapUninstantiated {
+            val reference = dereference(it) as? Resolution.Instance ?: return CoroutineContext.Unknown
+            if (reference.symbol == SyntheticValue.InheritedCoroutineContext) {
+                return CoroutineContext.Current
+            }
+
+            reference.instance
         }
-
-        reference.instance
     }
-}

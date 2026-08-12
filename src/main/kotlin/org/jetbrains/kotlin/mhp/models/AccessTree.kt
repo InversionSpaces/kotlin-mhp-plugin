@@ -260,10 +260,12 @@ sealed class AccessTree(
                 }
 
                 is Meta.Locals -> {
-                    val symbols = node.locals.map { it.render() }.sorted().joinToString(", ")
+                    val symbols = node.locals
+                        .map { it.render() }
+                        .sorted()
+                        .joinToString(", ")
                     "meta locals [$symbols]"
                 }
-
             }
 
             val children = foldedChildren.flatMap {
@@ -345,7 +347,6 @@ sealed class AccessTree(
             child: AccessTree,
             locals: Set<ValueSymbol>,
         ): AccessTree = Meta.Locals.create(child, locals)
-
     }
 
     abstract class Visitor<D, R> {

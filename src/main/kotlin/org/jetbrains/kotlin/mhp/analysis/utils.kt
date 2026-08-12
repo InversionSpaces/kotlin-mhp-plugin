@@ -6,7 +6,10 @@ import org.jetbrains.kotlin.mhp.flatMapToSet
 fun Pair<TrackedAccess, TrackedAccess>.isRace(session: FirSession): Boolean =
     first.access.canRaceWith(second.access, session)
 
-fun InstanceAccess.canRaceWith(other: InstanceAccess, session: FirSession): Boolean {
+fun InstanceAccess.canRaceWith(
+    other: InstanceAccess,
+    session: FirSession,
+): Boolean {
     val leftConfined = context.confinedContext(session)
     val rightConfined = other.context.confinedContext(session)
     val contextsCanRace =

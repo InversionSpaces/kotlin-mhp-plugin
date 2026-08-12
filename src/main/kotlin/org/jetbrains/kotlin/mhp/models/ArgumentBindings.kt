@@ -1,12 +1,5 @@
 package org.jetbrains.kotlin.mhp.models
 
-/**
- * Formal parameters of one call bound to the [Resolution]s of its actual arguments.
- *
- * Doubles as the substitution applied to the callee's accesses once they come back:
- * a symbol that is not a parameter of this call, or is bound to a [Resolution.Closure],
- * resolves to itself.
- */
 class ArgumentBindings private constructor(
     private val bindings: Map<ParameterSymbol, Binding>,
 ) : ReferenceResolver {
@@ -17,8 +10,7 @@ class ArgumentBindings private constructor(
 
     val hasClosures: Boolean get() = bindings.values.any { it.value is Resolution.Closure }
 
-    fun onlyClosures(): ArgumentBindings =
-        ArgumentBindings(bindings.filterValues { it.value is Resolution.Closure })
+    fun onlyClosures(): ArgumentBindings = ArgumentBindings(bindings.filterValues { it.value is Resolution.Closure })
 
     fun sourceOf(parameter: ParameterSymbol): ResolvedSource? = bindings[parameter]?.source
 
@@ -30,7 +22,7 @@ class ArgumentBindings private constructor(
             is ValueParameter,
             is ReceiverParameter,
             is ClassThis,
-                -> bindings[symbol]?.value as? Resolution.Value
+            -> bindings[symbol]?.value as? Resolution.Value
 
             is PropertyReference -> {
                 val root = symbol.root ?: return null
@@ -42,7 +34,7 @@ class ArgumentBindings private constructor(
             is SyntheticValue,
             is ExpressionValue,
             is ClassReference,
-                -> null
+            -> null
         }
 
     fun withDefault(
