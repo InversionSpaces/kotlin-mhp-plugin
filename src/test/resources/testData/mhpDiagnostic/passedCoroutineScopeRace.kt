@@ -13,6 +13,7 @@ fun start(scope: CoroutineScope, list: MutableList<String>) {
 
 suspend fun test(list: MutableList<String>) {
     coroutineScope {
-        start(this, list)
+        // TODO: Fix duplicated data-race
+        start(this, <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>)
     }
 }

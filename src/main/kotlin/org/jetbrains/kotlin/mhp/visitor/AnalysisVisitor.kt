@@ -80,7 +80,6 @@ class AnalysisVisitor(
 
         return result
             .prependCallSite(call.location)
-            .withoutRacesOn(call.arguments.symbols, context.session)
             .bindArguments(arguments)
             .instantiateDynamic()
     }

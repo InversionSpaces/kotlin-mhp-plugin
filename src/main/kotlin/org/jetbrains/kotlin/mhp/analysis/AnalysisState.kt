@@ -69,17 +69,6 @@ data class AnalysisState(
 
     fun bindArguments(arguments: ArgumentBindings): AnalysisState = mapNotNullAccesses { it.bindArguments(arguments) }
 
-    fun withoutRacesOn(
-        parameters: Set<ParameterSymbol>,
-        session: FirSession,
-    ): AnalysisState =
-        copy(
-            // Checking only pair.first is enough: isRace requires symbol equality, so both sides share a root.
-            mhp = mhp.filterNotToSet { pair ->
-                pair.first.symbol.rootSymbol in parameters && pair.isRace(session)
-            },
-        )
-
     fun prependCallSite(location: Location): AnalysisState = mapAccesses { it.prependToken(Token.CallSite(location)) }
 
     fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState = mapAccesses { it.instantiateLocals(locals) }

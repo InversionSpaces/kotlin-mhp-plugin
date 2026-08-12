@@ -20,5 +20,6 @@ class Worker {
 suspend fun test(list: MutableList<String>) {
     val first = Worker()
     val second = Worker()
-    first.start(second, list)
+    // TODO: Fix duplicated data-race
+    first.start(second, <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>)
 }

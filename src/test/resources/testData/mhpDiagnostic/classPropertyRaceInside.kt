@@ -16,5 +16,6 @@ class MyClass {
 }
 
 suspend fun test(obj: MyClass) {
-    obj.doWork()
+    // TODO: Fix duplicated data-race
+    <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>obj<!>.doWork()
 }
