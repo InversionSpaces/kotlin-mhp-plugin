@@ -1,3 +1,1 @@
-(meta sources obj list
-  (call /MyClass.process (arguments (values (other list)) (class-this (this@MyClass obj))))
-)
+(call /MyClass.process (arguments (values (other list)) (class-this (this@MyClass obj))))

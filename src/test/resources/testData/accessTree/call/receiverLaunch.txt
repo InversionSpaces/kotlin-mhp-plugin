@@ -1,8 +1,4 @@
-(meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#0>)) (receivers (<receiver> <receiver>))))
-)
+(call kotlinx/coroutines/launch (arguments (values (block <tree-argument#0>)) (receivers (<receiver> <receiver>))))
 
 -- tree argument#0 --
-(meta sources list
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-)
+(call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))

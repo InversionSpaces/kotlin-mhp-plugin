@@ -1,15 +1,9 @@
 (meta locals subject
   (seq
-    (meta sources source
-      (call kotlin/collections/firstOrNull (arguments (receivers (<receiver> source))))
-    )
+    (call kotlin/collections/firstOrNull (arguments (receivers (<receiver> source))))
     (branch
-      (meta sources body
-        (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
-      )
-      (meta sources body subject
-        (call kotlin/collections/MutableList.add (arguments (values (element subject)) (class-this (this@MutableList body))))
-      )
+      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList body))))
+      (call kotlin/collections/MutableList.add (arguments (values (element subject)) (class-this (this@MutableList body))))
     )
   )
 )

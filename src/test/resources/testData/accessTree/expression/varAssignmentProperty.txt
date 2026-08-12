@@ -1,18 +1,10 @@
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
-)
+(call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 
 -- tree argument#0 --
-(meta sources <receiver>
-  (call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-)
+(call kotlinx/coroutines/launch (arguments (values (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
 
 -- tree argument#1 --
 (seq
-  (meta sources obj
-    (read obj)
-  )
-  (meta sources obj.value
-    (write obj.value)
-  )
+  (read obj)
+  (write obj.value)
 )

@@ -1,18 +1,10 @@
-(meta sources obj
-  (call kotlin/with (arguments (values (receiver obj) (block <tree-argument#0>))))
-)
+(call kotlin/with (arguments (values (receiver obj) (block <tree-argument#0>))))
 
 -- tree argument#0 --
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-)
+(call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
 
 -- tree argument#1 --
 (seq
-  (meta sources <receiver> <receiver>
-    (call /MyClass.workX (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-  )
-  (meta sources <receiver> <receiver>
-    (call /MyClass.workY (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
-  )
+  (call /MyClass.workX (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
+  (call /MyClass.workY (arguments (receivers (<receiver> <receiver>)) (class-this (this@MyClass <receiver>))))
 )

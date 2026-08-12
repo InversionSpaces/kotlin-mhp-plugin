@@ -1,18 +1,10 @@
 (seq
   (seq
-    (meta sources a b
-      (call /makeList (arguments (values (a a) (b b))))
-    )
-    (meta sources extra
-      (call /process (arguments (values (extra extra)) (receivers (<receiver> ?))))
-    )
+    (call /makeList (arguments (values (a a) (b b))))
+    (call /process (arguments (values (extra extra)) (receivers (<receiver> ?))))
   )
-  (meta sources
-    (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
-  )
+  (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
 )
 
 -- tree argument#0 --
-(meta sources it
-  (call kotlin/io/println (arguments (values (message it))))
-)
+(call kotlin/io/println (arguments (values (message it))))

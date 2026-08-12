@@ -1,10 +1,6 @@
 (meta locals local
   (seq
-    (meta sources obj
-      (call /MyClass.doWork (arguments (class-this (this@MyClass obj))))
-    )
-    (meta sources local
-      (call /MyClass.doWork (arguments (class-this (this@MyClass local))))
-    )
+    (call /MyClass.doWork (arguments (class-this (this@MyClass obj))))
+    (call /MyClass.doWork (arguments (class-this (this@MyClass local))))
   )
 )

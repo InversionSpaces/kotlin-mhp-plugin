@@ -1,3 +1,1 @@
-(meta sources obj
-  (call /Outer.doWork (arguments (class-this (this@Outer obj))))
-)
+(call /Outer.doWork (arguments (class-this (this@Outer obj))))

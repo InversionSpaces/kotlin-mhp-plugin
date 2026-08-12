@@ -1,13 +1,7 @@
 (seq
-  (meta sources condition
-    (call kotlin/collections/MutableList.isEmpty (arguments (class-this (this@MutableList condition))))
-  )
+  (call kotlin/collections/MutableList.isEmpty (arguments (class-this (this@MutableList condition))))
   (branch
-    (meta sources first
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList first))))
-    )
-    (meta sources second
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList second))))
-    )
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList first))))
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList second))))
   )
 )

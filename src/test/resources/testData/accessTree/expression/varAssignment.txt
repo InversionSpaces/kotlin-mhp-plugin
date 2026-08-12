@@ -1,10 +1,6 @@
 (meta locals x
   (seq
-    (meta sources list
-      (call /helper (arguments (values (list list))))
-    )
-    (meta sources x
-      (write x)
-    )
+    (call /helper (arguments (values (list list))))
+    (write x)
   )
 )

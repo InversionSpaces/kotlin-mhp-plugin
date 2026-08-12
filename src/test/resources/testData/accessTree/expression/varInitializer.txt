@@ -1,5 +1,3 @@
 (meta locals x
-  (meta sources list
-    (call /helper (arguments (values (list list))))
-  )
+  (call /helper (arguments (values (list list))))
 )

@@ -1,8 +1,4 @@
-(meta sources list
-  (call /applyTwice (arguments (values (action <tree-argument#0>) (list list))))
-)
+(call /applyTwice (arguments (values (action <tree-argument#0>) (list list))))
 
 -- tree argument#0 --
-(meta sources
-  (call /process (arguments))
-)
+(call /process (arguments))

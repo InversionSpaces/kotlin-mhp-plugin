@@ -1,13 +1,7 @@
 (seq
-  (meta sources list
-    (call kotlin/collections/listOf (arguments (values (element list))))
-  )
-  (meta sources
-    (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
-  )
+  (call kotlin/collections/listOf (arguments (values (element list))))
+  (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
 )
 
 -- tree argument#0 --
-(meta sources
-  (call /helper (arguments))
-)
+(call /helper (arguments))

@@ -1,3 +1,1 @@
-(meta sources obj list
-  (call /MyClass.doWork (arguments (values (list list)) (class-this (this@MyClass obj))))
-)
+(call /MyClass.doWork (arguments (values (list list)) (class-this (this@MyClass obj))))

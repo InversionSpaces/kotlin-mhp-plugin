@@ -1,3 +1,1 @@
-(meta sources
-  (call kotlin/io/println (arguments (values (message *))))
-)
+(call kotlin/io/println (arguments (values (message *))))

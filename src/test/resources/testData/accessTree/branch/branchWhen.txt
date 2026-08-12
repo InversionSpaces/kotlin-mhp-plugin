@@ -1,13 +1,7 @@
 (branch
-  (meta sources x
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList x))))
-  )
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList x))))
   (branch
-    (meta sources y
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList y))))
-    )
-    (meta sources z
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList z))))
-    )
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList y))))
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList z))))
   )
 )

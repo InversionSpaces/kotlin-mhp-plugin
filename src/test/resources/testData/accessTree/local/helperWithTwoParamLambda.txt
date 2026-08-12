@@ -1,13 +1,7 @@
-(meta sources list
-  (call /helper (arguments (values (x list) (action <tree-argument#0>))))
-)
+(call /helper (arguments (values (x list) (action <tree-argument#0>))))
 
 -- tree argument#0 --
 (seq
-  (meta sources a
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList a))))
-  )
-  (meta sources b
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList b))))
-  )
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList a))))
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList b))))
 )

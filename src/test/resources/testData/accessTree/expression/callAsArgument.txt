@@ -1,8 +1,4 @@
 (seq
-  (meta sources list
-    (call /producer (arguments (values (list list))))
-  )
-  (meta sources list
-    (call /consumer (arguments (values (value ?) (list list))))
-  )
+  (call /producer (arguments (values (list list))))
+  (call /consumer (arguments (values (value ?) (list list))))
 )

@@ -1,16 +1,8 @@
 (seq
-  (meta sources
-    (call kotlin/collections/listOf (arguments (values (element *))))
-  )
-  (meta sources obj
-    (read obj)
-  )
-  (meta sources
-    (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
-  )
+  (call kotlin/collections/listOf (arguments (values (element *))))
+  (read obj)
+  (call kotlin/collections/forEach (arguments (values (action <tree-argument#0>)) (receivers (<receiver> ?))))
 )
 
 -- tree argument#0 --
-(meta sources
-  (call /MyClass.addItem (arguments (class-this (this@MyClass obj))))
-)
+(call /MyClass.addItem (arguments (class-this (this@MyClass obj))))

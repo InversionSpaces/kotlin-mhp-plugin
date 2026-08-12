@@ -1,26 +1,14 @@
 (meta locals copy
   (seq
     (seq
-      (meta sources read
-        (read read)
-      )
-      (meta sources read.value
-        (read read.value)
-      )
+      (read read)
+      (read read.value)
     )
     (seq
-      (meta sources write
-        (read write)
-      )
-      (meta sources copy
-        (read copy)
-      )
-      (meta sources write.value
-        (write write.value)
-      )
+      (read write)
+      (read copy)
+      (write write.value)
     )
-    (meta sources unknown
-      (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList unknown))))
-    )
+    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList unknown))))
   )
 )

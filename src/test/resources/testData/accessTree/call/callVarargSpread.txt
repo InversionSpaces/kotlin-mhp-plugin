@@ -1,3 +1,1 @@
-(meta sources
-  (call /helper (arguments (values (items ?))))
-)
+(call /helper (arguments (values (items ?))))

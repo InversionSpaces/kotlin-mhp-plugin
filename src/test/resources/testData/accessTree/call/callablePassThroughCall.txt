@@ -1,6 +1,4 @@
-(meta sources sink
-  (call /wrapper (arguments (values (sink sink) (action <tree-argument#0>))))
-)
+(call /wrapper (arguments (values (sink sink) (action <tree-argument#0>))))
 
 -- tree argument#0 --
 (empty)

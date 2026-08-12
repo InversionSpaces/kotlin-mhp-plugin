@@ -1,18 +1,10 @@
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
-)
+(call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 
 -- tree argument#0 --
 (seq
-  (meta sources
-    (call /dispatcher (arguments))
-  )
-  (meta sources <receiver>
-    (call kotlinx/coroutines/launch (arguments (values (context dynamic:source(302..314)) (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
-  )
+  (call /dispatcher (arguments))
+  (call kotlinx/coroutines/launch (arguments (values (context dynamic:source(302..314)) (block <tree-argument#1>)) (receivers (<receiver> <receiver>))))
 )
 
 -- tree argument#1 --
-(meta sources list
-  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-)
+(call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))

@@ -1,8 +1,4 @@
 (seq
-  (meta sources list
-    (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
-  )
-  (meta sources
-    (call /invoker (arguments (values (factory ?))))
-  )
+  (call kotlin/collections/MutableList.add (arguments (values (element *)) (class-this (this@MutableList list))))
+  (call /invoker (arguments (values (factory ?))))
 )

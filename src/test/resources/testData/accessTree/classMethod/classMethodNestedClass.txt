@@ -1,3 +1,1 @@
-(meta sources w
-  (call /Wrapper.process (arguments (class-this (this@Wrapper w))))
-)
+(call /Wrapper.process (arguments (class-this (this@Wrapper w))))

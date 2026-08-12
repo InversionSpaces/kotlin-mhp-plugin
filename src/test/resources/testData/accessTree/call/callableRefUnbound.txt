@@ -1,8 +1,4 @@
-(meta sources obj
-  (call /invoker (arguments (values (action <tree-argument#0>) (obj obj))))
-)
+(call /invoker (arguments (values (action <tree-argument#0>) (obj obj))))
 
 -- tree argument#0 --
-(meta sources
-  (call /MyClass.addItem (arguments))
-)
+(call /MyClass.addItem (arguments))

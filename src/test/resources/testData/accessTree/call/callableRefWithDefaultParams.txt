@@ -1,8 +1,4 @@
-(meta sources list
-  (call /invoker (arguments (values (action <tree-argument#0>) (list list))))
-)
+(call /invoker (arguments (values (action <tree-argument#0>) (list list))))
 
 -- tree argument#0 --
-(meta sources
-  (call /helper (arguments))
-)
+(call /helper (arguments))

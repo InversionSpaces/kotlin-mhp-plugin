@@ -1,8 +1,4 @@
 (seq
-  (meta sources a
-    (call /MyClass.doWork (arguments (class-this (this@MyClass a))))
-  )
-  (meta sources b
-    (call /MyClass.doWork (arguments (class-this (this@MyClass b))))
-  )
+  (call /MyClass.doWork (arguments (class-this (this@MyClass a))))
+  (call /MyClass.doWork (arguments (class-this (this@MyClass b))))
 )

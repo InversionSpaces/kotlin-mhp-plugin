@@ -1,35 +1,21 @@
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
-)
+(call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 
 -- tree argument#0 --
 (seq
   (seq
-    (meta sources
-      (call kotlin/Int.rangeTo (arguments (values (other *)) (class-this (this@Int *))))
-    )
-    (meta sources
-      (call kotlin/ranges/IntProgression.iterator (arguments (class-this (this@IntProgression ?))))
-    )
+    (call kotlin/Int.rangeTo (arguments (values (other *)) (class-this (this@Int *))))
+    (call kotlin/ranges/IntProgression.iterator (arguments (class-this (this@IntProgression ?))))
   )
   (repeat
     (seq
-      (meta sources <iterator>
-        (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
-      )
+      (call kotlin/collections/IntIterator.hasNext (arguments (class-this (this@IntIterator <iterator>))))
       (meta locals i
         (seq
-          (meta sources <iterator>
-            (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
-          )
+          (call kotlin/collections/IntIterator.next (arguments (class-this (this@IntIterator <iterator>))))
           (meta locals list
             (seq
-              (meta sources
-                (call kotlin/collections/mutableListOf (arguments))
-              )
-              (meta sources <receiver> list
-                (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-              )
+              (call kotlin/collections/mutableListOf (arguments))
+              (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
             )
           )
         )

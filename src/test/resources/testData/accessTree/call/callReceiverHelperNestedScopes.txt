@@ -1,18 +1,10 @@
-(meta sources
-  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
-)
+(call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#0>))))
 
 -- tree argument#0 --
 (seq
-  (meta sources <receiver> list
-    (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-  )
-  (meta sources
-    (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
-  )
+  (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
+  (call kotlinx/coroutines/coroutineScope (arguments (values (block <tree-argument#1>))))
 )
 
 -- tree argument#1 --
-(meta sources <receiver> list
-  (call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
-)
+(call /helper (arguments (values (x list)) (receivers (<receiver> <receiver>))))
