@@ -86,6 +86,7 @@ private fun JsonBuilder.write(location: LocationInfo) {
 }
 
 private fun JsonBuilder.write(entry: TraceEntry) {
+    "message" string entry.message
     entry.location?.let { "location" obj { write(it) } }
 }
 

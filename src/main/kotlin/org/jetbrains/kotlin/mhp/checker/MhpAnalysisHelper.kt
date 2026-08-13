@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.AccessTrace
 import org.jetbrains.kotlin.mhp.analysis.BindingStep
+import org.jetbrains.kotlin.mhp.analysis.TraceStep
 import org.jetbrains.kotlin.mhp.analysis.TraceStep.Execution
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.isRace
@@ -203,10 +204,32 @@ object MhpAnalysisHelper {
             type = access.type,
             message = "${access.type.name} access in ${access.context.render()}",
             location = access.reportingLocation().extractLocation(),
-            trace = access.trace.traceLocations().map { TraceEntry(location = it.extractLocation()) },
+            trace = access.trace.renderTrace(),
             scope = access.scope.render(),
             context = access.context.render(),
         )
+
+    private fun AccessTrace.renderTrace(): List<TraceEntry> =
+        path.map { step ->
+            TraceEntry(
+                message = step.message(),
+                location = (step.binding?.location ?: step.execution.location)?.extractLocation(),
+            )
+        } + TraceEntry(message = "access:shared", location = location?.extractLocation())
+
+    private fun TraceStep.message(): String =
+        when (val execution = execution) {
+            is Execution.FunctionCall ->
+                binding?.let { binding ->
+                    "bind:${binding.parameter.render()}@${execution.callSite.callee.callableId}"
+                } ?: "call:${execution.callSite.callee.callableId}"
+
+            is Execution.LambdaExpansion ->
+                binding?.let { binding -> "bind-lambda:${binding.parameter.render()}" }
+                    ?: "invoke:lambda"
+
+            is Execution.ConservativelyExecutedClosure -> "execute:lambda-conservative"
+        }
 
     private fun Location.Source.extractLocation(): LocationInfo = extractLocation(file, source)
 

@@ -58,6 +58,7 @@ data class LocationInfo(
 )
 
 data class TraceEntry(
+    val message: String,
     val location: LocationInfo? = null,
 )
 

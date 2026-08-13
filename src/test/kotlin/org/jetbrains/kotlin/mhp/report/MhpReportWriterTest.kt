@@ -113,6 +113,7 @@ class MhpReportWriterTest {
                                             trace =
                                                 listOf(
                                                     TraceEntry(
+                                                        message = "call:com.example.read",
                                                         location =
                                                             LocationInfo(
                                                                 file = "/src/Test.kt",
@@ -138,7 +139,7 @@ class MhpReportWriterTest {
                                                     endLine = 14,
                                                     endColumn = 12,
                                                 ),
-                                            trace = listOf(TraceEntry()),
+                                            trace = listOf(TraceEntry(message = "access:shared")),
                                             scope = "defined (Test.kt:5:1)",
                                             context = "<current context>",
                                         ),
@@ -222,6 +223,7 @@ class MhpReportWriterTest {
         requireNotNull(firstTrace)
         assertEquals(1, firstTrace.size)
         val firstTraceEntry = firstTrace[0].jsonObject
+        assertEquals("call:com.example.read", firstTraceEntry["message"]?.jsonPrimitive?.content)
         val traceLocation = firstTraceEntry["location"]?.jsonObject
         requireNotNull(traceLocation)
         assertEquals("/src/Test.kt", traceLocation["file"]?.jsonPrimitive?.content)
@@ -240,6 +242,7 @@ class MhpReportWriterTest {
         requireNotNull(secondTrace)
         assertEquals(1, secondTrace.size)
         val secondTraceEntry = secondTrace[0].jsonObject
+        assertEquals("access:shared", secondTraceEntry["message"]?.jsonPrimitive?.content)
         assertTrue(!secondTraceEntry.containsKey("location"), "Trace entry with null location should omit location key")
     }
 
