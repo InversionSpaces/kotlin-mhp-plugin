@@ -21,8 +21,21 @@ sealed interface CoroutineScope {
         }
 }
 
+fun CoroutineScope.normalize(): CoroutineScope =
+    if (this is Reference && instance.symbol == SyntheticValue.DefinedCoroutineScope) {
+        CoroutineScope.Current
+    } else {
+        this
+    }
+
 inline fun CoroutineScope.mapInstance(f: (ValueInstance) -> ValueInstance): CoroutineScope =
     when (this) {
         is Reference -> copy(instance = f(instance))
+        else -> this
+    }
+
+inline fun CoroutineScope.mapInstanceOrUnknown(f: (ValueInstance) -> ValueInstance?): CoroutineScope =
+    when (this) {
+        is Reference -> f(instance)?.let { copy(instance = it) } ?: CoroutineScope.Unknown
         else -> this
     }

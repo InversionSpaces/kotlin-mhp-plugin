@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 
 sealed interface ArgumentValue {
@@ -28,3 +29,10 @@ sealed interface ArgumentValue {
         fun fromSymbol(symbol: FirThisOwnerSymbol<*>?): ArgumentValue? = symbol.toArgumentSymbol()?.let { Value(it) }
     }
 }
+
+internal fun ArgumentValue.isFunctionalArgument(session: FirSession): Boolean =
+    when (this) {
+        is ArgumentValue.Tree -> true
+        is ArgumentValue.Value -> symbol.isFunctionalParameter(session)
+        else -> false
+    }

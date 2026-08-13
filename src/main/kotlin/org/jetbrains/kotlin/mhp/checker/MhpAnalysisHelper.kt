@@ -85,7 +85,7 @@ object MhpAnalysisHelper {
         val (tree, analysisState) =
             try {
                 val tree = accessBuildingVisitor.getAccessTree(symbol, body)
-                tree to analysisVisitor.analyze(tree)
+                tree to analysisVisitor.analyze(symbol, tree)
             } catch (e: MhpAnalysisException) {
                 collector.addFunction(
                     FunctionInfo(
@@ -127,7 +127,7 @@ object MhpAnalysisHelper {
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess, TrackedAccess>>) {
+    private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess<*>, TrackedAccess<*>>>) {
         racePairs.filter { it.shouldReport() }.forEach { (left, right) ->
             reportDiagnostic(left)
             reportDiagnostic(right)
@@ -135,7 +135,7 @@ object MhpAnalysisHelper {
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostic(access: TrackedAccess) {
+    private fun reportDiagnostic(access: TrackedAccess<*>) {
         reporter.reportOn(
             access.reportingLocation().source,
             POSSIBLE_DATA_RACE,
@@ -145,7 +145,7 @@ object MhpAnalysisHelper {
     }
 
     // TODO: Understand if this predicate is right
-    private fun Pair<TrackedAccess, TrackedAccess>.shouldReport(): Boolean {
+    private fun Pair<TrackedAccess<*>, TrackedAccess<*>>.shouldReport(): Boolean {
         val sharedPath = first.trace.path
             .zip(second.trace.path)
             .takeWhile { (left, right) -> left.execution == right.execution }
@@ -184,7 +184,7 @@ object MhpAnalysisHelper {
             }
         }
 
-    private fun collectFindings(racePairs: List<Pair<TrackedAccess, TrackedAccess>>): List<MhpFinding> =
+    private fun collectFindings(racePairs: List<Pair<TrackedAccess<*>, TrackedAccess<*>>>): List<MhpFinding> =
         racePairs.map { (left, right) ->
             MhpFinding(
                 ruleId = "POSSIBLE_DATA_RACE",
@@ -199,7 +199,7 @@ object MhpAnalysisHelper {
             )
         }
 
-    private fun buildAccessInfo(access: TrackedAccess): AccessInfo =
+    private fun buildAccessInfo(access: TrackedAccess<*>): AccessInfo =
         AccessInfo(
             type = access.type,
             message = "${access.type.name} access in ${access.context.render()}",

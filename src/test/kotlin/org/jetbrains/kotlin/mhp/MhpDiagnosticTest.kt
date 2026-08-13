@@ -355,4 +355,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testThreadConfinedLoopInvokeDispatcherRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/threadConfinedLoopInvokeDispatcherRace.kt")
     }
+
+    @Test
+    fun testGenericForwardedLambda() {
+        runTest("src/test/resources/testData/mhpDiagnostic/genericForwardedLambda.kt")
+    }
 }

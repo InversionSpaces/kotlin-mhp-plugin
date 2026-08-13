@@ -1,5 +1,8 @@
 package org.jetbrains.kotlin.mhp.models
 
+import org.jetbrains.kotlin.mhp.models.ValueInstance.Instantiated
+import org.jetbrains.kotlin.mhp.models.ValueInstance.Uninstantiated
+
 sealed interface ValueInstance {
     val symbol: ValueSymbol
 
@@ -11,20 +14,6 @@ sealed interface ValueInstance {
         override val symbol: ValueSymbol,
         val instantiation: Instantiation = Instantiation.root,
     ) : ValueInstance
-
-    fun prependToken(token: Token): ValueInstance = mapInstantiation { it.prependToken(token) }
-
-    fun renameIteration(
-        loop: Location,
-        from: Int,
-        to: Int,
-    ): ValueInstance = mapInstantiation { it.renameIteration(loop, from, to) }
-
-    private fun mapInstantiation(f: (Instantiation) -> Instantiation): ValueInstance =
-        when (this) {
-            is Uninstantiated -> this
-            is Instantiated -> copy(instantiation = f(instantiation))
-        }
 
     fun withSymbol(symbol: ValueSymbol): ValueInstance =
         when (this) {
@@ -43,8 +32,17 @@ sealed interface ValueInstance {
     }
 }
 
-inline fun ValueInstance.mapUninstantiated(transform: (ValueInstance.Uninstantiated) -> ValueInstance): ValueInstance =
+@Suppress("UNCHECKED_CAST") // Weak type system =(
+private fun <I : ValueInstance> I.mapInstantiation(f: (Instantiation) -> Instantiation): I =
     when (this) {
-        is ValueInstance.Uninstantiated -> transform(this)
-        is ValueInstance.Instantiated -> this
-    }
+        is Uninstantiated -> this
+        is Instantiated -> Instantiated(symbol = symbol, instantiation = f(instantiation))
+    } as I
+
+fun <I : ValueInstance> I.prependToken(token: Token): I = mapInstantiation { it.prependToken(token) }
+
+fun <I : ValueInstance> I.renameIteration(
+    loop: Location,
+    from: Int,
+    to: Int,
+): I = mapInstantiation { it.renameIteration(loop, from, to) }

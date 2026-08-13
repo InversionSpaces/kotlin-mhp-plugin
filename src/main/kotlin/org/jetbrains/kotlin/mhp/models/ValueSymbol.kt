@@ -3,12 +3,17 @@ package org.jetbrains.kotlin.mhp.models
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
+import org.jetbrains.kotlin.fir.resolve.getSuperTypes
+import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirReceiverParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirThisOwnerSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.classId
+import org.jetbrains.kotlin.fir.types.functionTypeKind
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
@@ -34,6 +39,7 @@ sealed interface ValueSymbol {
                 val propName = symbol.name.asString()
                 if (root != null) "${root.render()}.$propName" else propName
             }
+
             SyntheticValue.DefinedCoroutineScope -> "<defined scope>"
             SyntheticValue.InheritedCoroutineContext -> "<inherited context>"
             is ExpressionValue -> location.toString()
@@ -49,6 +55,7 @@ sealed interface ValueSymbol {
                 val propFqName = symbol.callableId?.asSingleFqName()?.asString() ?: "<anonymous>"
                 (root?.fqNames() ?: emptyList()) + propFqName
             }
+
             is ExpressionValue -> emptyList()
             is ClassReference -> listOf(symbol.classId.asSingleFqName().asString())
             is ClassThis -> emptyList()
@@ -81,10 +88,11 @@ data class PropertyReference(
     val root: ValueSymbol?,
     val symbol: FirPropertySymbol,
 ) : ValueSymbol {
-    val rootSymbol: ValueSymbol? get() = when (root) {
-        is PropertyReference -> root.rootSymbol
-        else -> root
-    }
+    val rootSymbol: ValueSymbol?
+        get() = when (root) {
+            is PropertyReference -> root.rootSymbol
+            else -> root
+        }
 
     fun reroot(newRoot: ValueSymbol): PropertyReference =
         copy(root = (root as? PropertyReference)?.reroot(newRoot) ?: newRoot)
@@ -109,11 +117,33 @@ data class ClassThis(
     val symbol: FirClassLikeSymbol<*>,
 ) : ParameterSymbol
 
-internal fun ValueSymbol.nonSynthetic(): ValueSymbol? =
-    when (this) {
-        is SyntheticValue -> null
-        else -> this
+internal fun ValueSymbol?.isFunctionalParameter(session: FirSession): Boolean {
+    val parameter = this as? ParameterSymbol ?: return false
+    return when (parameter) {
+        is ValueParameter -> parameter.symbol.resolvedReturnType.isFunctionType(session)
+        is ReceiverParameter -> parameter.symbol.resolvedType.isFunctionType(session)
+        is ClassThis -> parameter.symbol.isFunctionType(session)
     }
+}
+
+private fun ConeKotlinType.isFunctionType(session: FirSession): Boolean {
+    val expandedType = fullyExpandedType(session)
+    if (expandedType.functionTypeKind(session, expandTypeAliases = false) != null) return true
+
+    val typeParameter = expandedType as? ConeTypeParameterType
+    if (typeParameter != null) {
+        return typeParameter.lookupTag.typeParameterSymbol.resolvedBounds.any {
+            it.coneType.isFunctionType(session)
+        }
+    }
+
+    return expandedType.toClassLikeSymbol(session)?.isFunctionType(session) ?: false
+}
+
+private fun FirClassLikeSymbol<*>.isFunctionType(session: FirSession): Boolean {
+    val superTypes = getSuperTypes(session)
+    return superTypes.any { it.functionTypeKind(session) != null }
+}
 
 internal inline fun ValueSymbol.findRoot(predicate: (ValueSymbol) -> Boolean): ValueSymbol? {
     var current = this

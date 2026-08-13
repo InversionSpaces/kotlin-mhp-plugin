@@ -14,6 +14,9 @@ data class AccessTrace(
             ?: path.firstNotNullOfOrNull { it.execution.location }
             ?: error("Access has no reportable source")
 
+    fun prepend(previous: List<TraceStep>) =
+        copy(path = previous + path)
+
     fun traceLocations(): List<Location.Source> = path.mapNotNull { it.execution.location } + listOfNotNull(location)
 }
 

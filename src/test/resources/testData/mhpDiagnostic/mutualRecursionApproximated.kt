@@ -12,8 +12,8 @@ fun second(list: MutableList<String>) {
 suspend fun test(list: MutableList<String>) {
     coroutineScope {
         launch {
-            first(<!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>)
+            first(<!POSSIBLE_DATA_RACE!>list<!>)
         }
-        <!POSSIBLE_DATA_RACE, POSSIBLE_DATA_RACE!>list<!>.add("parallel")
+        <!POSSIBLE_DATA_RACE!>list<!>.add("parallel")
     }
 }

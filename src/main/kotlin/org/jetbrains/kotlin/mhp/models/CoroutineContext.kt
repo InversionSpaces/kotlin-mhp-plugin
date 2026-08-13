@@ -21,8 +21,21 @@ sealed interface CoroutineContext {
         }
 }
 
+fun CoroutineContext.normalize(): CoroutineContext =
+    if (this is Reference && instance.symbol == SyntheticValue.InheritedCoroutineContext) {
+        CoroutineContext.Current
+    } else {
+        this
+    }
+
 inline fun CoroutineContext.mapInstance(f: (ValueInstance) -> ValueInstance): CoroutineContext =
     when (this) {
         is Reference -> copy(instance = f(instance))
+        else -> this
+    }
+
+inline fun CoroutineContext.mapInstanceOrUnknown(f: (ValueInstance) -> ValueInstance?): CoroutineContext =
+    when (this) {
+        is Reference -> f(instance)?.let { copy(instance = it) } ?: CoroutineContext.Unknown
         else -> this
     }
