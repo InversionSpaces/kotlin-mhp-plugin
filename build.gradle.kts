@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.buildconfig)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.jmh)
     `java-test-fixtures`
     `maven-publish`
 }
@@ -76,6 +77,12 @@ dependencies {
     testArtifacts(libs.kotlin.test)
     testArtifacts(libs.kotlin.script.runtime)
     testArtifacts(libs.kotlin.annotations.jvm)
+
+    // JMH benchmark dependencies
+    jmh(libs.jmh.core)
+    jmh(libs.jmh.generator.annprocess)
+    jmh(libs.kotlin.compiler)
+    jmh(libs.kotlinx.coroutines.core)
 }
 
 fun Project.optInTo(annotationFqName: String) {
@@ -93,6 +100,11 @@ compileKotlin.compilerOptions {
 
 val compileTestFixturesKotlin: KotlinCompile by tasks
 compileTestFixturesKotlin.compilerOptions {
+    freeCompilerArgs.set(listOf("-Xcontext-parameters"))
+}
+
+val compileJmhKotlin: KotlinCompile by tasks
+compileJmhKotlin.compilerOptions {
     freeCompilerArgs.set(listOf("-Xcontext-parameters"))
 }
 
@@ -141,4 +153,21 @@ tasks.register<Test>("updateTestData") {
 
 kotlin {
     jvmToolchain(21)
+}
+
+val asyncProfilerLib = providers.gradleProperty("asyncProfilerLib")
+    .orElse(providers.environmentVariable("ASYNC_PROFILER_LIB"))
+    .getOrNull()
+val jmhReportDir = layout.buildDirectory.dir("reports/jmh")
+
+jmh {
+    includes.add(".*")
+    failOnError.set(true)
+    fork.set(1)
+    timeUnit.set("ms")
+    profilers.add(
+        asyncProfilerLib?.let {
+            "async:libPath=$it;output=flamegraph;dir=${jmhReportDir.get().asFile}"
+        } ?: "async:output=flamegraph;dir=${jmhReportDir.get().asFile}",
+    )
 }
