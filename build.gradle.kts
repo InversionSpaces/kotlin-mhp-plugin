@@ -159,15 +159,16 @@ val asyncProfilerLib = providers.gradleProperty("asyncProfilerLib")
     .orElse(providers.environmentVariable("ASYNC_PROFILER_LIB"))
     .getOrNull()
 val jmhReportDir = layout.buildDirectory.dir("reports/jmh")
+val jmhIncludes = providers.gradleProperty("jmh.includes").orNull
 
 jmh {
-    includes.add(".*")
+    jmhIncludes?.let { includes.add(it) }
     failOnError.set(true)
     fork.set(1)
     timeUnit.set("ms")
     profilers.add(
-        asyncProfilerLib?.let {
-            "async:libPath=$it;output=flamegraph;dir=${jmhReportDir.get().asFile}"
-        } ?: "async:output=flamegraph;dir=${jmhReportDir.get().asFile}",
+        "async:${
+            asyncProfilerLib?.let { "libPath=$it;" }.orEmpty()
+        }output=jfr;dir=${jmhReportDir.get().asFile}"
     )
 }
