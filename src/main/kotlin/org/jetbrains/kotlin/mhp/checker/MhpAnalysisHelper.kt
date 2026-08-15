@@ -103,36 +103,40 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = analysisState.mhp.expand { left, right ->
-            left.canRaceWith(right, context.session)
-        }
-
-        if (file != null) {
-            reportDiagnostics(racePairs)
-        } else {
+        if (file == null) {
             messageCollector.report(
                 CompilerMessageSeverity.WARNING,
                 "Function $fqName has no containing file, skipping diagnostics",
             )
         }
 
+        val findings = analysisState.mhp
+            .asSequence()
+            .filter { fact -> fact.left.canRaceWith(fact.right, context.session) }
+            .flatMap { fact ->
+                fact.alternatives
+                    .filter { (l, r) -> shouldReport(l, r) }
+                    .map { (leftTrace, rightTrace) ->
+                        TrackedAccess(fact.left, leftTrace) to TrackedAccess(fact.right, rightTrace)
+                    }
+            }.distinct()
+            .map { (left, right) ->
+                if (file != null) {
+                    reportDiagnostic(left)
+                    reportDiagnostic(right)
+                }
+                buildFinding(left, right)
+            }.toList()
+
         collector.addFunction(
             FunctionInfo(
                 fqName = fqName,
                 location = locationInfo,
                 status = "analyzed",
-                findings = collectFindings(racePairs),
+                findings = findings,
                 accessTree = tree.render(),
             ),
         )
-    }
-
-    context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(racePairs: Set<Pair<TrackedAccess<*>, TrackedAccess<*>>>) {
-        racePairs.filter { it.shouldReport() }.forEach { (left, right) ->
-            reportDiagnostic(left)
-            reportDiagnostic(right)
-        }
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
@@ -146,21 +150,24 @@ object MhpAnalysisHelper {
     }
 
     // TODO: Understand if this predicate is right
-    private fun Pair<TrackedAccess<*>, TrackedAccess<*>>.shouldReport(): Boolean {
-        val sharedPath = first.trace.path
-            .zip(second.trace.path)
+    private fun shouldReport(
+        first: AccessTrace,
+        second: AccessTrace,
+    ): Boolean {
+        val sharedPath = first.path
+            .zip(second.path)
             .takeWhile { (left, right) -> left.execution == right.execution }
 
-        if (sharedPath.size == first.trace.path.size &&
-            sharedPath.size == second.trace.path.size
+        if (sharedPath.size == first.path.size &&
+            sharedPath.size == second.path.size
         ) {
             return true
         }
 
         for ((left, right) in sharedPath) {
             val call = left.execution as? Execution.FunctionCall ?: continue
-            val leftExecutesClosure = first.trace.executesClosurePassedAt(call)
-            val rightExecutesClosure = second.trace.executesClosurePassedAt(call)
+            val leftExecutesClosure = first.executesClosurePassedAt(call)
+            val rightExecutesClosure = second.executesClosurePassedAt(call)
             if (leftExecutesClosure && rightExecutesClosure) continue
 
             val leftBinding = left.binding as? BindingStep.FunctionArgument ?: return true
@@ -185,20 +192,21 @@ object MhpAnalysisHelper {
             }
         }
 
-    private fun collectFindings(racePairs: Set<Pair<TrackedAccess<*>, TrackedAccess<*>>>): List<MhpFinding> =
-        racePairs.map { (left, right) ->
-            MhpFinding(
-                ruleId = "POSSIBLE_DATA_RACE",
-                severity = "warning",
-                variable =
-                    VariableInfo(
-                        accessPath = left.symbol.render(),
-                        fqNames = left.symbol.fqNames(),
-                    ),
-                first = buildAccessInfo(left),
-                second = buildAccessInfo(right),
-            )
-        }
+    private fun buildFinding(
+        left: TrackedAccess<*>,
+        right: TrackedAccess<*>,
+    ): MhpFinding =
+        MhpFinding(
+            ruleId = "POSSIBLE_DATA_RACE",
+            severity = "warning",
+            variable =
+                VariableInfo(
+                    accessPath = left.symbol.render(),
+                    fqNames = left.symbol.fqNames(),
+                ),
+            first = buildAccessInfo(left),
+            second = buildAccessInfo(right),
+        )
 
     private fun buildAccessInfo(access: TrackedAccess<*>): AccessInfo =
         AccessInfo(

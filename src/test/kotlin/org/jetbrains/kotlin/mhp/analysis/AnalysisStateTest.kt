@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 
 class AnalysisStateTest {
     @Test
-    fun factoredProvenanceExpandsToTheOriginalRacePairs() {
+    fun consumerStreamsFactoredProvenanceWithoutMaterializingSet() {
         val access = InstanceAccess(
             ValueInstance.fromSymbol(SyntheticValue.DefinedCoroutineScope),
             AccessType.UNKNOWN,
@@ -36,10 +36,18 @@ class AnalysisStateTest {
         val next = AnalysisState.acs(setOf(TrackedAccess(access, nextTrace)))
         val launchedAccess = access.replaceCurrentScope(CoroutineScope.Unknown)
 
-        val actual = launched.seq(next).mhp.expand { _, _ -> true }
+        val actual = launched
+            .seq(next)
+            .mhp
+            .asSequence()
+            .flatMap { fact ->
+                fact.alternatives.map { (leftTrace, rightTrace) ->
+                    TrackedAccess(fact.left, leftTrace) to TrackedAccess(fact.right, rightTrace)
+                }
+            }.toList()
 
         assertEquals(
-            setOf(
+            listOf(
                 TrackedAccess(access, nextTrace) to TrackedAccess(launchedAccess, firstTrace),
                 TrackedAccess(access, nextTrace) to TrackedAccess(launchedAccess, secondTrace),
             ),

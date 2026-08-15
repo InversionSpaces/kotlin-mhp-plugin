@@ -3,34 +3,25 @@ package org.jetbrains.kotlin.mhp.analysis
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.unionWith
 
-internal sealed interface TraceAlternatives {
-    fun forEach(action: (AccessTrace) -> Unit)
-
+internal sealed interface TraceAlternatives : Sequence<AccessTrace> {
     data class Single(
         val trace: AccessTrace,
     ) : TraceAlternatives {
-        override fun forEach(action: (AccessTrace) -> Unit) {
-            action(trace)
-        }
+        override fun iterator(): Iterator<AccessTrace> = sequenceOf(trace).iterator()
     }
 
     data class Prefix(
         val previous: List<TraceStep>,
         val child: TraceAlternatives,
     ) : TraceAlternatives {
-        override fun forEach(action: (AccessTrace) -> Unit) {
-            child.forEach { action(it.prepend(previous)) }
-        }
+        override fun iterator(): Iterator<AccessTrace> = child.map { it.prepend(previous) }.iterator()
     }
 
     data class Union(
         val left: TraceAlternatives,
         val right: TraceAlternatives,
     ) : TraceAlternatives {
-        override fun forEach(action: (AccessTrace) -> Unit) {
-            left.forEach(action)
-            right.forEach(action)
-        }
+        override fun iterator(): Iterator<AccessTrace> = (left + right).iterator()
     }
 }
 

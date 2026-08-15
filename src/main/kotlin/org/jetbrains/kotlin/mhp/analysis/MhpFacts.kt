@@ -8,18 +8,25 @@ internal data class AccessPair<I : ValueInstance>(
     val right: InstanceAccess<I>,
 )
 
-internal sealed interface TracePairAlternatives {
-    fun forEach(action: (AccessTrace, AccessTrace) -> Unit)
+internal data class MhpFact<I : ValueInstance>(
+    val left: InstanceAccess<I>,
+    val right: InstanceAccess<I>,
+    val alternatives: TracePairAlternatives,
+)
 
+internal sealed interface TracePairAlternatives : Sequence<Pair<AccessTrace, AccessTrace>> {
     data class Product(
         val left: TraceAlternatives,
         val right: TraceAlternatives,
     ) : TracePairAlternatives {
-        override fun forEach(action: (AccessTrace, AccessTrace) -> Unit) {
-            left.forEach { leftTrace ->
-                right.forEach { rightTrace -> action(leftTrace, rightTrace) }
-            }
-        }
+        override fun iterator(): Iterator<Pair<AccessTrace, AccessTrace>> =
+            sequence {
+                for (leftTrace in left) {
+                    for (rightTrace in right) {
+                        yield(leftTrace to rightTrace)
+                    }
+                }
+            }.iterator()
     }
 
     data class Prefix(
@@ -27,21 +34,18 @@ internal sealed interface TracePairAlternatives {
         val right: List<TraceStep>,
         val child: TracePairAlternatives,
     ) : TracePairAlternatives {
-        override fun forEach(action: (AccessTrace, AccessTrace) -> Unit) {
-            child.forEach { leftTrace, rightTrace ->
-                action(leftTrace.prepend(left), rightTrace.prepend(right))
-            }
-        }
+        override fun iterator(): Iterator<Pair<AccessTrace, AccessTrace>> =
+            child
+                .map { (leftTrace, rightTrace) ->
+                    leftTrace.prepend(left) to rightTrace.prepend(right)
+                }.iterator()
     }
 
     data class Union(
         val left: TracePairAlternatives,
         val right: TracePairAlternatives,
     ) : TracePairAlternatives {
-        override fun forEach(action: (AccessTrace, AccessTrace) -> Unit) {
-            left.forEach(action)
-            right.forEach(action)
-        }
+        override fun iterator(): Iterator<Pair<AccessTrace, AccessTrace>> = (left + right).iterator()
     }
 }
 
@@ -94,16 +98,13 @@ internal class MhpFacts<I : ValueInstance> private constructor(
             byAccessPair.unionWith(other.byAccessPair) { left, right -> left.union(right) },
         )
 
-    fun expand(
-        predicate: (InstanceAccess<I>, InstanceAccess<I>) -> Boolean,
-    ): Set<Pair<TrackedAccess<I>, TrackedAccess<I>>> =
-        buildSet {
-            for ((pair, traces) in byAccessPair) {
-                if (!predicate(pair.left, pair.right)) continue
-                traces.forEach { leftTrace, rightTrace ->
-                    add(TrackedAccess(pair.left, leftTrace) to TrackedAccess(pair.right, rightTrace))
-                }
-            }
+    fun asSequence(): Sequence<MhpFact<I>> =
+        byAccessPair.asSequence().map { (pair, alternatives) ->
+            MhpFact(
+                left = pair.left,
+                right = pair.right,
+                alternatives = alternatives,
+            )
         }
 
     companion object {
