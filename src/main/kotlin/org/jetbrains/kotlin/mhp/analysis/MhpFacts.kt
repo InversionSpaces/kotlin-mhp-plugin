@@ -64,6 +64,8 @@ internal fun TracePairAlternatives.union(other: TracePairAlternatives): TracePai
 internal class MhpFacts<I : ValueInstance> private constructor(
     private val byAccessPair: Map<AccessPair<I>, TracePairAlternatives>,
 ) {
+    val size: Int get() = byAccessPair.size
+
     fun <R : ValueInstance> transform(transform: (InstanceAccess<I>) -> InstanceAccess<R>?): MhpFacts<R> =
         MhpFacts(
             buildMap(byAccessPair.size) {

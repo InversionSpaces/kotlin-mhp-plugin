@@ -115,6 +115,11 @@ object MhpAnalysisHelper {
             )
         }
 
+        messageCollector.report(
+            CompilerMessageSeverity.WARNING,
+            "Function $fqName has ${analysisState.mhp.size} MHP facts to check",
+        )
+
         val findings = analysisState.mhp
             .asSequence()
             .filter { fact -> fact.left.canRaceWith(fact.right, context.session) }
