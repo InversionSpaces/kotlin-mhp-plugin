@@ -44,6 +44,11 @@ object MhpAnalysisHelper {
         val fqName = symbol.callableId.toString()
         val collector = context.session.mhpFindingsCollector
 
+        messageCollector.report(
+            CompilerMessageSeverity.INFO,
+            "Analyzing function $fqName",
+        )
+
         val file = context.containingFileSymbol?.fir
         val source = symbol.source
         val locationInfo = if (file == null) {
