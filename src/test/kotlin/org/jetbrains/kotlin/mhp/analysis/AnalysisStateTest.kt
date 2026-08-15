@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.mhp.models.AccessType
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.ValueInstance
-import org.jetbrains.kotlin.mhp.services.toStoredAnalysisState
+import org.jetbrains.kotlin.mhp.services.toTruncatedAnalysisState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -60,9 +60,9 @@ class AnalysisStateTest {
     }
 
     @Test
-    fun recursionApproximationSurvivesStoredStateConversion() {
+    fun recursionApproximationSurvivesTruncatedStateConversion() {
         val approximated = AnalysisState.empty<ValueInstance>(wasApproximatedDueToRecursion = true)
 
-        assertTrue(approximated.toStoredAnalysisState().wasApproximatedDueToRecursion)
+        assertTrue(approximated.toTruncatedAnalysisState().wasApproximatedDueToRecursion)
     }
 }

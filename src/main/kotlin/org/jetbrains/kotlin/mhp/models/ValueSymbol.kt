@@ -158,6 +158,16 @@ internal inline fun ValueSymbol.findRoot(predicate: (ValueSymbol) -> Boolean): V
     return current
 }
 
+internal fun ValueSymbol.isNonLocal(): Boolean =
+    when (this) {
+        is ParameterSymbol -> true
+        is PropertyReference -> when (rootSymbol) {
+            is ParameterSymbol, is ClassReference, null -> true
+            else -> false
+        }
+        else -> false
+    }
+
 internal fun FirValueParameterSymbol.toArgumentSymbol(): ParameterSymbol = ValueParameter(this)
 
 internal fun FirReceiverParameterSymbol.toArgumentSymbol(): ParameterSymbol = ReceiverParameter(this)

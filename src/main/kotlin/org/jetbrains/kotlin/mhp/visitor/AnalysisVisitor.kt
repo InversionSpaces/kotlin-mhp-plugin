@@ -40,10 +40,9 @@ import org.jetbrains.kotlin.mhp.models.mapInstanceOrUnknown
 import org.jetbrains.kotlin.mhp.models.normalize
 import org.jetbrains.kotlin.mhp.models.toArgumentSymbol
 import org.jetbrains.kotlin.mhp.services.GeneralAnalysisState
-import org.jetbrains.kotlin.mhp.services.StoredAnalysisState
+import org.jetbrains.kotlin.mhp.services.TruncatedAnalysisState
 import org.jetbrains.kotlin.mhp.services.analysisResultStorage
 import org.jetbrains.kotlin.mhp.services.mhpFindingsCollector
-import org.jetbrains.kotlin.mhp.services.toStoredAnalysisState
 
 class AnalysisVisitor(
     private val context: CheckerContext,
@@ -113,8 +112,7 @@ class AnalysisVisitor(
                         onRecursiveCall = { approximateRecursiveCall(call.siteId) },
                     ) {
                         analyze(callee)
-                    }.toStoredAnalysisState()
-                    .bindCachedInvocation(invocationData)
+                    }.bindCachedInvocation(invocationData)
             }
             analysis.instantiateInvocation(call.location)
         } finally {
@@ -297,7 +295,7 @@ class AnalysisVisitor(
     private fun GeneralAnalysisState.instantiateInvocation(location: Location): GeneralAnalysisState =
         prependCallSite(location).instantiateDynamic()
 
-    private fun StoredAnalysisState.bindCachedInvocation(data: AnalysisContext): GeneralAnalysisState =
+    private fun TruncatedAnalysisState.bindCachedInvocation(data: AnalysisContext): GeneralAnalysisState =
         transformAccessesWithTrace { it.bindCachedAccess(data) }
 
     private fun InstanceAccess<ValueInstance.Uninstantiated>.bindCachedAccess(
