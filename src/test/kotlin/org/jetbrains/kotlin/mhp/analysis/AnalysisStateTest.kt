@@ -1,12 +1,52 @@
 package org.jetbrains.kotlin.mhp.analysis
 
+import org.jetbrains.kotlin.mhp.models.AccessType
+import org.jetbrains.kotlin.mhp.models.CoroutineScope
+import org.jetbrains.kotlin.mhp.models.SyntheticValue
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.services.toStoredAnalysisState
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AnalysisStateTest {
+    @Test
+    fun factoredProvenanceExpandsToTheOriginalRacePairs() {
+        val access = InstanceAccess(
+            ValueInstance.fromSymbol(SyntheticValue.DefinedCoroutineScope),
+            AccessType.UNKNOWN,
+        )
+        val firstTrace = AccessTrace(
+            location = null,
+            path = listOf(TraceStep.Execution.LambdaExpansion(emptyList(), null)),
+        )
+        val secondTrace = AccessTrace(
+            location = null,
+            path = listOf(TraceStep.Execution.ConservativelyExecutedClosure(emptyList(), null)),
+        )
+        val nextTrace = AccessTrace(location = null, path = emptyList())
+        val launched = AnalysisState
+            .acs(
+                linkedSetOf(
+                    TrackedAccess(access, firstTrace),
+                    TrackedAccess(access, secondTrace),
+                ),
+            ).launch(CoroutineScope.Unknown)
+        val next = AnalysisState.acs(setOf(TrackedAccess(access, nextTrace)))
+        val launchedAccess = access.replaceCurrentScope(CoroutineScope.Unknown)
+
+        val actual = launched.seq(next).mhp.expand { _, _ -> true }
+
+        assertEquals(
+            setOf(
+                TrackedAccess(access, nextTrace) to TrackedAccess(launchedAccess, firstTrace),
+                TrackedAccess(access, nextTrace) to TrackedAccess(launchedAccess, secondTrace),
+            ),
+            actual,
+        )
+    }
+
     @Test
     fun recursionApproximationPropagatesThroughComposition() {
         val complete = AnalysisState.empty<ValueInstance>()

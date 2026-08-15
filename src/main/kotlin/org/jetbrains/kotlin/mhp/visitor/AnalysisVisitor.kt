@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.FunctionNames
 import org.jetbrains.kotlin.mhp.analysis.AccessTrace
+import org.jetbrains.kotlin.mhp.analysis.AccessTransformation
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
 import org.jetbrains.kotlin.mhp.analysis.BindingStep
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
@@ -297,20 +298,22 @@ class AnalysisVisitor(
         prependCallSite(location).instantiateDynamic()
 
     private fun StoredAnalysisState.bindCachedInvocation(data: AnalysisContext): GeneralAnalysisState =
-        mapNotNullAccesses { it.bindCachedAccess(data) }
+        transformAccessesWithTrace { it.bindCachedAccess(data) }
 
-    private fun TrackedAccess<ValueInstance.Uninstantiated>.bindCachedAccess(
+    private fun InstanceAccess<ValueInstance.Uninstantiated>.bindCachedAccess(
         data: AnalysisContext,
-    ): TrackedAccess<ValueInstance>? {
+    ): AccessTransformation<ValueInstance>? {
         val binding = resolveSymbol(symbol, data).instanceOrNull() ?: return null
         val instance = binding.resolution.instance
         if (instance.symbol is SyntheticValue) return null
 
-        return rebind(
-            instance,
-            binding.path,
-            resolveScope(scope, data.environment),
-            resolveContext(context, data.environment),
+        return AccessTransformation(
+            access = rebind(
+                instance,
+                resolveScope(scope, data.environment),
+                resolveContext(context, data.environment),
+            ),
+            tracePrefix = binding.path,
         )
     }
 
@@ -327,17 +330,14 @@ class AnalysisVisitor(
         val environment: ResolutionEnvironment = ArgumentBindings.empty,
         val execution: List<TraceStep.Execution> = emptyList(),
     ) {
-        fun enter(environment: ResolutionEnvironment): AnalysisContext =
-            copy(environment = environment)
+        fun enter(environment: ResolutionEnvironment): AnalysisContext = copy(environment = environment)
 
-        fun enter(step: TraceStep.Execution): AnalysisContext =
-            copy(execution = execution + step)
+        fun enter(step: TraceStep.Execution): AnalysisContext = copy(execution = execution + step)
 
         fun enter(
             step: TraceStep.Execution,
             environment: ResolutionEnvironment,
-        ): AnalysisContext =
-            copy(execution = execution + step, environment = environment)
+        ): AnalysisContext = copy(execution = execution + step, environment = environment)
     }
 
     private fun freshBinding(
@@ -389,11 +389,15 @@ class AnalysisVisitor(
             }
         }
 
-    fun resolveScope(scope: CoroutineScope, environment: ResolutionEnvironment): CoroutineScope =
-        scope.mapInstanceOrUnknown { resolveInstance(it, environment) }.normalize()
+    private fun resolveScope(
+        scope: CoroutineScope,
+        environment: ResolutionEnvironment,
+    ): CoroutineScope = scope.mapInstanceOrUnknown { resolveInstance(it, environment) }.normalize()
 
-    fun resolveContext(context: CoroutineContext, environment: ResolutionEnvironment): CoroutineContext =
-        context.mapInstanceOrUnknown { resolveInstance(it, environment) }.normalize()
+    private fun resolveContext(
+        context: CoroutineContext,
+        environment: ResolutionEnvironment,
+    ): CoroutineContext = context.mapInstanceOrUnknown { resolveInstance(it, environment) }.normalize()
 
     private fun resolveArguments(
         arguments: CallArgumentMapping,

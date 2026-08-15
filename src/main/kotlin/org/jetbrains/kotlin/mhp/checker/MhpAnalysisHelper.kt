@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.mhp.analysis.BindingStep
 import org.jetbrains.kotlin.mhp.analysis.TraceStep
 import org.jetbrains.kotlin.mhp.analysis.TraceStep.Execution
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
-import org.jetbrains.kotlin.mhp.analysis.isRace
+import org.jetbrains.kotlin.mhp.analysis.canRaceWith
 import org.jetbrains.kotlin.mhp.models.Location
 import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.FunctionInfo
@@ -103,8 +103,9 @@ object MhpAnalysisHelper {
                     "MHP analysis failed for $fqName: ${e.message}",
                 )
             }
-        val racePairs = analysisState.mhp
-            .filter { it.isRace(context.session) }
+        val racePairs = analysisState.mhp.expand { left, right ->
+            left.canRaceWith(right, context.session)
+        }
 
         if (file != null) {
             reportDiagnostics(racePairs)
@@ -127,7 +128,7 @@ object MhpAnalysisHelper {
     }
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
-    private fun reportDiagnostics(racePairs: List<Pair<TrackedAccess<*>, TrackedAccess<*>>>) {
+    private fun reportDiagnostics(racePairs: Set<Pair<TrackedAccess<*>, TrackedAccess<*>>>) {
         racePairs.filter { it.shouldReport() }.forEach { (left, right) ->
             reportDiagnostic(left)
             reportDiagnostic(right)
@@ -184,7 +185,7 @@ object MhpAnalysisHelper {
             }
         }
 
-    private fun collectFindings(racePairs: List<Pair<TrackedAccess<*>, TrackedAccess<*>>>): List<MhpFinding> =
+    private fun collectFindings(racePairs: Set<Pair<TrackedAccess<*>, TrackedAccess<*>>>): List<MhpFinding> =
         racePairs.map { (left, right) ->
             MhpFinding(
                 ruleId = "POSSIBLE_DATA_RACE",

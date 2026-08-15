@@ -32,11 +32,6 @@ sealed class AccessTree(
         val arguments: CallArgumentMapping,
         val location: Location.Source,
     ) : AccessTree(emptyList()) {
-        internal fun mapArguments(transform: (CallArgumentMapping) -> CallArgumentMapping): Call {
-            val mappedArguments = transform(arguments)
-            return if (mappedArguments === arguments) this else Call(siteId, symbol, mappedArguments, location)
-        }
-
         companion object {
             internal fun create(
                 symbol: FirFunctionSymbol<*>,
@@ -151,42 +146,6 @@ sealed class AccessTree(
     fun <R> fold(combine: (node: AccessTree, foldedChildren: List<R>) -> R): R {
         val foldedChildren = children.map { it.fold(combine) }
         return combine(this, foldedChildren)
-    }
-
-    fun updateChildren(newChildren: List<AccessTree>): AccessTree =
-        when (this) {
-            is Empty ->
-                this.also {
-                    require(newChildren.isEmpty()) { "Empty node cannot have children" }
-                }
-
-            is Access ->
-                this.also {
-                    require(newChildren.isEmpty()) { "Access node cannot have children" }
-                }
-
-            is Invoke ->
-                this.also {
-                    require(newChildren.isEmpty()) { "Invoke node cannot have children" }
-                }
-
-            is Call ->
-                this.also {
-                    require(newChildren.isEmpty()) { "Call node cannot have children" }
-                }
-
-            is Seq -> seq(newChildren)
-            is Branch -> branch(newChildren)
-            is Repeat -> repeat(newChildren.single(), location)
-            is Scope -> scope(newChildren.single())
-            is Launch -> launch(newChildren.single(), scope, context)
-            is Context -> context(newChildren.single(), context)
-            is Locals -> locals(newChildren.single(), locals)
-        }
-
-    internal fun mapChildren(transform: (AccessTree) -> AccessTree): AccessTree {
-        val mappedChildren = children.mapOrSelf(transform)
-        return if (mappedChildren === children) this else updateChildren(mappedChildren)
     }
 
     fun render(): String {
@@ -369,22 +328,6 @@ sealed class AccessTree(
 }
 
 private fun filterChildren(children: List<AccessTree>): List<AccessTree> = children.filter { it !is AccessTree.Empty }
-
-private fun <T> List<T>.mapOrSelf(transform: (T) -> T): List<T> {
-    var result: MutableList<T>? = null
-
-    forEachIndexed { index, value ->
-        val mapped = transform(value)
-        if (result == null && mapped !== value) {
-            result = ArrayList<T>(size).apply {
-                repeat(index) { add(this@mapOrSelf[it]) }
-            }
-        }
-        result?.add(mapped)
-    }
-
-    return result ?: this
-}
 
 private fun wrapOnlyMultiple(
     children: List<AccessTree>,

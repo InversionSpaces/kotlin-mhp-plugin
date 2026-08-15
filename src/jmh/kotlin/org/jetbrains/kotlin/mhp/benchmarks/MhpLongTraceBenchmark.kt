@@ -9,7 +9,6 @@ import org.openjdk.jmh.annotations.Param
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.State
 import org.openjdk.jmh.annotations.Warmup
-import org.openjdk.jmh.infra.Blackhole
 import java.util.concurrent.TimeUnit
 
 @BenchmarkMode(Mode.AverageTime)
@@ -18,12 +17,11 @@ import java.util.concurrent.TimeUnit
 @State(Scope.Benchmark)
 @Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
 open class MhpLongTraceBenchmark : MhpAbstractBenchmark() {
-
     @Param("10", "50", "100")
     private var traceDepth: Int = 0
 
     @Benchmark
-    fun compileAndAnalyze(blackhole: Blackhole) {
+    fun compileAndAnalyze() {
         runCompilation()
     }
 
@@ -41,14 +39,19 @@ open class MhpLongTraceBenchmark : MhpAbstractBenchmark() {
 
             for (index in 1..traceDepth) {
                 val callee =
-                    if (index == 1) "block()"
-                    else "layer${index - 1}(list, executor, opaque, block)"
-                appendLine("fun layer$index(" +
-                    "list: MutableList<String>, " +
-                    "executor: Executor," +
-                    "opaque: () -> Unit," +
-                    "block: () -> Unit" +
-                    ") {")
+                    if (index == 1) {
+                        "block()"
+                    } else {
+                        "layer${index - 1}(list, executor, opaque, block)"
+                    }
+                appendLine(
+                    "fun layer$index(" +
+                        "list: MutableList<String>, " +
+                        "executor: Executor," +
+                        "opaque: () -> Unit," +
+                        "block: () -> Unit" +
+                        ") {",
+                )
                 appendLine("    list.add(\"test\")")
                 appendLine("    opaque()")
                 appendLine("    executor.execute(opaque)")
@@ -57,11 +60,13 @@ open class MhpLongTraceBenchmark : MhpAbstractBenchmark() {
                 appendLine()
             }
 
-            appendLine("suspend fun test(" +
-                "list: MutableList<String>," +
-                "executor: Executor," +
-                "opaque: () -> Unit" +
-                ") {")
+            appendLine(
+                "suspend fun test(" +
+                    "list: MutableList<String>," +
+                    "executor: Executor," +
+                    "opaque: () -> Unit" +
+                    ") {",
+            )
             appendLine("    layer$traceDepth(list, executor, opaque) { list.add(\"test\") }")
             appendLine("}")
         }

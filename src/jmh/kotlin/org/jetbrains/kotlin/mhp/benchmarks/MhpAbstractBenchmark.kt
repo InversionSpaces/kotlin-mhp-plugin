@@ -1,5 +1,6 @@
 package org.jetbrains.kotlin.mhp.benchmarks
 
+import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
 import org.jetbrains.kotlin.mhp.MhpCompilerPluginRegistrar
@@ -11,20 +12,19 @@ import java.io.OutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlinx.coroutines.CoroutineScope
 
 abstract class MhpAbstractBenchmark {
-
     private lateinit var temporaryDirectory: Path
     private lateinit var sourceFile: Path
     private lateinit var outputDirectory: Path
-    protected lateinit var compilerArguments: Array<String>
-        private set
+    private lateinit var compilerArguments: Array<String>
     private val compilerOutput = PrintStream(OutputStream.nullOutputStream())
 
-    abstract fun getTempDirectoryPrefix(): String
-    abstract fun getFileName(): String
-    abstract fun buildText(): String
+    protected abstract fun getTempDirectoryPrefix(): String
+
+    protected abstract fun getFileName(): String
+
+    protected abstract fun buildText(): String
 
     @Setup(Level.Trial)
     fun setUp() {
@@ -55,8 +55,11 @@ abstract class MhpAbstractBenchmark {
         check(exitCode == ExitCode.OK) { "Compilation failed with $exitCode" }
     }
 
-    protected fun classpathRootOf(clazz: Class<*>): String =
-        File(clazz.protectionDomain.codeSource.location.toURI()).path
+    private fun classpathRootOf(clazz: Class<*>): String =
+        File(
+            clazz.protectionDomain.codeSource.location
+                .toURI(),
+        ).path
 
     private fun pluginClasspath(): List<String> {
         val pluginClassesRoot = classpathRootOf(MhpCompilerPluginRegistrar::class.java)

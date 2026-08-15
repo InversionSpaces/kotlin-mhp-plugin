@@ -9,7 +9,6 @@ import org.openjdk.jmh.annotations.Param
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.State
 import org.openjdk.jmh.annotations.Warmup
-import org.openjdk.jmh.infra.Blackhole
 import java.util.concurrent.TimeUnit
 
 @BenchmarkMode(Mode.AverageTime)
@@ -18,12 +17,11 @@ import java.util.concurrent.TimeUnit
 @State(Scope.Benchmark)
 @Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
 open class MhpWideSetBenchmark : MhpAbstractBenchmark() {
-
     @Param("10", "50", "100")
     private var launchCount: Int = 0
 
     @Benchmark
-    fun compileAndAnalyze(blackhole: Blackhole) {
+    fun compileAndAnalyze() {
         runCompilation()
     }
 
@@ -37,21 +35,28 @@ open class MhpWideSetBenchmark : MhpAbstractBenchmark() {
 
             for (index in 1..launchCount) {
                 val callee =
-                    if (index == 1) "block()"
-                    else "layer${index - 1}(list, block)"
-                appendLine("suspend fun CoroutineScope.layer$index(" +
-                    "list: MutableList<String>, " +
-                    "block: suspend CoroutineScope.() -> Unit" +
-                    ") {")
+                    if (index == 1) {
+                        "block()"
+                    } else {
+                        "layer${index - 1}(list, block)"
+                    }
+                appendLine(
+                    "suspend fun CoroutineScope.layer$index(" +
+                        "list: MutableList<String>, " +
+                        "block: suspend CoroutineScope.() -> Unit" +
+                        ") {",
+                )
                 appendLine("    $callee")
                 appendLine("    launch { list.add(\"test\") }")
                 appendLine("}")
                 appendLine()
             }
 
-            appendLine("suspend fun test(" +
-                "list: MutableList<String>," +
-                ") {")
+            appendLine(
+                "suspend fun test(" +
+                    "list: MutableList<String>," +
+                    ") {",
+            )
             appendLine("    coroutineScope {")
             appendLine("        layer$launchCount(list) { launch { list.add(\"test\") } }")
             appendLine("    }")

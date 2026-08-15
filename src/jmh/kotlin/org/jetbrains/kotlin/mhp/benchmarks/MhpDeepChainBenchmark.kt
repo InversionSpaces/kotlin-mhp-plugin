@@ -9,7 +9,6 @@ import org.openjdk.jmh.annotations.Param
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.State
 import org.openjdk.jmh.annotations.Warmup
-import org.openjdk.jmh.infra.Blackhole
 import java.util.concurrent.TimeUnit
 
 @BenchmarkMode(Mode.AverageTime)
@@ -18,12 +17,11 @@ import java.util.concurrent.TimeUnit
 @State(Scope.Benchmark)
 @Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
 open class MhpDeepChainBenchmark : MhpAbstractBenchmark() {
-
     @Param("10", "100", "1000")
     private var chainDepth: Int = 0
 
     @Benchmark
-    fun compileAndAnalyze(blackhole: Blackhole) {
+    fun compileAndAnalyze() {
         runCompilation()
     }
 

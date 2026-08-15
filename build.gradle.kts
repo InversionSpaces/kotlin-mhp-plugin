@@ -155,7 +155,8 @@ kotlin {
     jvmToolchain(21)
 }
 
-val asyncProfilerLib = providers.gradleProperty("asyncProfilerLib")
+val asyncProfilerLib = providers
+    .gradleProperty("asyncProfilerLib")
     .orElse(providers.environmentVariable("ASYNC_PROFILER_LIB"))
     .getOrNull()
 val jmhReportDir = layout.buildDirectory.dir("reports/jmh")
@@ -169,6 +170,6 @@ jmh {
     profilers.add(
         "async:${
             asyncProfilerLib?.let { "libPath=$it;" }.orEmpty()
-        }output=jfr;dir=${jmhReportDir.get().asFile}"
+        }output=jfr;dir=${jmhReportDir.get().asFile}",
     )
 }

@@ -86,10 +86,10 @@ class AnalysisResultStorage(
 val FirSession.analysisResultStorage: AnalysisResultStorage by FirSession.sessionComponentAccessor()
 
 internal fun GeneralAnalysisState.toStoredAnalysisState(): StoredAnalysisState =
-    mapNotNullAccesses { tracked ->
-        tracked.uninstantiatedOrNull()?.takeIf {
-            it.symbol.isStoredAccessSymbol()
-        }
+    transformAccesses { access ->
+        access
+            .uninstantiatedOrNull()
+            ?.takeIf { it.symbol.isStoredAccessSymbol() }
     }
 
 private fun ValueSymbol.isStoredAccessSymbol(): Boolean =

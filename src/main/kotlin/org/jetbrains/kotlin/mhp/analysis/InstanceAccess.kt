@@ -31,12 +31,13 @@ data class InstanceAccess<out I : ValueInstance>(
         newInstance: S,
         newScope: CoroutineScope = scope,
         newContext: CoroutineContext = context,
-    ): InstanceAccess<S> = InstanceAccess(
-        instance = newInstance,
-        type = type,
-        scope = newScope,
-        context = newContext,
-    )
+    ): InstanceAccess<S> =
+        InstanceAccess(
+            instance = newInstance,
+            type = type,
+            scope = newScope,
+            context = newContext,
+        )
 
     fun prependToken(token: Token): InstanceAccess<I> =
         copy(
@@ -73,6 +74,13 @@ data class InstanceAccess<out I : ValueInstance>(
             scope = scope.mapInstance(f),
             context = context.mapInstance(f),
         )
+
+    @Suppress("UNCHECKED_CAST")
+    fun uninstantiatedOrNull(): InstanceAccess<ValueInstance.Uninstantiated>? =
+        when (instance) {
+            is ValueInstance.Uninstantiated -> this as InstanceAccess<ValueInstance.Uninstantiated>
+            else -> null
+        }
 }
 
 data class TrackedAccess<out I : ValueInstance>(
@@ -83,42 +91,6 @@ data class TrackedAccess<out I : ValueInstance>(
     val type: AccessType get() = access.type
     val scope: CoroutineScope get() = access.scope
     val context: CoroutineContext get() = access.context
-
-    fun replaceCurrentScope(target: CoroutineScope): TrackedAccess<I> =
-        copy(access = access.replaceCurrentScope(target))
-
-    fun replaceCurrentContext(target: CoroutineContext): TrackedAccess<I> =
-        copy(access = access.replaceCurrentContext(target))
-
-    fun prependToken(token: Token): TrackedAccess<I> = copy(access = access.prependToken(token))
-
-    fun instantiateLocals(locals: Set<ValueSymbol>): TrackedAccess<ValueInstance> =
-        TrackedAccess(access.instantiateLocals(locals), trace)
-
-    fun instantiateDynamic(): TrackedAccess<ValueInstance> = TrackedAccess(access.instantiateDynamic(), trace)
-
-    fun rebind(
-        newInstance: ValueInstance,
-        path: List<TraceStep>,
-        newScope: CoroutineScope = access.scope,
-        newContext: CoroutineContext = access.context,
-    ): TrackedAccess<ValueInstance> = TrackedAccess(
-        access = access.rebind(newInstance, newScope, newContext),
-        trace = trace.prepend(path),
-    )
-
-    @Suppress("UNCHECKED_CAST") // Weak type system =(
-    fun uninstantiatedOrNull(): TrackedAccess<ValueInstance.Uninstantiated>? =
-        when (access.instance) {
-            is ValueInstance.Uninstantiated -> this as TrackedAccess<ValueInstance.Uninstantiated>
-            else -> null
-        }
-
-    fun renameIteration(
-        loop: Location,
-        from: Int,
-        to: Int,
-    ): TrackedAccess<I> = copy(access = access.renameIteration(loop, from, to))
 
     fun reportingLocation(): Location.Source = trace.reportingLocation()
 }
