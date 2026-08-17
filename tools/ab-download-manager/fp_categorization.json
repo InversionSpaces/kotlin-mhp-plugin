@@ -1,0 +1,1546 @@
+{
+  "sourceFile": "ab-download-manager/ai_analysis.json",
+  "categorizationModel": "anthropic/claude-opus-4-6",
+  "categories": [
+    {
+      "id": "thread_confined",
+      "label": "Thread-confined access",
+      "description": "Both accesses are confined to the same single thread (e.g., Dispatchers.Main, a single-threaded executor)"
+    },
+    {
+      "id": "javascript",
+      "label": "JavaScript environment",
+      "description": "The code runs in a JavaScript environment (e.g., Kotlin/JS or React Native) where true parallel threads do not exist. If this is not the only reason for FALSE POSITIVE, prefer other categories"
+    },
+    {
+      "id": "mutex_protected",
+      "label": "Mutex/lock-protected",
+      "description": "Accesses are guarded by a Mutex, synchronized block, ReentrantLock, or similar lock"
+    },
+    {
+      "id": "atomic_operation",
+      "label": "Atomic variable/operation",
+      "description": "The variable is Atomic* type, AtomicReference, or atomic delegates. This is only for direct usage of atomic types, not for implementations using atomics to avoid races"
+    },
+    {
+      "id": "immutable_value",
+      "label": "Immutable/effectively-final value",
+      "description": "Read of immutable objects or immutable fields. If a an immutable reference is passed elsewhere, but the object is possibly mutable, then this is not the right category.If it is a call to possibly mutating methods of objects stored as immutable fields, then this is not the right category. If it is the implementation of the object that guarantees thread-safety, then this is not the right category.THIS IS THE LOWEST PRIORITY CATEGORY - only use if NOTHING ELSE APPLIES and you are sure thatthis is two reads of purely immutable data (NOT A THREAD-SAFE MUTABLE OBJECT)"
+    },
+    {
+      "id": "happens_before",
+      "label": "Happens-before relationship",
+      "description": "A clear happens-before edge exists between the two accesses (channel send/receive, Job.join, Deferred.await, etc.)"
+    },
+    {
+      "id": "framework_guarantee",
+      "label": "Framework/library thread-safety guarantee",
+      "description": "The framework or library API guarantees thread-safe access (ConcurrentHashMap, StateFlow, thread-safe collections, lifecycle callbacks)"
+    },
+    {
+      "id": "control_flow_guarantee",
+      "label": "Control flow thread-safety guarantee",
+      "description": "The control flow of the program guarantees thread-safe access, e.g. reported can not happen because it is in mutually exclusive `if`s"
+    }
+  ],
+  "results": [
+    {
+      "findingHash": "54c0e8c14d016882",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.actualShake",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The flagged variable 'downloadEvents' is a 'private val' property of the 'ManualDownloadQueue' class, initialized in its constructor. In Kotlin, a 'val' property in a class (without a custom getter) is compiled to a 'private final' field on the JVM. After initialization in the constructor, this field is never modified. Although the 'actualShake' function can indeed be called concurrently from different threads (due to lack of synchronization in 'shake' and a non-thread-safe 'debounce' implementation), all these concurrent accesses to 'downloadEvents' are reads. Concurrent reads of a final field are safe and do not constitute a data race. While other variables in the class (such as 'maxConcurrent') are 'var' and may indeed be subject to data races, the finding specifically targets 'downloadEvents', which is safe.",
+      "reasoning": "The variable `downloadEvents` is a `private val` (compiled to a `private final` field on the JVM), initialized in the constructor and never modified afterward. All concurrent accesses are reads of this immutable field, which is inherently safe.",
+      "tokensUsed": {
+        "input": 1643,
+        "output": 104
+      },
+      "elapsedSeconds": 3.0,
+      "timestamp": "2026-04-13T21:46:45.805107+00:00"
+    },
+    {
+      "findingHash": "4d5c97fff5bc42e7",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on a local variable named 'state'. Analysis of the code shows that 'state' is a 'val' initialized once within an 'onEachLatest' block (at line 104 in PerHostSettingsComponent.kt). It is then accessed by a 'launch' coroutine (line 106) and the main coroutine (line 110). Since 'state' is a 'val' and its initialization happens-before any subsequent accesses in either coroutine (due to sequential execution and coroutine launch semantics), there is no data race on the variable itself. Furthermore, 'state' holds an instance of 'MutableStateFlow', which is thread-safe for concurrent access to its 'value'. While there are non-atomic updates to 'editedPerHostSettings' inside the coroutines, the finding specifically identifies 'state' as the racing variable, which is incorrect as all its accesses are reads of an immutable reference.",
+      "reasoning": "The variable 'state' is a 'val' initialized once and only read thereafter. All accesses to 'state' are reads of an immutable reference, so there is no data race on the variable itself.",
+      "tokensUsed": {
+        "input": 1636,
+        "output": 97
+      },
+      "elapsedSeconds": 3.0,
+      "timestamp": "2026-04-13T21:46:45.851352+00:00"
+    },
+    {
+      "findingHash": "75020f6dc6ac2c46",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@AppComponent.downloadDialogControl",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "Both reported accesses to `downloadDialogControl` occur within coroutines launched on `this@AppComponent.scope`. In `BaseComponent.kt`, this scope is defined to use `Dispatchers.Main`. In the context of this Compose Desktop application, `Dispatchers.Main` is the single-threaded AWT Event Dispatch Thread. Because all accesses to the navigation control are confined to this single thread, they are executed sequentially, and no data race can occur.",
+      "reasoning": "Both accesses to `downloadDialogControl` occur in coroutines launched on `Dispatchers.Main`, which is the single-threaded AWT Event Dispatch Thread in this Compose Desktop application, so all accesses are confined to a single thread.",
+      "tokensUsed": {
+        "input": 1529,
+        "output": 105
+      },
+      "elapsedSeconds": 3.2,
+      "timestamp": "2026-04-13T21:46:45.960311+00:00"
+    },
+    {
+      "findingHash": "9aba6b6effdc571f",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.onDownloadFinished",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as a `val` constructor parameter (`val downloadEvents: DownloadManagerMinimalControl`) on line 21 of DownloadQueue.kt. Being a `val`, it is immutable \u2014 assigned once at construction and never modified. Both accesses identified in the finding are reads of this immutable field (at line 425, inside `scope.launch { downloadEvents.startJob(...) }`). Two concurrent reads of an immutable `val` field cannot constitute a data race. The field is safely published at construction time and requires no synchronization for reads. Additionally, both traces are identical, pointing to the same code path, so this appears to be the tool flagging the same read from two coroutines launched via `scope.launch` \u2014 which is safe for an immutable reference.",
+      "reasoning": "The variable `downloadEvents` is a `val` constructor parameter, meaning it is an immutable reference assigned once at construction. Both accesses are reads of this immutable field, and two concurrent reads of an immutable `val` cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1619,
+        "output": 105
+      },
+      "elapsedSeconds": 3.2,
+      "timestamp": "2026-04-13T21:46:45.961743+00:00"
+    },
+    {
+      "findingHash": "bc821e25a370a1cd",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'downloadEvents' is an immutable 'val' property declared in the primary constructor of 'DownloadQueue'. In Kotlin, this corresponds to a final field that is initialized during object construction and cannot be modified thereafter. While the 'DownloadQueue' class contains other concurrency issues\u2014specifically, the 'debounce' utility used for 'debouncedShake' is not thread-safe and allows 'actualShake' to run concurrently on multiple threads, which in turn leads to unsynchronized access to the 'activeItems' set\u2014the access to the 'downloadEvents' reference itself is a read of an immutable field. Concurrent reads of an immutable reference are safe and do not constitute a data race.",
+      "reasoning": "The variable `downloadEvents` is a `val` property (immutable/final field) initialized during construction. Concurrent reads of an immutable reference are safe and do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1608,
+        "output": 92
+      },
+      "elapsedSeconds": 3.2,
+      "timestamp": "2026-04-13T21:46:45.965945+00:00"
+    },
+    {
+      "findingHash": "5f40c3d11bdb0153",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the 'downloadEvents' property of the 'DownloadQueue' class. However, 'downloadEvents' is declared as a 'val' in the primary constructor and is never reassigned throughout the class. Although the code path leading to the access of this property (through QueueManager.addToQueue and DownloadQueue.shake) lacks proper synchronization and can indeed be executed concurrently on different threads (especially because the 'debounce' utility used in 'DownloadQueue' is not thread-safe), the access to 'downloadEvents' itself is purely a read of a final field. Concurrent reads of a 'val' property do not constitute a data race. There are other genuine data races in the vicinity (e.g., on the 'activeItems' HashSet and the 'lastRun' variable in the 'debounce' function), but they are not the subject of this specific finding.",
+      "reasoning": "The field `downloadEvents` is declared as `val` in the primary constructor and is never reassigned. The reported race is on concurrent reads of this immutable reference, which cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1649,
+        "output": 93
+      },
+      "elapsedSeconds": 3.2,
+      "timestamp": "2026-04-13T21:46:45.990000+00:00"
+    },
+    {
+      "findingHash": "3e5c2401b909d10d",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.onDownloadCanceled",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'downloadEvents' is a 'private val' constructor parameter in the 'ManualDownloadQueue' class. In Kotlin, this corresponds to a final field on the JVM. The field is initialized once during object construction and is never reassigned. Both reported accesses are reads of this field (specifically, calling methods like 'startJob' or 'canActivateJob' on the object held by the field). Since there are no write accesses to the 'downloadEvents' field after its initialization, it is impossible for a data race to occur on this field. While the 'ManualDownloadQueue' class may have other concurrency issues (such as unsynchronized access to the 'maxConcurrent' variable or non-atomic state transitions in the 'actualShake' method), the specific finding regarding 'downloadEvents' is a false positive.",
+      "reasoning": "The field 'downloadEvents' is a 'private val' constructor parameter, making it a final field on the JVM. It is initialized once during construction and never reassigned. Both accesses are reads of this immutable reference.",
+      "tokensUsed": {
+        "input": 1636,
+        "output": 100
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.059507+00:00"
+    },
+    {
+      "findingHash": "0c18224a7fde95f9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is a constructor-initialized `val` property, which is immutable. Concurrent reads of an immutable property from multiple threads are safe and do not constitute a data race. Although the `DownloadQueue` class has other concurrency issues (such as unsynchronized access to mutable sets like `activeItems`), the specific finding on the `downloadEvents` property is incorrect.",
+      "reasoning": "`downloadEvents` is a `val` property initialized in the constructor, making it an immutable reference. Concurrent reads of an immutable field are safe and do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1511,
+        "output": 91
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.066826+00:00"
+    },
+    {
+      "findingHash": "2e4811b326f8a9c8",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.downloadAQueueItemIfPossible",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as `val` (immutable/final reference) in the constructor parameter of `DownloadQueue` (line 21). Both accesses are reads of this immutable reference from within `scope.launch` coroutines. Reading a `val` property (which compiles to a final field on JVM) from multiple threads is inherently safe \u2014 the Java Memory Model guarantees safe publication of final fields. There is no write to the `downloadEvents` reference after construction, so no data race is possible. Additionally, both reported accesses point to the exact same source location (line 425:17-31), just from different iterations of the `repeat` loop launching separate coroutines \u2014 but they're all just reading the same immutable field.",
+      "reasoning": "The variable `downloadEvents` is a `val` (final field) constructor parameter, and both accesses are reads of this immutable reference. The Java Memory Model guarantees safe publication of final fields, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1612,
+        "output": 100
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.090181+00:00"
+    },
+    {
+      "findingHash": "1b9cc703258f2847",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as a `val` constructor parameter of `DownloadQueue` (`val downloadEvents: DownloadManagerMinimalControl`). Being a `val`, it is a final/immutable reference that is set once during construction and never reassigned. Both accesses are reads of this immutable reference. Reading a final field from multiple threads is always safe \u2014 in the JVM memory model, final fields are guaranteed to be visible to all threads after construction completes. There is no write-write or read-write race possible on an immutable `val` reference.",
+      "reasoning": "The variable `downloadEvents` is a `val` constructor parameter, making it a final/immutable reference. Both accesses are reads of this immutable field, which is guaranteed to be safely published to all threads by the JVM memory model for final fields.",
+      "tokensUsed": {
+        "input": 1565,
+        "output": 105
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.098931+00:00"
+    },
+    {
+      "findingHash": "8784b8008513af6c",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/shared/pages/updater/RenderUpdateNotifications",
+      "variable": "message",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'message' is a delegated property using Compose's 'mutableStateOf', which is inherently thread-safe. Furthermore, both the composition (read access) and the launched coroutines (write access) are confined to the same single-threaded dispatcher (Dispatchers.Main) in a standard Compose UI environment, preventing any actual parallel execution.",
+      "reasoning": "Both the read (composition) and write (launched coroutines) accesses to the `message` variable occur on the same single-threaded Main dispatcher in the Compose UI environment, preventing parallel execution.",
+      "tokensUsed": {
+        "input": 1514,
+        "output": 93
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.100541+00:00"
+    },
+    {
+      "findingHash": "735d58570cc2220c",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property 'onTooManyErrors' is a lateinit var that is assigned only once during the creation of the PartDownloader instance, before its start() method is called. All subsequent accesses are reads performed within coroutines launched after this initial assignment. A happens-before relationship is established by the coroutine launches (scope.launch in start() and GlobalScope.launch in iCantRetryAnymore()), ensuring the initial write is visible to all readers. Since there are no subsequent writes to this property, concurrent reads are safe. Furthermore, the two specific access points reported occur within the same sequential loop of a single coroutine.",
+      "reasoning": "The property is written once before coroutine launch, and all subsequent reads occur within coroutines launched after the write. The coroutine launch establishes a happens-before relationship between the initial write and all reads.",
+      "tokensUsed": {
+        "input": 1567,
+        "output": 95
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.122720+00:00"
+    },
+    {
+      "findingHash": "1064ac2a7b6966db",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'state' is a local 'val' initialized within the 'onEachLatest' block. The two accesses identified are both reads of this immutable reference: one inside a 'launch' coroutine and one in the main body of the block. Both are executed within a scope confined to 'Dispatchers.Main', which is single-threaded. Even if they were on different threads, reading an immutable reference to a thread-safe object (MutableStateFlow) does not constitute a data race.",
+      "reasoning": "Both accesses occur within coroutines confined to Dispatchers.Main, which is a single-threaded dispatcher, preventing any concurrent access to the variable.",
+      "tokensUsed": {
+        "input": 1532,
+        "output": 83
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.124601+00:00"
+    },
+    {
+      "findingHash": "ecc0de107525eb67",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.startListenerJob",
+      "variable": "this@DownloadQueue.scope",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the `scope` property of the `DownloadQueue` class. This property is a `private val` that is initialized during object construction and is never modified thereafter. All accesses reported in the finding are reads of this property (specifically, calling coroutine builders like `launch`, `async`, or the extension `launchIn` on the scope). Under the Kotlin/JVM memory model, `val` properties are immutable and their initial values are guaranteed to be visible to all threads once the constructor has finished, provided the object is safely published. In this project, `DownloadQueue` instances are created and initialized in `QueueManager`, which uses synchronization primitives (`GuardedEntry` / `Mutex`) during the booting process. Since both accesses are concurrent reads of an immutable field, no data race can occur.",
+      "reasoning": "The `scope` property is a `private val` initialized during construction and never modified. Both accesses are reads of this immutable field, so no data race can occur.",
+      "tokensUsed": {
+        "input": 1626,
+        "output": 87
+      },
+      "elapsedSeconds": 3.3,
+      "timestamp": "2026-04-13T21:46:46.142738+00:00"
+    },
+    {
+      "findingHash": "edc2a72c10068fb1",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "currentDirectory",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the 'currentDirectory' variable, which is a delegated property backed by a Compose 'MutableState' (created via 'mutableStateOf'). Accesses to 'MutableState' are thread-safe by design in Compose, as they are mediated by the Snapshot system which uses internal synchronization (locks or atomic operations) to ensure memory safety and visibility across threads. The finding identifies parallel access from the Main thread (UI recomposition and callbacks) and a background IO thread (coroutine launched for folder creation). Since 'MutableState' is thread-safe and the value it holds ('okio.Path') is immutable, there is no genuine data race. All writes to the state happen on the Main thread, and the background thread only performs a read. Even if writes were concurrent, 'MutableState' would handle them safely.",
+      "reasoning": "The variable is backed by Compose's MutableState (mutableStateOf), which is thread-safe by design through the Snapshot system's internal synchronization. This framework guarantee ensures safe concurrent access.",
+      "tokensUsed": {
+        "input": 1611,
+        "output": 92
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.149383+00:00"
+    },
+    {
+      "findingHash": "a89311766cd5cde3",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.onDownloadCanceled",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as a `val` constructor parameter (`val downloadEvents: DownloadManagerMinimalControl`), making it a final/immutable field. Both accesses identified in the finding are reads of this immutable reference. A `val` property in Kotlin corresponds to a `final` field on the JVM, which is safely published during construction and can never be reassigned. Two concurrent reads of a final field cannot constitute a data race \u2014 there is no write to race against. The JVM memory model guarantees that final fields are properly visible to all threads after construction completes.",
+      "reasoning": "The variable `downloadEvents` is a `val` constructor parameter, making it a final/immutable field on the JVM. Both accesses are reads of this immutable reference, and the JVM memory model guarantees safe publication of final fields after construction.",
+      "tokensUsed": {
+        "input": 1572,
+        "output": 105
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.177955+00:00"
+    },
+    {
+      "findingHash": "013251db7c725b7d",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.onDownloadFinished",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as a `val` constructor parameter (`private val downloadEvents: DownloadManagerMinimalControl`), making it an immutable/final reference. Both flagged accesses are reads of this `val` field (reading the reference to call `startJob` on it). Two concurrent reads of a final/immutable field cannot constitute a data race \u2014 `val` fields in Kotlin are safely published during construction and require no synchronization for reads. The field is never written after object construction, so there is no write-write or read-write conflict possible.",
+      "reasoning": "The field `downloadEvents` is a `val` constructor parameter, making it an immutable/final reference. Both accesses are reads of this immutable field, and `val` fields in Kotlin are safely published during construction, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1569,
+        "output": 106
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.179642+00:00"
+    },
+    {
+      "findingHash": "20a6222cc2a27807",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@AbstractDownloadActions.scope",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'scope' is a 'private val' property, making it immutable and safe to read from multiple threads. All accesses are reads to call the thread-safe 'launch' extension function. There are no writes to this property, and the CoroutineScope itself is designed for concurrent use. The nested 'launch' calls within a 'forEach' loop over an immutable list snapshot do not create a data race on the scope reference.",
+      "reasoning": "The variable 'scope' is a 'private val' property, meaning it is an immutable reference. All accesses are reads of this immutable field, so there is no data race on the reference itself.",
+      "tokensUsed": {
+        "input": 1523,
+        "output": 96
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.180811+00:00"
+    },
+    {
+      "findingHash": "98bae6fef2a2003b",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.startListenerJob",
+      "variable": "this@DownloadQueue.scope",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the property 'DownloadQueue.scope'. This property is declared as a 'private val' and initialized directly at its declaration with 'CoroutineScope(SupervisorJob())'. In Kotlin, this translates to a final field on the JVM. Both reported accesses (one during 'startListenerJob' and another inside a coroutine processing events) are reads of this property. Since the property is immutable and all accesses are reads, no data race can occur. The initialization of the field happens during object construction, and all subsequent accesses happen after construction (in 'boot' or in coroutines launched after 'boot'). even if they occurred during construction, multiple reads of the same value do not constitute a race.",
+      "reasoning": "The property `scope` is declared as `private val` and initialized at declaration, making it a final field on the JVM. Both accesses are reads of this immutable field, so no data race can occur.",
+      "tokensUsed": {
+        "input": 1610,
+        "output": 96
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.217816+00:00"
+    },
+    {
+      "findingHash": "e1f105e53571216f",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.items",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The potential data race occurs on `it.items` within a `navigate` lambda of a Decompose `PagesNavigation`. Both accesses are initiated by `openDownloadDialog`, which launches a coroutine on `this@AppComponent.scope`. In `BaseComponent.kt` (the base class of `AppComponent`), this scope is explicitly defined using `Dispatchers.Main`. Since the project is a Desktop application, `Dispatchers.Main` is single-threaded (typically the Swing Event Dispatch Thread). Consequently, all coroutines launched on this scope, including those handling different download events, are executed sequentially on the same thread. Therefore, the calls to `navigate` and the accesses to `it.items` within its lambda cannot occur concurrently on different threads, making the access safe from data races.",
+      "reasoning": "Both accesses to `it.items` occur within coroutines launched on `Dispatchers.Main`, which is a single-threaded dispatcher (Swing EDT for Desktop). All accesses are confined to the same thread, preventing concurrent execution.",
+      "tokensUsed": {
+        "input": 1600,
+        "output": 102
+      },
+      "elapsedSeconds": 3.4,
+      "timestamp": "2026-04-13T21:46:46.219671+00:00"
+    },
+    {
+      "findingHash": "271b45544199d75b",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The field `downloadEvents` is declared as `val` in the constructor of `DownloadQueue` (line 21: `val downloadEvents: DownloadManagerMinimalControl`). Being a `val`, it is an immutable reference that is set once during object construction and never modified afterward. Both accesses identified by the tool are reads of this immutable reference \u2014 one from `stopJob` (line 270 in `stopAsync`) and one from `startJob` (line 425 in `downloadAQueueItemIfPossible`), both launched as coroutines on `scope`. Reading a `val` field from multiple threads requires no synchronization because the JVM guarantees safe publication of final fields set during construction. There is no write-write or read-write race on the `downloadEvents` field itself.",
+      "reasoning": "The field `downloadEvents` is declared as `val`, making it an immutable reference set during construction. Both accesses are reads of this immutable reference, and the JVM guarantees safe publication of final fields, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1618,
+        "output": 103
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.254909+00:00"
+    },
+    {
+      "findingHash": "579d9681cc22c139",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "message",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "Both accesses to the 'message' variable occur within coroutines that are confined to the Main dispatcher (Dispatchers.Main). In Jetpack Compose / Compose Multiplatform, 'LaunchedEffect' and 'rememberCoroutineScope' use the dispatcher from the composition context, which is the single-threaded UI thread (AWT EDT on Desktop, Main Looper on Android). Because both coroutines run on the same single-threaded dispatcher, they cannot execute in parallel, thus preventing any data race. Additionally, 'message' is a 'MutableState' property delegate, which is itself thread-safe via Compose's snapshot system.",
+      "reasoning": "Both accesses to the 'message' variable occur within coroutines confined to the Main dispatcher (single-threaded UI thread), so they cannot execute in parallel.",
+      "tokensUsed": {
+        "input": 1565,
+        "output": 85
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.279959+00:00"
+    },
+    {
+      "findingHash": "bcfb0c9ce559a0ba",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "queue.id",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on 'queue.id' within a coroutine launched when a menu action is triggered. Investigation of the 'DownloadQueue' class reveals that 'id' is an immutable 'val' property initialized during object construction and never modified thereafter. All observed accesses to 'queue.id' are reads. Concurrent reads of an immutable property are thread-safe. Furthermore, the 'DownloadQueue' instances are published via a 'StateFlow' in 'QueueManager', ensuring proper visibility of the fully constructed objects to any collecting coroutines. There are no writes to 'id' that could race with these reads. Therefore, this is a false positive.",
+      "reasoning": "The field `queue.id` is an immutable `val` property initialized during construction and never modified. All accesses are reads of this immutable value, and the object is properly published via StateFlow ensuring visibility.",
+      "tokensUsed": {
+        "input": 1572,
+        "output": 96
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.288566+00:00"
+    },
+    {
+      "findingHash": "17e98c8d43d0ef45",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property `onTooManyErrors` is a `lateinit var` that is initialized exactly once when a `PartDownloader` instance is created (in `HttpDownloadJob` or `HLSDownloadJob`). This initialization happens before the downloader is started. The only read of this property occurs within `iCantRetryAnymore`, which is called from the downloader's main coroutine loop. Although `iCantRetryAnymore` launches new coroutines in `GlobalScope` that may execute in parallel and read the property, these are all read-only accesses to a variable that is never reassigned. Since there is a proper happens-before relationship between the initial assignment and the coroutine launches, and no subsequent writes occur, these parallel reads do not constitute a data race.",
+      "reasoning": "The `lateinit var` is initialized once before the downloader is started, establishing a happens-before relationship between the write and all subsequent reads. After initialization, only reads occur, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1604,
+        "output": 94
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.291400+00:00"
+    },
+    {
+      "findingHash": "6a82bdbf9183fdf9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "currentDirectory",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `currentDirectory` is a Jetpack Compose `MutableState` created with `mutableStateOf`. `MutableState` is internally thread-safe and designed to be accessed from multiple threads (e.g., during composition on the Main thread and within `Dispatchers.IO` coroutines). The value held by this state is an immutable `okio.Path` object. The Compose runtime's snapshot system ensures that all accesses to this state are consistent and thread-safe. Consequently, there is no data race.",
+      "reasoning": "Jetpack Compose's `MutableState` (backed by the snapshot system) is a thread-safe framework primitive that guarantees consistent access across threads, making this a framework-provided thread-safety guarantee.",
+      "tokensUsed": {
+        "input": 1535,
+        "output": 94
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.309601+00:00"
+    },
+    {
+      "findingHash": "b41577a009d84756",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/desktop/AppComponent.onNewDownloadEvent",
+      "variable": "this@AppComponent.downloadDialogControl",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "Both reported accesses occur within 'openDownloadDialog', which is called from 'onNewDownloadEvent'. Both 'onNewDownloadEvent' (via 'launchIn(scope)') and the inner logic of 'openDownloadDialog' (via 'scope.launch') are executed on 'scope', which uses 'Dispatchers.Main'. On the Desktop platform (JVM/Swing), 'Dispatchers.Main' is confined to a single thread (the UI thread). Therefore, all accesses to 'downloadDialogControl' are serialized on the Main thread, making them thread-safe.",
+      "reasoning": "Both accesses to `downloadDialogControl` occur on `Dispatchers.Main`, which is confined to the single UI thread on the Desktop/JVM platform, serializing all accesses.",
+      "tokensUsed": {
+        "input": 1579,
+        "output": 91
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.329533+00:00"
+    },
+    {
+      "findingHash": "915cc89094897605",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@WebViewNavigator.navigationEvents",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding reports a potential data race on the `navigationEvents` property of the `WebViewNavigator` class. However, `navigationEvents` is a `private val` property, meaning it is immutable and effectively final after the object is constructed. Reading a final property is inherently thread-safe in the JVM. \n\nFurthermore, the property holds a `MutableSharedFlow` instance, which is explicitly designed to be thread-safe for concurrent emissions and collections from different coroutines or threads. \n\nThe accesses reported in the trace occur within `loadUrl` (and similar methods), which launch a coroutine to emit an event to the flow. Even if these methods were called concurrently from multiple threads, the only shared state being accessed is the `val navigationEvents`, and the subsequent `emit` call on the thread-safe flow. \n\nIn the specific context of this project, these calls almost exclusively happen on the Android Main thread (triggered by Compose UI events), further ensuring safety, though the thread-safety of `MutableSharedFlow` makes this even if they were multi-threaded.",
+      "reasoning": "The variable `navigationEvents` is a `val` holding a `MutableSharedFlow`, which is a thread-safe concurrent data structure. The root cause of safety is that `MutableSharedFlow` guarantees thread-safe emissions and collections, making concurrent access safe by framework design.",
+      "tokensUsed": {
+        "input": 1661,
+        "output": 111
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.336854+00:00"
+    },
+    {
+      "findingHash": "d67c53476a06665a",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'downloadEvents' is a 'val' (read-only) property in the DownloadQueue class. It is initialized in the constructor and never modified. Accessing such a property from multiple threads is safe. While the analysis trace correctly identifies a concurrent context\u2014specifically that the 'debounce' utility and 'DownloadQueue's internal mutable state (like 'activeItems') are accessed from multiple threads without proper synchronization\u2014this does not result in a data race on the 'downloadEvents' reference itself.",
+      "reasoning": "The variable `downloadEvents` is a `val` (read-only) property initialized in the constructor and never modified. Concurrent reads of an immutable reference are inherently safe.",
+      "tokensUsed": {
+        "input": 1541,
+        "output": 89
+      },
+      "elapsedSeconds": 3.5,
+      "timestamp": "2026-04-13T21:46:46.338255+00:00"
+    },
+    {
+      "findingHash": "58a8c421fc060a16",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'state' is a local 'val' of type 'MutableStateFlow<PerHostSettingsItem>', initialized and used within an 'onEachLatest' block. The finding flags accesses to this local variable across different coroutines (the one running the block and one launched within it). However, this is safe for several reasons: 1) 'state' is a 'val', so its reference never changes; reading it from multiple coroutines is safe. 2) 'MutableStateFlow' is thread-safe by design. 3) The 'PerHostSettingsItem' it holds is an immutable data class. 4) All involved coroutines run on 'Dispatchers.Main', which is single-threaded in this context, preventing any actual parallel execution. The tool likely flagged this due to the variable being captured in a 'launch' block without recognizing the thread-confinement or the thread-safety of MutableStateFlow.",
+      "reasoning": "All coroutines involved run on Dispatchers.Main, which is single-threaded, preventing any actual parallel execution. While MutableStateFlow's thread-safety and the immutable reference also contribute, the root cause preventing the race is the single-threaded dispatcher confinement.",
+      "tokensUsed": {
+        "input": 1638,
+        "output": 110
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.352861+00:00"
+    },
+    {
+      "findingHash": "d255f32bc3c74ce1",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue._queueActiveFlow.value",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The potential data race is reported on the 'value' property of 'MutableStateFlow'. According to the official documentation of the kotlinx.coroutines library, all methods and properties (including 'value') of StateFlow and MutableStateFlow are thread-safe and can be safely invoked from concurrent coroutines without external synchronization.\n\nWhile the analysis shows that the 'DownloadQueue' class may indeed have concurrent execution (since its 'scope' uses a default dispatcher and multiple methods are called without external locking), and while there may be logic races or data races on other non-thread-safe fields (such as 'activeItems' which is a 'MutableSet'), the specific access to 'MutableStateFlow.value' is protected by the internal synchronization of the StateFlow implementation. Therefore, it does not constitute a data race in the sense of a memory-safety violation.",
+      "reasoning": "MutableStateFlow's `value` property is thread-safe by the kotlinx.coroutines library's API guarantee. The StateFlow implementation provides internal synchronization, making concurrent reads and writes to its `value` property safe without external locking.",
+      "tokensUsed": {
+        "input": 1639,
+        "output": 102
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.357229+00:00"
+    },
+    {
+      "findingHash": "bb3c00f8f905ad24",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable reported as racing, 'downloadEvents', is a 'private val' property of the 'ManualDownloadQueue' class. It is initialized via the constructor and never reassigned. Although the logic in 'ManualDownloadQueue' (specifically the 'shake' mechanism and the event listener) can lead to concurrent execution of code blocks that read this property, concurrent reads of an immutable property are safe and do not constitute a data race. The tool likely flagged this because of the concurrent execution paths, but failed to recognize the immutability of the specific variable reported.",
+      "reasoning": "The variable `downloadEvents` is a `private val` property initialized in the constructor and never reassigned. Concurrent reads of an immutable reference are safe and do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1550,
+        "output": 91
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.387892+00:00"
+    },
+    {
+      "findingHash": "c73c959a0187a582",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "component",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding flags a potential data race on the variable 'component' in the 'Actions' function within 'PerHostSettingsPage.kt'. \n\nUpon inspection of the source code:\n1. 'component' is a parameter of the '@Composable' function 'Actions'. In Kotlin, function parameters are immutable (equivalent to 'val').\n2. The first access is 'component.close()' inside an 'onClick' lambda of an 'ActionButton'.\n3. The second access is 'component.saveAndClose()' inside a 'scope.launch' block within the 'onClick' lambda of another 'ActionButton'.\n4. Both accesses are purely reads of the 'component' reference. \n5. There are no writes or reassignments to 'component' within the function or anywhere else it is captured.\n6. Concurrent reads of an immutable reference do not constitute a data race. \n7. Furthermore, both 'onClick' handlers and the 'scope.launch' (via 'rememberCoroutineScope') typically run on the Main/UI thread in a Compose application, preventing even simultaneous execution of these blocks.\n\nTherefore, this is a false positive as there is no shared mutable state involved in the accesses to the 'component' variable itself.",
+      "reasoning": "The variable 'component' is a function parameter (immutable val) in a @Composable function. Both accesses are reads of this immutable reference, and there are no writes or reassignments anywhere. Concurrent reads of an immutable reference cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1710,
+        "output": 110
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.392032+00:00"
+    },
+    {
+      "findingHash": "dcaaa82d649e54e9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "lastIndex",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The accesses occur within coroutines launched on 'Dispatchers.Main', which corresponds to the single-threaded UI thread (EDT) in this desktop application. Furthermore, the 'lastIndex' property is accessed on a locally created 'newItems' list within a navigation lambda, meaning the list instance itself is not shared or mutable across different threads during the access. Thus, no data race can occur.",
+      "reasoning": "The accesses occur within coroutines launched on Dispatchers.Main, which is a single-threaded dispatcher (the UI/EDT thread), so all accesses to `lastIndex` are confined to the same thread.",
+      "tokensUsed": {
+        "input": 1506,
+        "output": 97
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.406908+00:00"
+    },
+    {
+      "findingHash": "0ce817147475644e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "message",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race concerns the 'message' variable, which is a local property delegated to 'androidx.compose.runtime.MutableState' via 'mutableStateOf'.\n\n1. **Thread-Safety of MutableState**: In Jetpack Compose (and Compose Multiplatform), 'MutableState' is specifically designed to be thread-safe. Its 'getValue' and 'setValue' operations are synchronized through a snapshot system, ensuring that concurrent reads and writes from different threads do not cause memory corruption or inconsistent states.\n\n2. **Single-Threaded Context**: The accesses occur within a Composable function ('RenderUpdateNotifications').\n   - The first access (line 58) is inside the lambda passed to 'HandleEffects'. 'HandleEffects' uses 'LaunchedEffect', which by default runs on the Main dispatcher (the UI thread).\n   - The second access (line 33) is inside a coroutine launched via 'scope.launch', where 'scope' is obtained via 'rememberCoroutineScope()'. This scope also defaults to the Main dispatcher.\n   - Since both the effect handling and the delayed clear job are scheduled on the same single-threaded dispatcher (Dispatchers.Main), they cannot execute their code blocks in parallel. They interleave at suspension points (like the 'delay(delay)' at line 32), but the actual writes to 'message' are sequential on the Main thread.\n\n3. **Logical Consistency**: The code uses 'clearMessageInJob?.cancel()' before starting a new job, which is a standard pattern to ensure that only the most recent 'clear' timer is active. Both the cancellation and the assignment to 'clearMessageInJob' (also a 'MutableState') are performed on the Main thread.\n\nGiven that 'MutableState' is thread-safe and all involved coroutines run on the same UI thread, there is no possibility of a data race.",
+      "reasoning": "Both accesses to the 'message' variable occur on the Main dispatcher (UI thread) \u2014 one in a LaunchedEffect and the other in a coroutine launched via rememberCoroutineScope(), both of which default to Dispatchers.Main. Since they are confined to the same single thread, they cannot race.",
+      "tokensUsed": {
+        "input": 1857,
+        "output": 119
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.407926+00:00"
+    },
+    {
+      "findingHash": "7e99aa5175f745e9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "downloadSystem.downloadManager",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported accesses occur in coroutines launched on 'scope', which is initialized with 'Dispatchers.Main' in both Android and Desktop implementations (via BaseComponent). Since 'Dispatchers.Main' is single-threaded on these platforms, the coroutines execute sequentially or interleaved on a single thread (the UI thread), preventing parallel memory access. While the underlying 'DownloadManager' may have other thread-safety concerns with background tasks, the specific race between the UI-triggered actions reported here is not possible because they are confined to the same thread.",
+      "reasoning": "Both accesses occur in coroutines launched on Dispatchers.Main, which is a single-threaded dispatcher, so the accesses are confined to the UI thread and cannot race.",
+      "tokensUsed": {
+        "input": 1546,
+        "output": 89
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.413077+00:00"
+    },
+    {
+      "findingHash": "75ed99e5a483dee9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@AppComponent.openedDownloadDialogs.value",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on `openedDownloadDialogs.value`, which is a `StateFlow.value`. \n1. Accessing `StateFlow.value` is thread-safe by design in the `kotlinx.coroutines` library.\n2. In this specific case, all accesses to `openedDownloadDialogs.value` (including updates managed by `stateIn`) are confined to `AppComponent.scope`.\n3. `AppComponent.scope` uses `Dispatchers.Main`, which on JVM Desktop (the target platform) is the single-threaded AWT Event Dispatch Thread.\n4. Since all accesses occur on the same single-threaded dispatcher, they cannot run in parallel.\n5. The two accesses identified in the report are both reads (performing a `.find` on the list returned by `.value`), and even if there was a concurrent update, the single-threaded nature of the dispatcher and the thread-safety of `StateFlow` would prevent a data race.",
+      "reasoning": "All accesses to `openedDownloadDialogs.value` are confined to `AppComponent.scope` which uses `Dispatchers.Main`, a single-threaded dispatcher (AWT Event Dispatch Thread), so they cannot run in parallel.",
+      "tokensUsed": {
+        "input": 1651,
+        "output": 103
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.415690+00:00"
+    },
+    {
+      "findingHash": "b99ea1f0ff66b151",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/shared/pages/updater/RenderUpdateNotifications",
+      "variable": "message",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `message` is a property delegated to a `MutableState` created via `mutableStateOf`. `MutableState` is inherently thread-safe in Compose, as it uses a snapshot system to manage state consistently across threads. Furthermore, in the context of this @Composable function, both reported accesses are confined to the Main thread: Access 1 occurs during recomposition, and Access 2 occurs within a coroutine launched by `rememberCoroutineScope()` or `LaunchedEffect`, both of which use the Main dispatcher by default. Since both accesses are on the same thread and target a thread-safe state object, no data race can occur.",
+      "reasoning": "Both accesses to `message` occur on the Main thread: one during recomposition and the other within a coroutine using the default Main dispatcher from `rememberCoroutineScope()` or `LaunchedEffect`.",
+      "tokensUsed": {
+        "input": 1584,
+        "output": 99
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.422304+00:00"
+    },
+    {
+      "findingHash": "a83c992aa786c9ef",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "downloadSystem.manualDownloadQueue",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race occurs on the access of 'downloadSystem.manualDownloadQueue' within coroutines launched on 'Dispatchers.Main' (via 'BaseComponent.scope'). On the target platforms (Android and Desktop), 'Dispatchers.Main' is single-threaded, ensuring that all non-suspending blocks of code\u2014including the property access and the subsequent call to 'manualDownloadQueue.resume(id)'\u2014execute sequentially on the UI thread. Consequently, these accesses cannot occur in parallel. Furthermore, 'manualDownloadQueue' is a 'val' property in 'DownloadSystem', making the read access inherently thread-safe even in a multi-threaded context. Additionally, the underlying state updates in 'ManualDownloadQueue' use thread-safe 'MutableStateFlow.update' calls.",
+      "reasoning": "The primary reason this is a false positive is that the accesses occur within coroutines launched on Dispatchers.Main, which is single-threaded, ensuring all accesses to downloadSystem.manualDownloadQueue are confined to the UI thread and cannot race.",
+      "tokensUsed": {
+        "input": 1616,
+        "output": 106
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.441454+00:00"
+    },
+    {
+      "findingHash": "7e29cd62a5264319",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "special/anonymous",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as `private val` \u2014 an immutable constructor parameter. It is set once during object construction and never reassigned. Both reported accesses are reads of this immutable reference (within `scope.launch` blocks at line 269). Reading an immutable `val` (which compiles to a `final` field in JVM) from multiple threads is inherently safe \u2014 there is no write operation to race against. The JVM memory model guarantees safe publication of `final` fields set in constructors.",
+      "reasoning": "The variable `downloadEvents` is a `private val` (immutable reference, compiled to a final field on JVM), set once during construction and never reassigned. Both accesses are reads of this immutable reference, which is safely published via the JVM's final field semantics.",
+      "tokensUsed": {
+        "input": 1539,
+        "output": 111
+      },
+      "elapsedSeconds": 3.6,
+      "timestamp": "2026-04-13T21:46:46.448513+00:00"
+    },
+    {
+      "findingHash": "90524d8ce1b319d3",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.downloadAQueueItemIfPossible",
+      "variable": "downloadableItemFromQueue",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding identifies a data race on 'downloadableItemFromQueue' in the 'downloadAQueueItemIfPossible' function. Analysis reveals that 'downloadableItemFromQueue' is a local 'val' (immutable) of type 'Long' (primitive/immutable). \n\nThe two reported accesses are:\n1. A synchronous read of 'downloadableItemFromQueue' to pass it to 'addAnActiveItem(it)'.\n2. An asynchronous read of the same value captured within a coroutine launched via 'scope.launch'.\n\nSince 'downloadableItemFromQueue' is immutable and local to each invocation of the function, multiple reads across different threads (even if the function were called concurrently) do not constitute a data race. Each invocation has its own stack and thus its own instance of the local variable. Furthermore, even within a single invocation, reading an immutable captured value in a coroutine while it is also being read in the parent thread is safe.\n\nWhile the 'ManualDownloadQueue' class has other concurrency issues (e.g., non-thread-safe 'debounce' implementation and a race on the 'maxConcurrent' property), these do not involve 'downloadableItemFromQueue' and do not justify a 'TRUE_POSITIVE' verdict for the reported variable.",
+      "reasoning": "The variable 'downloadableItemFromQueue' is a local `val` of type `Long` (immutable primitive). Each function invocation has its own instance, and multiple reads of an immutable local value across threads cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1748,
+        "output": 103
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.463602+00:00"
+    },
+    {
+      "findingHash": "ac48a9da428f21ca",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.id",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The potential data race is reported on 'it.id', where 'it' is an 'IDownloadItemState' object. This object is part of a list 'selections.value' being iterated in a coroutine launched on 'scope'. For each item in the selection, a new coroutine is launched that calls 'downloadSystem.reset(it.id)' and 'downloadSystem.userManualResume(it.id)'.\n\nAnalysis of the code shows that:\n1. 'IDownloadItemState.id' is declared as a 'val' in the interface.\n2. All implementations of 'IDownloadItemState' ('CompletedDownloadItemState', 'RangeBasedProcessingDownloadItemState', 'DurationBasedProcessingDownloadItemState') use 'override val id: Long'.\n3. These classes are annotated with '@Immutable', indicating they are intended to be read-only.\n4. The two reported accesses ('reset(it.id)' and 'userManualResume(it.id)') are both reads of the 'id' property.\n5. In each coroutine launched for an item 'it', the two calls are sequential.\n6. Even if multiple coroutines were launched for the same 'it' object (due to duplicate items in the selection list), they would only be performing concurrent reads of an immutable property, which is safe.\n\nSince there is no write access to 'IDownloadItemState.id', there is no data race. This is a false positive, likely caused by the tool misinterpreting the parallel execution of coroutines and the fact that some related (but distinct) classes like 'IDownloadItem' use 'var' for the 'id' field.",
+      "reasoning": "The field `id` is declared as `val` in the interface and all implementations, and the classes are annotated with `@Immutable`. Both accesses are reads of this immutable property, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1824,
+        "output": 100
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.465183+00:00"
+    },
+    {
+      "findingHash": "9916f1ed57a52af8",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.setMaxConcurrent",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as a `val` constructor parameter of `DownloadQueue` (line 21: `val downloadEvents: DownloadManagerMinimalControl`). This means it's an immutable reference \u2014 assigned once during object construction and never written to again. Both accesses identified by the tool are reads of this immutable reference (one from the calling context and one from inside a `scope.launch` coroutine). Reading a `val` field from multiple threads is inherently safe because: (1) there is no write operation to race against, and (2) the JVM guarantees that final fields set during construction are safely published. The tool traces both accesses through the same code path (`setMaxConcurrent` \u2192 `shake` \u2192 `actualShake` \u2192 `extend` \u2192 `downloadAQueueItemIfPossible` \u2192 `scope.launch { downloadEvents.startJob(...) }`), but both are merely reading the same immutable `downloadEvents` reference.",
+      "reasoning": "The variable `downloadEvents` is a `val` constructor parameter, making it an immutable reference. Both accesses are reads of this immutable field, and the JVM guarantees safe publication of final fields set during construction, so no data race is possible.",
+      "tokensUsed": {
+        "input": 1659,
+        "output": 105
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.466524+00:00"
+    },
+    {
+      "findingHash": "e29ffa888ade53dd",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'state' is an immutable reference (declared with 'val') to a 'MutableStateFlow' instance. 'MutableStateFlow' is a thread-safe container designed for concurrent access. Both flagged accesses simply pass this immutable reference as an argument to functions. Additionally, the code executes within a scope confined to 'Dispatchers.Main', ensuring that these operations are performed on the same thread. Even if they were on different threads, 'MutableStateFlow' provides internal synchronization for its state, and the data it holds ('PerHostSettingsItem') is an immutable data class.",
+      "reasoning": "The code executes within a scope confined to Dispatchers.Main, ensuring both accesses occur on the same thread. While the variable is also an immutable reference to a thread-safe MutableStateFlow, the root cause preventing any race is the thread confinement to the main dispatcher.",
+      "tokensUsed": {
+        "input": 1554,
+        "output": 111
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.513661+00:00"
+    },
+    {
+      "findingHash": "2f1d9a3aadbd5e87",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.items",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race on 'it.items' (where 'it' is a 'Category' object) is a false positive. 'Category' is a Kotlin data class with only 'val' properties, and 'items' is a read-only 'List<Long>'. All operations in 'CategoryManager' that modify categories (like 'addItemsToCategory') use 'MutableStateFlow.update', which employs a CAS loop for thread-safety. Inside this loop, the code creates new 'Category' instances using the 'copy()' method and functional list operators (like 'filter' and 'plus'), which return new list instances. There are no in-place mutations of 'it.items' or any other property of 'Category'. Both flagged accesses are concurrent reads of this immutable property. Concurrent reads on immutable data do not constitute a data race.",
+      "reasoning": "The Category is a Kotlin data class with only val properties, and items is a read-only List<Long>. Both flagged accesses are concurrent reads of this immutable property, and all mutations create new instances via copy(). Concurrent reads on immutable data do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1620,
+        "output": 114
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.515210+00:00"
+    },
+    {
+      "findingHash": "a2d24c471064bf99",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.setStopQueueOnEmpty",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'downloadEvents' is an immutable 'val' property initialized in the constructor. Although the 'DownloadQueue' class has other concurrency issues (such as non-thread-safe 'activeItems' collection and a non-thread-safe 'debounce' implementation) that allow 'actualShake' to run concurrently on different threads, reading an immutable property from multiple threads is safe. A data race requires at least one write, which is impossible for this 'val' property after construction.",
+      "reasoning": "The variable `downloadEvents` is an immutable `val` property initialized in the constructor. Since it cannot be written after construction, concurrent reads are safe as there is no possibility of a data race.",
+      "tokensUsed": {
+        "input": 1561,
+        "output": 92
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.518232+00:00"
+    },
+    {
+      "findingHash": "82e1ec5d54a0f29e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/util/coroutines/launchWithDeferred",
+      "variable": "deferred",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The potential data race is reported on the 'deferred' variable within the 'launchWithDeferred' function. \n\n1. 'deferred' is a local 'val' variable of type 'CompletableDeferred<T>'. \n2. Being a 'val', its reference is immutable and is fully initialized before the coroutine is launched or the completion handler is registered.\n3. The 'launch' block and the 'invokeOnCompletion' handler access the 'deferred' object concurrently.\n4. 'CompletableDeferred' is a thread-safe primitive from the 'kotlinx.coroutines' library designed specifically for this type of concurrent completion and notification.\n5. All method calls on 'deferred' (complete, completeExceptionally, invokeOnCompletion) are thread-safe.\n6. The variable 'job' is also a local 'val' and is accessed within the 'invokeOnCompletion' lambda. It is fully initialized by the 'launch' call before being captured by the lambda.\n\nSince both the variables are immutable references and the underlying object is thread-safe, there is no possibility of a data race. The tool likely flagged this because it detected concurrent access to the same shared object without knowing its thread-safety properties.",
+      "reasoning": "The concurrent accesses are to a CompletableDeferred, which is a thread-safe primitive from kotlinx.coroutines. The framework guarantees that all operations (complete, completeExceptionally, invokeOnCompletion) are safe for concurrent use, making the reported race a false positive.",
+      "tokensUsed": {
+        "input": 1729,
+        "output": 115
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.523025+00:00"
+    },
+    {
+      "findingHash": "12106b244bb7ab7e",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.resume",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as `private val downloadEvents: DownloadManagerMinimalControl` \u2014 a constructor parameter marked `val`, meaning its reference is immutable and set once at construction time. Both accesses flagged in the finding are reads of this immutable reference (to call `downloadEvents.startJob(...)` inside `scope.launch { ... }` at line 269). Two concurrent reads of an immutable `val` field cannot constitute a data race. There is no write to `downloadEvents` anywhere in the class since it's a `val`.",
+      "reasoning": "The field `downloadEvents` is declared as `private val`, meaning it is an immutable reference set once at construction. Both accesses are reads of this immutable field, and two concurrent reads of an immutable `val` cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1563,
+        "output": 104
+      },
+      "elapsedSeconds": 3.7,
+      "timestamp": "2026-04-13T21:46:46.541667+00:00"
+    },
+    {
+      "findingHash": "3fd25ad53f9fe897",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The field `downloadEvents` is declared as a `val` constructor parameter on `DownloadQueue` (line 21: `val downloadEvents: DownloadManagerMinimalControl`). This makes it an immutable/final reference that is set once during construction and never reassigned. All usages of `downloadEvents` throughout the class are reads only \u2014 no writes exist. Reading a `val` (final field) from multiple coroutines/threads is inherently safe due to the JVM's memory model guarantees for final fields. Both access traces in the finding ultimately just read this immutable reference to call methods on the interface (`stopJob`, `startJob`, etc.). There is no data race on the reference itself.",
+      "reasoning": "The field `downloadEvents` is declared as `val` (final/immutable reference) in the constructor of `DownloadQueue`, set once at construction and never reassigned. All accesses are reads of this immutable reference, which is safe under the JVM memory model's guarantees for final fields.",
+      "tokensUsed": {
+        "input": 1593,
+        "output": 116
+      },
+      "elapsedSeconds": 3.8,
+      "timestamp": "2026-04-13T21:46:46.580795+00:00"
+    },
+    {
+      "findingHash": "54259a79f4bd200e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.scope",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable 'this@DownloadQueue.scope' is a 'private val' property in the DownloadQueue class, meaning it is initialized once and never reassigned. All accesses in the reported trace are reads (invocations of coroutine builders like 'launch' or 'async' on the scope). Reading an immutable reference is thread-safe. Furthermore, CoroutineScope implementations are thread-safe for concurrent coroutine launching. While the class 'DownloadQueue' may have other concurrency issues involving its mutable sets (like 'activeItems'), the 'scope' variable itself is not subject to a data race.",
+      "reasoning": "The variable `scope` is a `private val` property, meaning it is assigned once during initialization and never reassigned. All accesses are reads of this immutable reference, making concurrent access safe.",
+      "tokensUsed": {
+        "input": 1583,
+        "output": 92
+      },
+      "elapsedSeconds": 3.8,
+      "timestamp": "2026-04-13T21:46:46.593824+00:00"
+    },
+    {
+      "findingHash": "67edd3958860aae0",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'navigator.navigationEvents' is a 'private val' property initialized with a 'MutableSharedFlow'. Both reported accesses are reads of this immutable reference to call the thread-safe 'emit' method. Additionally, the coroutines are launched on a scope tied to 'Dispatchers.Main', meaning they run sequentially on the UI thread. Even in a multi-threaded context, reading a 'val' and using a thread-safe 'SharedFlow' is safe.",
+      "reasoning": "The coroutines are launched on Dispatchers.Main, meaning both accesses are confined to the UI thread and run sequentially. While the immutable val and thread-safe SharedFlow also contribute to safety, the root cause preventing any race is the single-thread confinement to Main.",
+      "tokensUsed": {
+        "input": 1531,
+        "output": 111
+      },
+      "elapsedSeconds": 3.8,
+      "timestamp": "2026-04-13T21:46:46.624977+00:00"
+    },
+    {
+      "findingHash": "3fe90fcc8df3cb73",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "currentDirectory",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'currentDirectory' is a Jetpack Compose 'MutableState' (using 'by mutableStateOf(...)'). MutableState is inherently thread-safe for concurrent reads and writes across different threads, as it uses the Compose Snapshot system for synchronization. Furthermore, the values stored in the state are 'okio.Path' objects, which are immutable. Thus, the access from the Main thread (during composition/UI callbacks) and from the 'Dispatchers.IO' coroutine (for file operations) is safe and does not constitute a data race.",
+      "reasoning": "Jetpack Compose's MutableState (via mutableStateOf) uses the Snapshot system which provides thread-safe reads and writes, making concurrent access from Main and IO dispatchers safe by framework design.",
+      "tokensUsed": {
+        "input": 1548,
+        "output": 94
+      },
+      "elapsedSeconds": 3.9,
+      "timestamp": "2026-04-13T21:46:46.666715+00:00"
+    },
+    {
+      "findingHash": "6aeb9424f1fb505e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.id",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on `it.id`, where `it` is an instance of `IDownloadItemState`. \n\n1. `IDownloadItemState` is a sealed interface with a `val id: Long` property.\n2. All its implementations (`CompletedDownloadItemState`, `RangeBasedProcessingDownloadItemState`, `DurationBasedProcessingDownloadItemState`) are `@Immutable` data classes where `id` is a constructor `val`. \n3. In Kotlin/JVM, a `val` property in a constructor is compiled to a `final` field, which has safe publication guarantees and is immutable once the object is constructed.\n4. The `IDownloadItemState` objects are published through a `StateFlow`, ensuring they are fully constructed and safely visible to other threads.\n5. In the reported location (`AbstractDownloadActions.kt`), `it.id` is only being read to be passed as an argument to `downloadSystem.reset(it.id)` and `downloadSystem.userManualResume(it.id)`. \n6. Even if multiple coroutines are launched concurrently and some happen to access the same `IDownloadItemState` object, they are only performing concurrent reads of a `final Long` field, which is perfectly safe and does not constitute a data race. \n7. There are no writes to `it.id` in any of the provided traces or the relevant codebase. \n\nThus, this is a false positive.",
+      "reasoning": "The field `id` is a `val` in a constructor of a data class, making it a final (immutable) field. All accesses are reads of this immutable field, so no data race can occur.",
+      "tokensUsed": {
+        "input": 1758,
+        "output": 97
+      },
+      "elapsedSeconds": 3.9,
+      "timestamp": "2026-04-13T21:46:46.681355+00:00"
+    },
+    {
+      "findingHash": "65e2d84e5b3c7f4e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The potential data race is reported on the 'onTooManyErrors' property of the 'PartDownloader' class. The property is a 'lateinit var' that is assigned exactly once during the initialization of a 'PartDownloader' instance, before its 'start()' method is called. This initialization occurs in 'HttpDownloadJob.getOrCreatePartDownloader' (or similar in 'HLSDownloadJob'), where the instance is created and its 'onTooManyErrors' lambda is set. Since this assignment happens before the downloader is started and potentially accessed by other threads or coroutines, there is a clear happens-before relationship between the single write and all subsequent reads. The accesses flagged as a race are both reads (invoking the lambda) within a 'GlobalScope.launch' block. Multiple concurrent reads of a field are safe, especially when the field is not being modified. The plugin likely flags this because the field is not marked '@Volatile' and is accessed from different threads/coroutines, but the memory visibility is guaranteed by the thread-start and coroutine-launch barriers.",
+      "reasoning": "The `onTooManyErrors` property is written once during initialization before `start()` is called, and all subsequent reads occur after the coroutine/thread launch barriers, establishing a clear happens-before relationship between the write and all reads.",
+      "tokensUsed": {
+        "input": 1678,
+        "output": 102
+      },
+      "elapsedSeconds": 3.9,
+      "timestamp": "2026-04-13T21:46:46.691750+00:00"
+    },
+    {
+      "findingHash": "d30b6f17e7108600",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.id",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is a false positive. The property 'it.id' belongs to 'IDownloadItemState', which is a sealed interface marked with '@Immutable'. The property 'id' is a 'val Long', meaning it is immutable after the state object is constructed. Furthermore, the coroutines are launched using 'scope.launch', and 'scope' is defined in 'BaseComponent' with 'Dispatchers.Main'. Since all accesses occur on the main thread and the property itself is immutable, there is no possibility of a data race. Any concurrent access from multiple coroutines on the same single-threaded dispatcher is safe, and even across different threads, reading an immutable value is safe.",
+      "reasoning": "The primary reason is that all coroutines are launched on `Dispatchers.Main` via the scope defined in `BaseComponent`, confining all accesses to the main thread. While the value is also immutable, the thread confinement is the more specific root cause guaranteeing no race.",
+      "tokensUsed": {
+        "input": 1579,
+        "output": 113
+      },
+      "elapsedSeconds": 3.9,
+      "timestamp": "2026-04-13T21:46:46.740553+00:00"
+    },
+    {
+      "findingHash": "0a1b04b164d975b5",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.downloadAQueueItemIfPossible",
+      "variable": "downloadableItemFromQueue",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadableItemFromQueue` is a local `val` of type `Long?` declared on line 264 and read on line 266. It is stack-local to each invocation of `downloadAQueueItemIfPossible()` and immutable. The `it` captured in the `scope.launch` lambda on line 268-270 is a copy of the `Long` primitive value. Both reported accesses point to the exact same source location (266:16-266:41), indicating this is the same read of a local immutable variable. Local `val` variables cannot race \u2014 each function invocation has its own copy, and the captured `Long` value in the lambda is a value type copy. There is no shared mutable state involved in this finding.",
+      "reasoning": "The variable `downloadableItemFromQueue` is a local `val` (immutable) of a primitive type (`Long?`), stack-local to each function invocation. The captured value in the lambda is a copy of this immutable primitive. There is no shared mutable state involved.",
+      "tokensUsed": {
+        "input": 1613,
+        "output": 112
+      },
+      "elapsedSeconds": 3.9,
+      "timestamp": "2026-04-13T21:46:46.751185+00:00"
+    },
+    {
+      "findingHash": "882c33464e2be282",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/android/util/ABDMAppManager.onNewDownloadEvent",
+      "variable": "this@ABDMAppManager.notificationManager",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the 'notificationManager' property of the 'ABDMAppManager' class. However, 'notificationManager' is declared as a 'val' in the constructor of 'ABDMAppManager', making it an immutable property (a final field in JVM). Concurrent accesses to an immutable property from different threads are safe as they are just concurrent reads of the same reference. Furthermore, the 'NotificationManager' class itself is thread-safe; its 'showNotification' method uses 'MutableStateFlow.update' to manage its internal state, which is an atomic operation. Each call to 'sendNotification' also creates a new 'NotificationModel' instance, so there is no sharing of mutable 'NotificationModel' state between concurrent notification requests. Thus, no data race can occur.",
+      "reasoning": "The `notificationManager` is declared as a `val` (immutable/final field), so concurrent accesses are just reads of the same immutable reference. The thread-safety of the underlying NotificationManager is secondary; the root cause of the false positive is that the field itself is immutable.",
+      "tokensUsed": {
+        "input": 1635,
+        "output": 114
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.753222+00:00"
+    },
+    {
+      "findingHash": "8bd68986d6a80e16",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property 'onTooManyErrors' is a lateinit var that is assigned once during the initialization of the PartDownloader instance and is never modified again. All reads of this property occur inside coroutines launched after the assignment, providing a happens-before relationship. Concurrent reads of a property that is not being modified do not constitute a data race.",
+      "reasoning": "The property is assigned once during initialization before any coroutines are launched that read it, establishing a happens-before relationship between the write and all subsequent reads. The concurrent reads themselves are safe since no further modifications occur.",
+      "tokensUsed": {
+        "input": 1505,
+        "output": 94
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.755644+00:00"
+    },
+    {
+      "findingHash": "333bcec88553e500",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/desktop/AppComponent.onNewDownloadEvent",
+      "variable": "it.items",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race on 'it.items' is a false positive because all accesses are confined to the same single-threaded dispatcher (Dispatchers.Main). \n\n1. Both reported accesses occur within 'AppComponent.openDownloadDialog', which is called from 'AppComponent.onNewDownloadEvent'. \n2. 'onNewDownloadEvent' is executed as part of a flow collection launched on 'AppComponent.scope'. \n3. 'AppComponent.scope' is defined in 'BaseComponent' as using 'Dispatchers.Main'. In a desktop application (based on Swing/Compose), 'Dispatchers.Main' is single-threaded.\n4. 'openDownloadDialog' explicitly launches a new coroutine on the same 'scope' to perform its work. \n5. The access to 'it.items' happens within the 'navigate' lambda of 'downloadDialogControl' (a Decompose PagesNavigation). Both the call to 'navigate' and the execution of its lambda are thus confined to the main thread.\n6. Sequential execution on a single thread (the Main thread) precludes the possibility of a data race.\n7. Furthermore, 'it' is an instance of 'Pages', which is an immutable data class in the Decompose library. All properties are 'val' and the state is updated by creating new instances. Reads of immutable properties do not race with other reads. No writes were identified.",
+      "reasoning": "Both accesses are confined to Dispatchers.Main, which is single-threaded in a desktop (Swing/Compose) application. The coroutines collecting the flow and launching openDownloadDialog all use the same Main dispatcher scope, preventing concurrent access.",
+      "tokensUsed": {
+        "input": 1770,
+        "output": 105
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.785055+00:00"
+    },
+    {
+      "findingHash": "00285a192c1bc515",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The flagged variable 'downloadEvents' is an immutable ('val') property in the DownloadQueue class. In Kotlin, such properties are effectively final and their references cannot be changed after initialization. Therefore, concurrent reads of this property from different threads or coroutines are safe and do not constitute a data race. Any potential concurrency issues within the methods called on this object (e.g., DownloadManager.startJob) would be separate findings related to those specific classes' internal state.",
+      "reasoning": "The variable `downloadEvents` is a `val` (immutable) property, meaning its reference is set once during initialization and never changes. Concurrent reads of this immutable reference from different threads are safe and do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1530,
+        "output": 101
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.824134+00:00"
+    },
+    {
+      "findingHash": "b3f37b31a0b38b6e",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "scrollState",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'scrollState' is an immutable 'val' (immutable reference) created via 'rememberScrollState()'. Both reported accesses are reading this reference. One access occurs during the composition phase (line 210), and the other occurs within a coroutine launched on the Main dispatcher via 'rememberCoroutineScope' (line 199). In Jetpack Compose, these operations are confined to the Main thread. Even if they were not, reading an immutable reference is inherently thread-safe. Furthermore, the 'ScrollState' object itself provides internal synchronization for its properties and methods (like 'scrollTo').",
+      "reasoning": "Both accesses to the immutable `scrollState` reference occur on the Main thread: one during Compose's composition phase and the other in a coroutine launched via `rememberCoroutineScope` which dispatches on Dispatchers.Main. This thread confinement is the root cause preventing any race.",
+      "tokensUsed": {
+        "input": 1558,
+        "output": 116
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.825519+00:00"
+    },
+    {
+      "findingHash": "60daa676a80606e4",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.shake",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the 'downloadEvents' property of the 'DownloadQueue' class. While 'actualShake' (called by 'shake') can indeed be executed concurrently from multiple threads without synchronization (due to a non-thread-safe 'debounce' implementation and various entry points like 'start' being called from different threads), 'downloadEvents' is an immutable 'val' property initialized in the constructor. In Kotlin/JVM, a 'val' property is backed by a final field, which is thread-safe for concurrent reads after initialization. Therefore, no data race can occur on the property itself. While the class 'DownloadQueue' has significant concurrency issues (such as races on the mutable set 'activeItems'), the specific finding regarding 'downloadEvents' is a false positive because the variable is immutable.",
+      "reasoning": "The field `downloadEvents` is a `val` property (backed by a final field in JVM), which is immutable after construction. Concurrent reads of this immutable reference are inherently safe without synchronization.",
+      "tokensUsed": {
+        "input": 1632,
+        "output": 96
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.827751+00:00"
+    },
+    {
+      "findingHash": "1898866d04beb4c1",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the `onTooManyErrors` property of `PartDownloader`. This property is a `lateinit var` that is assigned exactly once during the initialization of each `PartDownloader` instance (specifically in `HttpDownloadJob.getOrCreatePartDownloader` or `HLSDownloadJob.getOrCreatePartDownloader`). This initialization is performed before the `start()` method of the downloader is called.\n\nThe two reported accesses correspond to different call sites of the `iCantRetryAnymore` function within the main coroutine loop of the `start()` method. While `iCantRetryAnymore` launches a new coroutine in `GlobalScope` that reads `onTooManyErrors`, multiple such coroutines only perform concurrent READS of the property. Since there are no concurrent writes to `onTooManyErrors` after its initial setup, no data race can occur.\n\nThe `start()` method itself is protected by a synchronization block and an `active` flag to ensure that only one main download coroutine runs for a given instance at any time.\n\nTherefore, the accesses are safe as they are either sequential within the same coroutine or concurrent reads of an effectively stable value.",
+      "reasoning": "The `onTooManyErrors` property is written once during initialization before `start()` is called, establishing a happens-before relationship. All subsequent accesses in coroutines launched by `start()` are only reads of this effectively stable value, with the write guaranteed to complete before any read occurs.",
+      "tokensUsed": {
+        "input": 1706,
+        "output": 114
+      },
+      "elapsedSeconds": 4.0,
+      "timestamp": "2026-04-13T21:46:46.843204+00:00"
+    },
+    {
+      "findingHash": "4dc453f485fca6b4",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "'navigator.navigationEvents' is an immutable 'val' property (compiled to a final field) initialized with a thread-safe 'MutableSharedFlow'. Both reported accesses are reads of this final field within coroutines launched on the Main dispatcher to call 'emit()'. Since the field is immutable and 'MutableSharedFlow' is thread-safe for concurrent emissions, no data race can occur. Furthermore, in the analyzed UI context, all these operations are confined to the Main thread.",
+      "reasoning": "The accesses are reads within coroutines launched on the Main dispatcher, confining both accesses to the main thread. While the field is also immutable and the underlying MutableSharedFlow is thread-safe, the root cause preventing a race is that both accesses occur on the same (Main) thread.",
+      "tokensUsed": {
+        "input": 1529,
+        "output": 115
+      },
+      "elapsedSeconds": 4.2,
+      "timestamp": "2026-04-13T21:46:46.966200+00:00"
+    },
+    {
+      "findingHash": "149921eaffda851c",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding reports a data race on a local variable 'state' within a lambda. \n1. 'state' is a local 'val' (immutable reference) initialized once with a 'MutableStateFlow' object.\n2. It is captured by a 'launch' coroutine and also passed to another function in the main body of the lambda. \n3. Both accesses are reads of the same immutable reference.\n4. The object it points to is a 'MutableStateFlow', which is thread-safe for all concurrent operations. \n5. Furthermore, the component's scope is tied to 'Dispatchers.Main', meaning all these operations likely run on the same thread anyway. \n6. The data being held in the flow (PerHostSettingsItem) is an immutable data class.\nTherefore, no data race is possible on the 'state' variable itself, nor on its contents.",
+      "reasoning": "The variable 'state' is a local `val` (immutable reference), and both accesses are reads of this immutable reference. While the object it points to (MutableStateFlow) is thread-safe and the dispatcher is Main, the root cause is that both accesses are simply reading an immutable local variable.",
+      "tokensUsed": {
+        "input": 1621,
+        "output": 119
+      },
+      "elapsedSeconds": 4.2,
+      "timestamp": "2026-04-13T21:46:46.995440+00:00"
+    },
+    {
+      "findingHash": "d3aefa05a86c4aae",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "downloadSystem.queueManager",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding reports a potential data race on `downloadSystem.queueManager`. However, `queueManager` is a `val` property in the `DownloadSystem` class, meaning its reference is immutable once the object is constructed. The `downloadSystem` variable itself is a constructor parameter in `AbstractDownloadActions` (and subsequently a parameter in `createMoveToQueueAction`), which is also immutable. \n\nIn the analyzed codebase, `AbstractDownloadActions` is used within `HomeComponent`, which provides a `CoroutineScope` confined to `Dispatchers.Main` (the UI thread). Thus, both reported accesses (which are actually the same code path) are executed on the same single-threaded dispatcher. Even if they were executed on a multi-threaded dispatcher, concurrent reads of an immutable `val` property do not constitute a data race. There are no writes to the `queueManager` property or the `downloadSystem` reference in the reported locations or anywhere else in the class.",
+      "reasoning": "The accesses occur within a CoroutineScope confined to Dispatchers.Main (the UI thread), so both accesses are on the same single thread. While the immutability of the `val` property also contributes, the thread confinement to Dispatchers.Main is the primary guarantee cited in the analysis.",
+      "tokensUsed": {
+        "input": 1645,
+        "output": 119
+      },
+      "elapsedSeconds": 4.2,
+      "timestamp": "2026-04-13T21:46:47.032236+00:00"
+    },
+    {
+      "findingHash": "cd8b3091ca94cc6c",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property `onTooManyErrors` is a `lateinit var` in `PartDownloader`. It is assigned exactly once during the initialization of the downloader (in `getOrCreatePartDownloader` within `HttpDownloadJob` and `HLSDownloadJob`), before the `start()` method is invoked. The finding reports two read accesses that occur inside `GlobalScope.launch` blocks triggered by `iCantRetryAnymore`. \n\nWhile these reads could theoretically run in parallel if the error-handling function is called multiple times, they are both reads. There is no concurrent write access to the same property on the same instance after its initialization. The initialization happens-before the call to `start()`, which in turn happens-before the launch of any coroutine that calls `iCantRetryAnymore` and subsequent `GlobalScope.launch` blocks. This happens-before chain ensures that the initial write is visible to all readers. \n\nAdditionally, the two call sites (line 104 and line 120) are part of a sequential loop in the same coroutine, further reducing the possibility of overlapping executions unless explicitly intended via multiple launches, but even then, they would only be concurrent reads.",
+      "reasoning": "The `onTooManyErrors` property is written once during initialization before `start()` is called, establishing a happens-before relationship (init \u2192 start \u2192 coroutine launch \u2192 reads). All subsequent accesses are reads, and the initial write is guaranteed visible to all readers through this happens-before chain.",
+      "tokensUsed": {
+        "input": 1696,
+        "output": 115
+      },
+      "elapsedSeconds": 4.3,
+      "timestamp": "2026-04-13T21:46:47.054471+00:00"
+    },
+    {
+      "findingHash": "862c75ef26fc4444",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/desktop/AppComponent.onNewDownloadEvent",
+      "variable": "lastIndex",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race on `lastIndex` (line 831) is a false positive because the entire code path is confined to the Main thread (the Swing Event Dispatch Thread for this desktop application). \n\nSpecifically:\n1. `AppComponent` inherits `scope` from `BaseComponent`, which is defined with `Dispatchers.Main`. \n2. In the desktop application, `Dispatchers.Main` is single-threaded (EDT).\n3. The `onNewDownloadEvent` function is triggered from a flow collection that is launched in this single-threaded `scope` (line 592).\n4. `onNewDownloadEvent` calls `openDownloadDialog`, which launches a new coroutine in the same single-threaded `scope` (line 820). \n5. All operations within these coroutines, including the call to `downloadDialogControl.navigate` and the access to `newItems.lastIndex` (line 831), are executed sequentially on the Main thread.\n6. Even if the coroutines were running concurrently, `newItems` is a local list created by `.toList()` within each individual invocation of the lambda passed to `navigate`, so no shared mutable state is involved at the reported location.",
+      "reasoning": "All accesses to `lastIndex` occur within coroutines launched on `Dispatchers.Main` (the single-threaded Swing EDT), and `newItems` is a local list created within each invocation, so all accesses are confined to the main thread.",
+      "tokensUsed": {
+        "input": 1711,
+        "output": 108
+      },
+      "elapsedSeconds": 4.3,
+      "timestamp": "2026-04-13T21:46:47.065819+00:00"
+    },
+    {
+      "findingHash": "376123c418b77655",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `onTooManyErrors` is a `lateinit var` that is assigned exactly once during the initialization of the `PartDownloader` (in `HttpDownloadJob` or `HLSDownloadJob`). This assignment occurs before `start()` is called. The `start()` function launches a coroutine, which creates a happens-before relationship between the assignment and any code running in the coroutine. All reads of `onTooManyErrors` occur within `iCantRetryAnymore`, which is called from the `start()` coroutine or its descendants. Since there are no other writes to `onTooManyErrors` and the initial write is properly synchronized with subsequent reads via coroutine launches, no data race can occur. The reported 'race' is between multiple concurrent reads, which is safe.",
+      "reasoning": "The `onTooManyErrors` lateinit var is assigned once before `start()` is called, and the coroutine launch in `start()` establishes a happens-before relationship between the write and all subsequent reads within the coroutine. All reads occur after this happens-before edge.",
+      "tokensUsed": {
+        "input": 1614,
+        "output": 114
+      },
+      "elapsedSeconds": 4.3,
+      "timestamp": "2026-04-13T21:46:47.075571+00:00"
+    },
+    {
+      "findingHash": "f1e8f6218fd2c256",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "state",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'state' is a local 'val' reference to a 'MutableStateFlow'. It is initialized once and never changed, making the reference itself immutable. Furthermore, all reported accesses occur within coroutines launched on 'Dispatchers.Main' (via the component's 'scope'), which means they are confined to the UI thread and cannot run in parallel. Even if they were on different threads, 'MutableStateFlow' is internally thread-safe.",
+      "reasoning": "All accesses to 'state' occur within coroutines launched on Dispatchers.Main, confining them to the UI thread. While the immutable reference and MutableStateFlow's thread-safety also contribute, the root cause preventing any race is the single-thread confinement to the main dispatcher.",
+      "tokensUsed": {
+        "input": 1521,
+        "output": 115
+      },
+      "elapsedSeconds": 4.3,
+      "timestamp": "2026-04-13T21:46:47.077340+00:00"
+    },
+    {
+      "findingHash": "485d1e37dc8cb07d",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "downloadSystem.categoryManager._categories",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on `downloadSystem.categoryManager._categories`, which is a `MutableStateFlow<List<Category>>`. `MutableStateFlow` is inherently thread-safe; its `value` property and `update` method are atomic and safe to use from multiple threads. \n\nFurthermore, the accesses in `AbstractDownloadActions.kt` are performed within coroutines launched on `this@AbstractDownloadActions.scope`, which is initialized with `Dispatchers.Main` (the AWT/Swing Event Dispatch Thread on Desktop or the UI Thread on Android). This means that both the read in the `onEach` block and the update triggered by the menu action are confined to the same thread and cannot run in parallel. \n\nThe background persistence coroutine in `CategoryManager` also accesses `_categories`, but it does so via the thread-safe `MutableStateFlow` API. The state itself is an immutable list of immutable `Category` objects, ensuring that no unsafe modifications can occur. \n\nThe plugin likely flagged this as a data race because it detected a read-modify-write pattern on a shared variable across different coroutines, but it failed to account for the thread-safety of the container and the thread-confinement of the coroutine dispatcher.",
+      "reasoning": "The variable `_categories` is a `MutableStateFlow`, which is inherently thread-safe. Its `value` property and `update` method provide atomic, thread-safe access. While thread confinement via `Dispatchers.Main` also applies to some accesses, the root cause preventing the race is the thread-safety guarantee of `MutableStateFlow` itself, since the background persistence coroutine accesses it from a different thread.",
+      "tokensUsed": {
+        "input": 1704,
+        "output": 146
+      },
+      "elapsedSeconds": 4.3,
+      "timestamp": "2026-04-13T21:46:47.109160+00:00"
+    },
+    {
+      "findingHash": "671606f316c65739",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property `onTooManyErrors` is a `lateinit var` that is assigned exactly once during the initialization of each `PartDownloader` instance (specifically within the `getOrCreatePartDownloader` methods in `HttpDownloadJob.kt` and `HLSDownloadJob.kt`). This assignment is performed within a `synchronized` block and happens-before the `start()` method is called, which in turn starts the coroutine that eventually calls `iCantRetryAnymore`. All accesses reported in the finding are reads of this property to invoke the assigned lambda. Since the property is effectively immutable after its initial assignment and the assignment happens-before all reads, the concurrent reads from multiple coroutines (launched via `GlobalScope.launch` in `iCantRetryAnymore`) do not constitute a data race. There are no concurrent writes to this property.",
+      "reasoning": "The property `onTooManyErrors` is assigned within a `synchronized` block before `start()` is called, establishing a happens-before relationship between the write and all subsequent reads in coroutines launched after `start()`.",
+      "tokensUsed": {
+        "input": 1621,
+        "output": 100
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.293955+00:00"
+    },
+    {
+      "findingHash": "682e57ef1f0f7292",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'navigator.navigationEvents' is a final field (val) of type 'MutableSharedFlow'. Reading a final field from multiple threads is safe. Additionally, 'MutableSharedFlow' is documented as being thread-safe for concurrent operations such as 'emit' and 'collect'. The two accesses in question are calls to 'navigateBack()' and 'stopLoading()', both of which launch a coroutine to emit an event into this flow. Since the field reference is immutable and the flow itself is thread-safe, no data race occurs.",
+      "reasoning": "The variable is a val (immutable reference) to a MutableSharedFlow, which is a thread-safe flow implementation. The root cause is that MutableSharedFlow guarantees thread-safe concurrent emit/collect operations, making the concurrent accesses safe by framework design.",
+      "tokensUsed": {
+        "input": 1548,
+        "output": 108
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.299615+00:00"
+    },
+    {
+      "findingHash": "21daa982a624fa9a",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/android/pages/home/HomePage",
+      "variable": "lazyListState",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "Both accesses to `lazyListState` are confined to the Main thread. Access 1 occurs during the composition phase, which runs on the Main thread. Access 2 occurs within a coroutine launched using `rememberCoroutineScope` (which defaults to `Dispatchers.Main`) and triggered by `HandleEffects` (which uses `LaunchedEffect`, also defaulting to `Dispatchers.Main`). Since both accesses are restricted to the same single-threaded dispatcher, they cannot run concurrently on different threads, making a data race impossible.",
+      "reasoning": "Both accesses to `lazyListState` occur on the Main thread \u2014 one during Compose's composition phase and the other in a coroutine using `Dispatchers.Main` \u2014 so they are confined to the same single thread and cannot race.",
+      "tokensUsed": {
+        "input": 1557,
+        "output": 103
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.303180+00:00"
+    },
+    {
+      "findingHash": "db4f7f59b74ddb11",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.setMaxConcurrent",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is a `private val` constructor parameter. In Kotlin, this translates to a final field. Reading a final field from multiple threads is safe. While the function `setMaxConcurrent` contains a genuine data race on the `maxConcurrent` variable (which is a `var` and updated without synchronization) and the `debounce` mechanism used is also not thread-safe, the reported variable `downloadEvents` itself is immutable and thus not subject to a data race.",
+      "reasoning": "The variable `downloadEvents` is a `private val` constructor parameter, making it a final/immutable field. Reading a final field from multiple threads is safe due to the JVM's guarantees about final field initialization.",
+      "tokensUsed": {
+        "input": 1555,
+        "output": 97
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.306515+00:00"
+    },
+    {
+      "findingHash": "7d8d506d4796c655",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "it.id",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on 'it.id', where 'it' is an instance of 'IDownloadItemState'. \n1. The 'id' property is declared as a 'val' in the 'IDownloadItemState' interface and all its implementations (e.g., 'CompletedDownloadItemState', 'RangeBasedProcessingDownloadItemState'). \n2. The implementations are data classes where 'id' is a constructor-defined 'val', translating to a final field on the JVM. \n3. Both accesses in the reported finding are reads of this 'id' property. \n4. The accesses occur within coroutines launched on the component's scope, which uses 'Dispatchers.Main'. In this project, 'Dispatchers.Main' is single-threaded, so even if the coroutines were interleaved, they would not run in parallel on different threads. \n5. Even if they were running on a multi-threaded dispatcher, concurrent reads of an immutable property (final field) are perfectly safe. \n6. The lambda parameter 'it' is captured by each coroutine; it is a stable reference to an immutable (or effectively immutable regarding 'id') object. \nTherefore, no data race can occur.",
+      "reasoning": "Both accesses occur within coroutines launched on Dispatchers.Main, which is single-threaded, so the accesses are confined to the same thread. While the value is also immutable, the thread confinement via Dispatchers.Main is the more specific root cause preventing any race.",
+      "tokensUsed": {
+        "input": 1717,
+        "output": 113
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.308915+00:00"
+    },
+    {
+      "findingHash": "a3aeb53fe1ed0d0c",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/shared/pages/adddownload/multiple/BaseAddMultiDownloadComponent.addItems",
+      "variable": "newItemsToAdd",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding reports a data race on a local variable 'newItemsToAdd' in the 'addItems' function. This variable is a local 'val' that is eagerly initialized using list filtering and mapping. Once initialized, the list is never modified. The two reported accesses are both read operations: one in the main function body and one within a coroutine launched on 'Dispatchers.Main'. Concurrent reads on a list are safe. Furthermore, because both operations are scheduled on the Main thread, they are unlikely to run truly in parallel on different threads. Therefore, no data race exists.",
+      "reasoning": "The variable 'newItemsToAdd' is a local `val` that is eagerly initialized and never modified. Both reported accesses are reads of this immutable local value, so concurrent reads are inherently safe.",
+      "tokensUsed": {
+        "input": 1575,
+        "output": 97
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.310513+00:00"
+    },
+    {
+      "findingHash": "83603c330aafa6e8",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/QueueManager.addToQueue",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the `downloadEvents` property of the `DownloadQueue` class. However, `downloadEvents` is a `val` property initialized in the constructor and never reassigned. In Kotlin, such properties are compiled to final fields, which have safe publication guarantees (especially on the JVM). \n\nThe analysis identifies two concurrent accesses to this property, both originating from the same code path: `QueueManager.addToQueue` -> `DownloadQueue.addToQueue` -> `shake` -> `actualShake` -> `extend` -> `downloadAQueueItemIfPossible` -> `scope.launch`. \n\nWhile it is true that `DownloadQueue` is not thread-safe and the `debounce` utility it uses is also not thread-safe (allowing concurrent execution of `actualShake` if `addToQueue` is called from different threads), the property `downloadEvents` itself is constant. Accessing a constant property from multiple threads is safe.\n\nThe data race is likely flagged because the static analysis identifies that the surrounding block can be executed concurrently without proper synchronization, but for this specific variable (`downloadEvents`), there is no race as there are no writes after initialization. Other mutable state in the same block (like `activeItems` set) might be racing, but that is not the variable reported here.",
+      "reasoning": "The `downloadEvents` property is a `val` initialized in the constructor and never reassigned, making it an immutable field. Both accesses are reads of this immutable reference, so no data race can occur regardless of concurrent access.",
+      "tokensUsed": {
+        "input": 1738,
+        "output": 100
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.311888+00:00"
+    },
+    {
+      "findingHash": "9747485bfc136947",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.start",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported variable `downloadEvents` is a `val` property (an immutable reference) in the `DownloadQueue` class. All accesses in the traces are concurrent reads of this reference (to call methods on it). According to the JVM memory model, concurrent reads of a `final` field (which is what a `val` property becomes in Java) are safe and do not constitute a data race. \n\nWhile the `DownloadQueue` class itself is clearly not thread-safe (as it performs concurrent modifications and reads on non-thread-safe `MutableSet` objects like `activeItems`, `canceledItems`, and `trimmedItems` without any synchronization), the specific finding on the `downloadEvents` variable is a false positive because the reference itself is immutable.",
+      "reasoning": "The `downloadEvents` field is a `val` property (compiled to a `final` field on JVM), so all concurrent accesses are reads of an immutable reference, which is safe under the JVM memory model.",
+      "tokensUsed": {
+        "input": 1607,
+        "output": 98
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.313200+00:00"
+    },
+    {
+      "findingHash": "47f2743e199dfedf",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race is on the 'navigator.navigationEvents' property. In 'WebViewNavigator', 'navigationEvents' is a 'private val' of type 'MutableSharedFlow'. It is initialized during construction and never reassigned. Accessing a 'val' field (final field in JVM) from multiple threads is thread-safe. Furthermore, the 'navigationEvents.emit' call is made on a 'MutableSharedFlow', which is thread-safe. The accesses are triggered by Compose UI events (onNewPageRequested), which typically occur on the main thread, but even if they occurred on multiple threads, the reads of the final field and the subsequent thread-safe method calls would not constitute a data race.",
+      "reasoning": "The variable `navigationEvents` is a `val` (immutable reference) to a `MutableSharedFlow`, which is a thread-safe concurrent data structure. The root cause of safety is that `MutableSharedFlow` is inherently thread-safe by framework guarantee, making concurrent `emit` calls safe.",
+      "tokensUsed": {
+        "input": 1583,
+        "output": 117
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.314517+00:00"
+    },
+    {
+      "findingHash": "b958036c57de6df3",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/desktop/pages/home/HomePage",
+      "variable": "lazyListState",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The reported data race concerns the `lazyListState` variable, which is a `LazyListState` instance created using `rememberLazyListState()` within the `HomePage` Composable. \n\n1. **Access 1 (L364)**: The variable is read during the composition of `HomePage` to be passed as a parameter to the `DownloadList` Composable. Composition in Compose for Desktop (and Android) typically occurs on the Main (UI) thread.\n2. **Access 2 (L149)**: The variable is accessed within a coroutine launched via `coroutineScope.launch`. This `coroutineScope` is created using `rememberCoroutineScope()`, which by default uses the `Main` dispatcher (the UI thread).\n3. **Context of Access 2**: The `launch` call is inside an effect handler passed to `HandleEffects`. `HandleEffects` uses `LaunchedEffect` to collect effects from a `Flow`. `LaunchedEffect` also runs on the `Main` dispatcher. \n\nSince both the composition (Access 1) and the side-effect coroutine (Access 2) are confined to the single-threaded `Main` dispatcher, they cannot execute concurrently on different threads. Therefore, no machine-level data race can occur. Furthermore, `LazyListState` is designed to be used within the Compose snapshot system, which provides its own consistency guarantees, although in this case, thread confinement to the Main thread is the primary safeguard.",
+      "reasoning": "Both accesses to `lazyListState` are confined to the Main (UI) thread: Access 1 occurs during Compose composition (Main thread), and Access 2 occurs in a coroutine launched via `rememberCoroutineScope()` which defaults to the Main dispatcher.",
+      "tokensUsed": {
+        "input": 1774,
+        "output": 112
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.316831+00:00"
+    },
+    {
+      "findingHash": "e45a21113c1505ba",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.actualShake",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The field `downloadEvents` is declared as `val` in the constructor parameters of `DownloadQueue`, making it an immutable/final field. It is assigned once during construction and never modified afterward. Both reported accesses are reads of this `val` field (specifically `downloadEvents.startJob(...)` inside `scope.launch` blocks launched from `downloadAQueueItemIfPossible()`). Two concurrent reads of an immutable `val` field cannot constitute a data race \u2014 the JVM memory model guarantees safe publication of final fields after constructor completion. Additionally, both trace paths in the finding lead to the exact same source location (line 153 \u2192 425), suggesting the tool is flagging two launches from the same `extend()` \u2192 `downloadAQueueItemIfPossible()` call site that read the same immutable field.",
+      "reasoning": "The field `downloadEvents` is declared as `val` (immutable/final), assigned once during construction, and both accesses are reads of this immutable field. Two concurrent reads of a final field cannot constitute a data race.",
+      "tokensUsed": {
+        "input": 1624,
+        "output": 99
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.318914+00:00"
+    },
+    {
+      "findingHash": "89a1dce14c1d976b",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.extend",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The data race finding reports concurrent access to `this@ManualDownloadQueue.downloadEvents` in the `extend` method of `ManualDownloadQueue`. The property `downloadEvents` is declared as a `private val` in the primary constructor and is never reassigned. It is accessed (read) within `scope.launch` blocks. While the code path starting from `shakeDebounce` can be executed concurrently on multiple threads due to a lack of synchronization in the `debounce` helper's `lastRun` variable, concurrent reads of a stable `val` property are safe in Kotlin/JVM and Kotlin/Common. There is no memory-level data race on the `downloadEvents` field itself. Any potential logical race (e.g., starting the same job twice) is not a data race on this variable.",
+      "reasoning": "The `downloadEvents` property is declared as a `private val` in the primary constructor and is never reassigned. Concurrent reads of this immutable field reference are safe and do not constitute a data race.",
+      "tokensUsed": {
+        "input": 1622,
+        "output": 94
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.320529+00:00"
+    },
+    {
+      "findingHash": "ad288ec2c0780aa5",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property 'navigationEvents' is an immutable 'val' field (compiled to a final field) initialized during object construction. Parallel reads of a final field are safe under the Java Memory Model. Furthermore, the object it holds is a 'MutableSharedFlow', which is explicitly designed for thread-safe concurrent access. The reported 'race' is simply multiple coroutines reading the same immutable reference to a thread-safe flow. additionally, these accesses typically occur on the Main thread in an Android UI context.",
+      "reasoning": "The field `navigationEvents` is an immutable `val` (final field), so parallel reads of this reference are safe under the Java Memory Model. While the underlying MutableSharedFlow is also thread-safe, the root cause of the false positive is that the reported race involves reading an immutable reference.",
+      "tokensUsed": {
+        "input": 1532,
+        "output": 115
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.321898+00:00"
+    },
+    {
+      "findingHash": "1fa99828b488fc88",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/util/coroutines/launchWithDeferred",
+      "variable": "deferred",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `deferred` is an immutable local `val` pointing to a thread-safe `CompletableDeferred` object. All concurrent accesses (completing it from a launched coroutine and registering a completion handler in the main body) are synchronized internally by the `kotlinx.coroutines` library. No unsynchronized mutable state is shared.",
+      "reasoning": "The variable `deferred` is a `CompletableDeferred`, which is a thread-safe concurrency primitive from kotlinx.coroutines. All concurrent accesses (completing and registering completion handlers) are internally synchronized by the library's implementation.",
+      "tokensUsed": {
+        "input": 1510,
+        "output": 103
+      },
+      "elapsedSeconds": 4.5,
+      "timestamp": "2026-04-13T21:46:47.323115+00:00"
+    },
+    {
+      "findingHash": "c0d60b95114a37a2",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.downloadAQueueItemIfPossible",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'downloadEvents' is a 'private val' property of the 'ManualDownloadQueue' class, initialized via the constructor. The finding reports two identical accesses to this variable at the same code location (line 269), which is inside a coroutine launched via 'scope.launch'. \n\nWhile the 'ManualDownloadQueue' class lacks proper synchronization in some methods (like 'shake' and 'actualShake'), and the 'debounce' utility used is not thread-safe, leading to the possibility of multiple coroutines being launched concurrently and executing this code in parallel, the access to 'downloadEvents' itself is merely a read of a final field. In Kotlin/JVM, concurrent reads of a 'val' property (immutable reference) are thread-safe and do not constitute a data race. \n\nAlthough there might be logical race conditions or other concurrency bugs in how 'DownloadManager.startJob' is called, the property access to 'downloadEvents' reported here is a false positive.",
+      "reasoning": "The variable `downloadEvents` is a `private val` property (immutable reference) initialized via the constructor. Concurrent reads of a `val` field are inherently safe on the JVM, so the reported race on reading this field is a false positive.",
+      "tokensUsed": {
+        "input": 1682,
+        "output": 105
+      },
+      "elapsedSeconds": 4.6,
+      "timestamp": "2026-04-13T21:46:47.397032+00:00"
+    },
+    {
+      "findingHash": "be40613ef814ed9a",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "special/anonymous",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `downloadEvents` is declared as `val` in the constructor parameter of `DownloadQueue` (line 21: `val downloadEvents: DownloadManagerMinimalControl`). This means it is an immutable reference that is assigned exactly once during object construction and never modified afterward. Both accesses flagged by the tool are reads of this immutable reference from coroutines launched on `scope`. Reading a `val` property from multiple threads/coroutines is always thread-safe \u2014 the JVM guarantees safe publication of final fields. There is no write to the `downloadEvents` reference anywhere, so there is no data race on this variable.",
+      "reasoning": "The variable `downloadEvents` is a `val` (immutable reference) assigned once during construction. Both accesses are reads of this immutable field, and the JVM guarantees safe publication of final fields.",
+      "tokensUsed": {
+        "input": 1565,
+        "output": 95
+      },
+      "elapsedSeconds": 4.8,
+      "timestamp": "2026-04-13T21:46:47.605307+00:00"
+    },
+    {
+      "findingHash": "0d9e40c3c6d262b9",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@PartDownloader.onTooManyErrors",
+      "category": "happens_before",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `onTooManyErrors` is a `lateinit var` that is assigned exactly once in `HttpDownloadJob.getOrCreatePartDownloader` (or its HLS equivalent) immediately after the `PartDownloader` instance is created and before its `start()` method is called. Although `iCantRetryAnymore` launches concurrent coroutines via `GlobalScope.launch` that read this variable, there are no concurrent writes. Multiple concurrent reads of a variable that is effectively immutable after its initial publication (which is protected by happens-before relationships via coroutine starts and synchronization on the part list) do not constitute a data race.",
+      "reasoning": "The variable `onTooManyErrors` is assigned once before `start()` is called, and the coroutine start establishes a happens-before edge between the write and all subsequent reads within the started coroutines. After that point, the variable is only read, never written.",
+      "tokensUsed": {
+        "input": 1572,
+        "output": 111
+      },
+      "elapsedSeconds": 4.8,
+      "timestamp": "2026-04-13T21:46:47.630155+00:00"
+    },
+    {
+      "findingHash": "96a144a2cfa81d18",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "this@ABDMAppManager.notificationManager",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The property 'notificationManager' is an immutable 'val' in the ABDMAppManager class, which is translated to a final field in the JVM/ART. Both reported 'accesses' are concurrent reads to call the 'showNotification' method. Concurrently reading a final field is thread-safe. Furthermore, the 'NotificationManager.showNotification' method itself is thread-safe as it uses 'MutableStateFlow.update' for internal state management, which is implemented using an atomic compare-and-set loop. Therefore, no data race can occur.",
+      "reasoning": "The property 'notificationManager' is an immutable 'val' (final field), and both reported accesses are concurrent reads of this immutable field. The thread-safety of the method called on it is secondary; the root cause of the false positive is that reading a final/immutable field concurrently is inherently safe.",
+      "tokensUsed": {
+        "input": 1558,
+        "output": 122
+      },
+      "elapsedSeconds": 4.9,
+      "timestamp": "2026-04-13T21:46:47.660428+00:00"
+    },
+    {
+      "findingHash": "f2be0ef7590f29d1",
+      "verdictModel": "anthropic/claude-opus-4-6",
+      "fqName": "ir/amirab/downloader/queue/ManualDownloadQueue.shake",
+      "variable": "this@ManualDownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The field `downloadEvents` is declared as `private val` in the constructor of `ManualDownloadQueue` (line 21). This means it is an immutable reference that is set once at construction time and can never be reassigned. Both accesses identified by the analyzer are reads of this immutable `val` field (at line 269: `downloadEvents.startJob(...)`) from coroutines launched on `scope`. Two concurrent reads of an immutable `val` field cannot constitute a data race \u2014 there is no write to race against. The reference is safely published through the constructor and is effectively final.",
+      "reasoning": "The field `downloadEvents` is declared as `private val`, making it an immutable reference set once at construction. Both accesses are reads of this immutable field, so there is no write to race against.",
+      "tokensUsed": {
+        "input": 1571,
+        "output": 95
+      },
+      "elapsedSeconds": 4.9,
+      "timestamp": "2026-04-13T21:46:47.682389+00:00"
+    },
+    {
+      "findingHash": "1c925be7f3243c02",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "scrollState",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable `scrollState` is a local `val` initialized within a `@Composable` lambda using `rememberScrollState()`. The first access (line 256) occurs during composition, while the second access (line 199) occurs within a coroutine launched via `rememberCoroutineScope()`. \n\nBoth accesses are reads of the same immutable reference. In Compose, both the composition and the scope returned by `rememberCoroutineScope()` typically run on the main UI thread. Even if they were on different threads, reading an initialized `val` is thread-safe. Furthermore, `ScrollState` is a thread-safe state object in Compose, and its `scrollTo` method uses internal synchronization (MutatorMutex) to ensure mutual exclusion for scroll operations. \n\nThe report likely stems from the plugin's inability to recognize that the captured variable is immutable and that the execution contexts (composition and coroutine) are either synchronized or confined to the same thread.",
+      "reasoning": "Both accesses occur on the main UI thread: Compose composition and coroutines launched via `rememberCoroutineScope()` are both confined to the main thread. The root cause is thread confinement to Dispatchers.Main, even though the variable is also an immutable val.",
+      "tokensUsed": {
+        "input": 1635,
+        "output": 112
+      },
+      "elapsedSeconds": 5.2,
+      "timestamp": "2026-04-13T21:46:48.036141+00:00"
+    },
+    {
+      "findingHash": "8184c3dddb401631",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "special/anonymous",
+      "variable": "navigator.navigationEvents",
+      "category": "framework_guarantee",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'navigationEvents' is a 'private val' property (immutable reference) initialized with a 'MutableSharedFlow'. In Kotlin, this translates to a final field. Concurrent reads of a final field are thread-safe. Furthermore, 'MutableSharedFlow' is designed for concurrent use, and its 'emit' method is thread-safe. The reported accesses occur within 'coroutineScope.launch' blocks in methods like 'navigateForward()' and 'reload()', which are triggered by UI events. Since the property reference never changes and the underlying flow is thread-safe, no data race can occur.",
+      "reasoning": "The root cause is that `navigationEvents` is a `MutableSharedFlow`, which is a thread-safe concurrent data structure provided by the Kotlin coroutines framework. While the field is also immutable (`val`), the key reason the concurrent accesses (emits) are safe is the thread-safety guarantee of `MutableSharedFlow` itself.",
+      "tokensUsed": {
+        "input": 1564,
+        "output": 127
+      },
+      "elapsedSeconds": 5.2,
+      "timestamp": "2026-04-13T21:46:48.046600+00:00"
+    },
+    {
+      "findingHash": "7da4252a27c5d120",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "com/abdownloadmanager/desktop/AppComponent.onNewDownloadEvent",
+      "variable": "this@AppComponent.openedDownloadDialogs.value",
+      "category": "thread_confined",
+      "suggestedCategory": null,
+      "verdictReasoning": "The variable 'openedDownloadDialogs' is a StateFlow, which is a thread-safe primitive. Accessing its 'value' is synchronized internally. Furthermore, all accesses occur within coroutines launched on 'Dispatchers.Main', which is a single-threaded dispatcher in this Desktop application context (AWT/Swing EDT). Concurrent access is impossible, and even if it were, StateFlow's thread-safety would prevent a data race. Both reported accesses are reads from a thread-safe getter.",
+      "reasoning": "All accesses occur within coroutines launched on Dispatchers.Main, which is a single-threaded dispatcher (AWT/Swing EDT) in this Desktop application context, confining all accesses to a single thread.",
+      "tokensUsed": {
+        "input": 1557,
+        "output": 98
+      },
+      "elapsedSeconds": 6.3,
+      "timestamp": "2026-04-13T21:46:49.089566+00:00"
+    },
+    {
+      "findingHash": "a4031e80093c94d0",
+      "verdictModel": "gemini/gemini-3-flash-preview",
+      "fqName": "ir/amirab/downloader/queue/DownloadQueue.extend",
+      "variable": "this@DownloadQueue.downloadEvents",
+      "category": "immutable_value",
+      "suggestedCategory": null,
+      "verdictReasoning": "The finding identifies a potential data race on the property `downloadEvents` within the `extend` method of the `DownloadQueue` class. Upon inspection, `downloadEvents` is a `val` property initialized in the constructor, which translates to a final field in the JVM. \n\nWhile the `DownloadQueue` class has several concurrency issues\u2014specifically, it lacks synchronization on its mutable state (such as the `activeItems` set) and its methods like `actualShake` and `extend` can be called concurrently from different threads (e.g., from the internal listener coroutine and from external calls like `start()` or `addToQueue()`)\u2014the accesses to `downloadEvents` itself are only reads of an immutable reference.\n\nSince concurrent reads of a final field are safe and do not constitute a data race, the finding on this specific variable is a false positive, even though the surrounding code is indeed prone to race conditions and inconsistent behavior due to the lack of overall synchronization.",
+      "reasoning": "The `downloadEvents` property is a `val` (final field on JVM) initialized in the constructor. All accesses are reads of this immutable reference, and concurrent reads of a final field are safe.",
+      "tokensUsed": {
+        "input": 1659,
+        "output": 95
+      },
+      "elapsedSeconds": 7.3,
+      "timestamp": "2026-04-13T21:46:50.070145+00:00"
+    }
+  ],
+  "summary": {
+    "total": 93,
+    "byCategoryCount": {
+      "immutable_value": 46,
+      "thread_confined": 27,
+      "framework_guarantee": 11,
+      "happens_before": 9
+    },
+    "otherSuggestions": []
+  }
+}
