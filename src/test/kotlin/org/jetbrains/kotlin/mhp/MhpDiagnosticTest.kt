@@ -312,6 +312,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     }
 
     @Test
+    fun testLoopedHelperLaunchRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/loopedHelperLaunchRace.kt")
+    }
+
+    @Test
     fun testForwardedLambdaCaptureAndArgument() {
         runTest("src/test/resources/testData/mhpDiagnostic/forwardedLambdaCaptureAndArgument.kt")
     }
@@ -369,6 +374,11 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     @Test
     fun testExtensionPropertyGetterRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/extensionPropertyGetterRace.kt")
+    }
+
+    @Test
+    fun testCalleeLoopRaceNotRepeatedAtCallSite() {
+        runTest("src/test/resources/testData/mhpDiagnostic/calleeLoopRaceNotRepeatedAtCallSite.kt")
     }
 
     @Test
