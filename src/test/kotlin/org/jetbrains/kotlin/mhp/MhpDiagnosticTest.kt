@@ -370,4 +370,9 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testExtensionPropertyGetterRace() {
         runTest("src/test/resources/testData/mhpDiagnostic/extensionPropertyGetterRace.kt")
     }
+
+    @Test
+    fun testDuplicateFinding() {
+        runTest("src/test/resources/testData/mhpDiagnostic/duplicateFinding.kt")
+    }
 }
