@@ -38,15 +38,15 @@ data class MhpFinding(
 data class VariableInfo(
     val accessPath: String,
     val fqNames: List<String>,
+    val type: String = "<unknown>",
 )
 
 data class AccessInfo(
-    val message: String,
+    val accessType: AccessType,
     val location: LocationInfo,
     val trace: List<TraceEntry>,
     val scope: String,
     val context: String,
-    val type: AccessType,
 )
 
 data class LocationInfo(
@@ -58,7 +58,7 @@ data class LocationInfo(
 )
 
 data class TraceEntry(
-    val message: String,
+    val action: String,
     val location: LocationInfo? = null,
 )
 

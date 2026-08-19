@@ -202,6 +202,7 @@ object MhpAnalysisHelper {
             }
         }
 
+    context(context: CheckerContext)
     private fun buildFinding(
         left: TrackedAccess<*>,
         right: TrackedAccess<*>,
@@ -213,6 +214,8 @@ object MhpAnalysisHelper {
                 VariableInfo(
                     accessPath = left.symbol.render(),
                     fqNames = left.symbol.fqNames(),
+                    type = left.symbol.classId(context.session)
+                        ?.asSingleFqName()?.asString() ?: "<unknown>",
                 ),
             first = buildAccessInfo(left),
             second = buildAccessInfo(right),
@@ -220,8 +223,7 @@ object MhpAnalysisHelper {
 
     private fun buildAccessInfo(access: TrackedAccess<*>): AccessInfo =
         AccessInfo(
-            type = access.type,
-            message = "${access.type.name} access in ${access.context.render()}",
+            accessType = access.type,
             location = access.reportingLocation().extractLocation(),
             trace = access.trace.renderTrace(),
             scope = access.scope.render(),
@@ -231,10 +233,10 @@ object MhpAnalysisHelper {
     private fun AccessTrace.renderTrace(): List<TraceEntry> =
         path.map { step ->
             TraceEntry(
-                message = step.message(),
+                action = step.message(),
                 location = (step.binding?.location ?: step.execution.location)?.extractLocation(),
             )
-        } + TraceEntry(message = "access:shared", location = location?.extractLocation())
+        } + TraceEntry(action = "access:shared", location = location?.extractLocation())
 
     private fun TraceStep.message(): String =
         when (val execution = execution) {

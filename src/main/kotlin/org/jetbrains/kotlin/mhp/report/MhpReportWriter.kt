@@ -62,10 +62,11 @@ private fun JsonBuilder.write(finding: MhpFinding) {
 private fun JsonBuilder.write(variable: VariableInfo) {
     "accessPath" string variable.accessPath
     "fqNames" stringArray variable.fqNames
+    "type" string variable.type
 }
 
 private fun JsonBuilder.write(info: AccessInfo) {
-    "message" string info.message
+    "accessType" string info.accessType.name
     "location" obj { write(info.location) }
     "trace" array {
         for (entry in info.trace) {
@@ -74,7 +75,6 @@ private fun JsonBuilder.write(info: AccessInfo) {
     }
     "scope" string info.scope
     "context" string info.context
-    "type" string info.type.name
 }
 
 private fun JsonBuilder.write(location: LocationInfo) {
@@ -86,7 +86,7 @@ private fun JsonBuilder.write(location: LocationInfo) {
 }
 
 private fun JsonBuilder.write(entry: TraceEntry) {
-    "message" string entry.message
+    "action" string entry.action
     entry.location?.let { "location" obj { write(it) } }
 }
 

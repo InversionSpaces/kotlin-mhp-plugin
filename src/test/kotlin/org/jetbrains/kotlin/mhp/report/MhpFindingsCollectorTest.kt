@@ -196,7 +196,7 @@ class MhpFindingsCollectorTest {
                 ),
             first =
                 AccessInfo(
-                    message = "<current context>",
+                    accessType = AccessType.UNKNOWN,
                     location =
                         LocationInfo(
                             file = "Test.kt",
@@ -205,14 +205,13 @@ class MhpFindingsCollectorTest {
                             endLine = 10,
                             endColumn = 12,
                         ),
-                    trace = listOf(TraceEntry(message = "access:shared")),
+                    trace = listOf(TraceEntry(action = "access:shared")),
                     scope = "defined (Test.kt:5:1)",
                     context = "<current context>",
-                    type = AccessType.UNKNOWN,
                 ),
             second =
                 AccessInfo(
-                    message = "<current context>",
+                    accessType = AccessType.UNKNOWN,
                     location =
                         LocationInfo(
                             file = "Test.kt",
@@ -221,10 +220,9 @@ class MhpFindingsCollectorTest {
                             endLine = 14,
                             endColumn = 12,
                         ),
-                    trace = listOf(TraceEntry(message = "access:shared")),
+                    trace = listOf(TraceEntry(action = "access:shared")),
                     scope = "defined (Test.kt:5:1)",
                     context = "<current context>",
-                    type = AccessType.UNKNOWN,
                 ),
         )
 }
