@@ -1,0 +1,4 @@
+(seq
+  (read box)
+  (call /consume (arguments (values (value box.computed))))
+)

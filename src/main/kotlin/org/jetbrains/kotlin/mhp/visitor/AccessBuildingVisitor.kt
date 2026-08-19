@@ -52,6 +52,7 @@ import org.jetbrains.kotlin.fir.expressions.impl.FirElseIfTrueCondition
 import org.jetbrains.kotlin.fir.expressions.impl.FirUnitExpression
 import org.jetbrains.kotlin.fir.expressions.resolvedArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
+import org.jetbrains.kotlin.fir.expressions.unwrapExpression
 import org.jetbrains.kotlin.fir.references.toResolvedFunctionSymbol
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
@@ -59,8 +60,10 @@ import org.jetbrains.kotlin.fir.resolve.providers.getContainingFile
 import org.jetbrains.kotlin.fir.resolve.toClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirAnonymousFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertyAccessorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
@@ -259,6 +262,11 @@ class AccessBuildingVisitor(
         variableAssignment: FirVariableAssignment,
         data: AccessType?,
     ): VisitResult {
+        val extensionProperty = variableAssignment.lValue.extensionPropertyAccessOrNull()
+        if (extensionProperty != null) {
+            return visitExtensionPropertyAssignment(variableAssignment, extensionProperty)
+        }
+
         val lValueResult = variableAssignment.lValue.toExpressionResult()
         val rValueResult = variableAssignment.rValue.toVisitResult(AccessType.READ)
         val writeTree = lValueResult.value.makeAccess(
@@ -380,7 +388,11 @@ class AccessBuildingVisitor(
 
         return when (symbol) {
             is FirPropertySymbol -> {
-                val receiver = dispatchReceiver ?: return VisitResult.reference(PropertyReference(null, symbol))
+                if (symbol.receiverParameterSymbol != null) {
+                    return toExtensionPropertyGetterResult(symbol)
+                }
+
+                val receiver = dispatchReceiver ?: return VisitResult.reference(PropertyReference.root(symbol))
 
                 receiver.toExpressionResult(AccessType.READ).mapValue { value ->
                     when (value) {
@@ -600,6 +612,11 @@ class AccessBuildingVisitor(
         incrementDecrementExpression: FirIncrementDecrementExpression,
         data: AccessType?,
     ): VisitResult {
+        val extensionProperty = incrementDecrementExpression.expression.extensionPropertyAccessOrNull()
+        if (extensionProperty != null) {
+            return visitExtensionPropertyIncrement(extensionProperty)
+        }
+
         val operandResult = incrementDecrementExpression.expression.toExpressionResult(AccessType.READ)
         val writeTree = operandResult.value.makeAccess(
             incrementDecrementExpression,
@@ -642,8 +659,20 @@ class AccessBuildingVisitor(
         val tree: AccessTree,
     )
 
+    private data class PropertyReceivers(
+        val extension: CallArgument?,
+        val dispatch: CallArgument?,
+    ) {
+        val trees: List<AccessTree> = listOfNotNull(extension?.tree, dispatch?.tree)
+    }
+
+    private data class ExtensionPropertyAccess(
+        val expression: FirPropertyAccessExpression,
+        val property: FirPropertySymbol,
+    )
+
     private class CallArguments(
-        private val positional: List<CallArgument>,
+        positional: List<CallArgument>,
         private val extensionArgument: CallArgument?,
         private val dispatchArgument: CallArgument?,
     ) {
@@ -669,28 +698,109 @@ class AccessBuildingVisitor(
             }
     }
 
-    private fun visitCallArguments(call: FirFunctionCall): CallArguments {
-        fun FirExpression.toCallArgument(): CallArgument {
-            val result = toExpressionResult()
-            val location = source?.let { Location.Source(it, currentFile) }
-            return CallArgument(this, LocatedValue(result.value, location), result.tree)
-        }
-
-        return CallArguments(
+    private fun visitCallArguments(call: FirFunctionCall): CallArguments =
+        CallArguments(
             positional = call.arguments.map { it.toCallArgument() },
             extensionArgument = call.extensionReceiver?.toCallArgument(),
             dispatchArgument = call.dispatchReceiver?.toCallArgument(),
         )
+
+    private fun FirExpression.toCallArgument(): CallArgument {
+        val result = toExpressionResult()
+        return CallArgument(this, LocatedValue(result.value, getSourceLocation()), result.tree)
     }
+
+    private fun FirExpression.extensionPropertyAccessOrNull(): ExtensionPropertyAccess? {
+        val access = unwrapExpression() as? FirPropertyAccessExpression ?: return null
+        val symbol = access.toResolvedCallableSymbol() as? FirPropertySymbol ?: return null
+        return symbol
+            .takeIf { it.receiverParameterSymbol != null }
+            ?.let { ExtensionPropertyAccess(access, it) }
+    }
+
+    private fun FirPropertyAccessExpression.toExtensionPropertyGetterResult(
+        property: FirPropertySymbol,
+    ): ExpressionResult {
+        val getter = mhpRequireNotNull(property.getterSymbol, "NO_PROPERTY_GETTER") {
+            property.callableId.toString()
+        }
+        val receivers = visitPropertyReceivers()
+        val call = buildPropertyAccessorCall(property, getter, receivers)
+        return VisitResult.unhandled(AccessTree.seq(receivers.trees + call))
+    }
+
+    private fun visitExtensionPropertyAssignment(
+        assignment: FirVariableAssignment,
+        extensionProperty: ExtensionPropertyAccess,
+    ): VisitResult {
+        val (access, property) = extensionProperty
+        val setter = mhpRequireNotNull(property.setterSymbol, "NO_PROPERTY_SETTER") {
+            property.callableId.toString()
+        }
+        val receivers = access.visitPropertyReceivers()
+        val value = assignment.rValue.toExpressionResult(AccessType.READ)
+        val valueArgument = assignment.rValue.toLocatedValue(value.value)
+        val valueParameter = setter.valueParameterSymbols.single().toArgumentSymbol()
+        val call = access.buildPropertyAccessorCall(
+            property,
+            setter,
+            receivers,
+            valueArguments = listOf(valueParameter to valueArgument),
+        )
+        return VisitResult.statement(AccessTree.seq(receivers.trees + value.tree + call))
+    }
+
+    private fun visitExtensionPropertyIncrement(extensionProperty: ExtensionPropertyAccess): VisitResult {
+        val (access, property) = extensionProperty
+        val getter = mhpRequireNotNull(property.getterSymbol, "NO_PROPERTY_GETTER") {
+            property.callableId.toString()
+        }
+        val setter = mhpRequireNotNull(property.setterSymbol, "NO_PROPERTY_SETTER") {
+            property.callableId.toString()
+        }
+        val receivers = access.visitPropertyReceivers()
+        val getterCall = access.buildPropertyAccessorCall(property, getter, receivers)
+        val valueParameter = setter.valueParameterSymbols.single().toArgumentSymbol()
+        val setterCall = access.buildPropertyAccessorCall(
+            property,
+            setter,
+            receivers,
+            valueArguments = listOf(valueParameter to LocatedValue.unhandled),
+        )
+        return VisitResult.unhandled(AccessTree.seq(receivers.trees + getterCall + setterCall))
+    }
+
+    private fun FirPropertyAccessExpression.visitPropertyReceivers(): PropertyReceivers =
+        PropertyReceivers(
+            extension = extensionReceiver?.toCallArgument(),
+            dispatch = dispatchReceiver?.toCallArgument(),
+        )
+
+    private fun FirPropertyAccessExpression.buildPropertyAccessorCall(
+        property: FirPropertySymbol,
+        accessor: FirPropertyAccessorSymbol,
+        receivers: PropertyReceivers,
+        valueArguments: List<Pair<ParameterSymbol, LocatedValue>> = emptyList(),
+    ): AccessTree =
+        AccessTree.call(
+            accessor,
+            buildCallArgumentMapping {
+                receivers.extension?.argument?.let { put(property.extensionParameter(), it) }
+                receivers.dispatch?.argument?.let { put(property.dispatchParameter(), it) }
+                valueArguments.forEach { (parameter, argument) -> put(parameter, argument) }
+            },
+            getSourceLocation(),
+        )
+
+    private fun FirExpression.toLocatedValue(value: ArgumentValue): LocatedValue =
+        LocatedValue(value, getSourceLocation())
 
     private fun ArgumentValue.makeAccess(
         element: FirElement,
         type: AccessType,
     ): AccessTree {
         val value = this as? ArgumentValue.Value ?: return AccessTree.Empty
-        val elementSource = mhpRequireNotNull(element.source, "NO_SOURCE")
-        val location = Location.Source(elementSource, currentFile)
-        return AccessTree.access(listOf(LocatedValue(value, location)), type)
+        return AccessTree.access(listOf(LocatedValue(value, element.getSourceLocation())), type)
     }
 
     private fun buildArgumentMapping(
@@ -705,16 +815,16 @@ class AccessBuildingVisitor(
             valueArguments.forEach { (parameter, argument) -> put(parameter, argument) }
         }
 
-    private fun FirFunctionSymbol<*>.extensionParameter(): ParameterSymbol =
+    private fun FirCallableSymbol<*>.extensionParameter(): ParameterSymbol =
         mhpRequireNotNull(
             extensionParameterOrNull(),
             "NO_RECEIVER_PARAMETER",
         ) { callableId.toString() }
 
-    private fun FirFunctionSymbol<*>.extensionParameterOrNull(): ParameterSymbol? =
+    private fun FirCallableSymbol<*>.extensionParameterOrNull(): ParameterSymbol? =
         receiverParameterSymbol?.toArgumentSymbol()
 
-    private fun FirFunctionSymbol<*>.dispatchParameter(): ParameterSymbol {
+    private fun FirCallableSymbol<*>.dispatchParameter(): ParameterSymbol {
         val classTag = mhpRequireNotNull(
             containingClassLookupTag(),
             "NO_CONTAINING_CLASS",
@@ -727,7 +837,7 @@ class AccessBuildingVisitor(
         return classSymbol.toArgumentSymbol()
     }
 
-    private fun FirFunctionSymbol<*>.dispatchParameterOrNull(): ParameterSymbol? =
+    private fun FirCallableSymbol<*>.dispatchParameterOrNull(): ParameterSymbol? =
         containingClassLookupTag()?.toClassLikeSymbol(context.session)?.toArgumentSymbol()
 
     private fun FirElement.getSourceLocation(): Location.Source {

@@ -50,7 +50,7 @@ private fun PropertyChainResult.toResolvedContext(
     instance: ValueInstance,
 ): ResolvedCoroutineContext? {
     if (expression != null && !expression.isDynamicCoroutineContext(session)) return null
-    val identitySymbol = reference ?: PropertyReference(null, owner)
+    val identitySymbol = reference ?: PropertyReference.root(owner)
     val identityInstance = if (identitySymbol == instance.symbol) {
         instance
     } else {

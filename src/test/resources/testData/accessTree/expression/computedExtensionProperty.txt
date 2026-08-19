@@ -1,0 +1,4 @@
+(seq
+  (call special/accessor (arguments (receivers (<receiver> list))))
+  (call /consume (arguments (values (value ?))))
+)

@@ -1,0 +1,16 @@
+(seq
+  (seq
+    (call special/accessor (arguments (receivers (<receiver> list))))
+    (call /consume (arguments (values (value ?))))
+  )
+  (call special/accessor (arguments (values (newValue *)) (receivers (<receiver> list))))
+  (seq
+    (read list)
+    (call special/accessor (arguments (receivers (<receiver> <receiver>))))
+    (seq
+      (call kotlin/Int.inc (arguments (class-this (this@Int <unary>))))
+      (call special/accessor (arguments (values (newValue ?)) (receivers (<receiver> <receiver>))))
+    )
+    (read <unary>)
+  )
+)

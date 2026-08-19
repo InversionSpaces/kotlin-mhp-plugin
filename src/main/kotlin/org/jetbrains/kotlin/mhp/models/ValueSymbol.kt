@@ -96,6 +96,10 @@ data class PropertyReference(
 
     fun reroot(newRoot: ValueSymbol): PropertyReference =
         copy(root = (root as? PropertyReference)?.reroot(newRoot) ?: newRoot)
+
+    companion object {
+        fun root(symbol: FirPropertySymbol): PropertyReference = PropertyReference(null, symbol)
+    }
 }
 
 sealed interface SyntheticValue : ValueSymbol {

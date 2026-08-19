@@ -214,8 +214,11 @@ object MhpAnalysisHelper {
                 VariableInfo(
                     accessPath = left.symbol.render(),
                     fqNames = left.symbol.fqNames(),
-                    type = left.symbol.classId(context.session)
-                        ?.asSingleFqName()?.asString() ?: "<unknown>",
+                    type = left.symbol
+                        .classId(context.session)
+                        ?.asSingleFqName()
+                        ?.asString()
+                        ?: "<unknown>",
                 ),
             first = buildAccessInfo(left),
             second = buildAccessInfo(right),

@@ -360,4 +360,14 @@ class MhpDiagnosticTest : AbstractMhpDiagnosticTest() {
     fun testGenericForwardedLambda() {
         runTest("src/test/resources/testData/mhpDiagnostic/genericForwardedLambda.kt")
     }
+
+    @Test
+    fun testDeepCallChainRaceInCallee() {
+        runTest("src/test/resources/testData/mhpDiagnostic/deepCallChainRaceInCallee.kt")
+    }
+
+    @Test
+    fun testExtensionPropertyGetterRace() {
+        runTest("src/test/resources/testData/mhpDiagnostic/extensionPropertyGetterRace.kt")
+    }
 }

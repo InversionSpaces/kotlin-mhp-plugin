@@ -246,7 +246,7 @@ sealed class AccessTree(
         fun firLocals(
             child: AccessTree,
             locals: Set<FirPropertySymbol>,
-        ): AccessTree = locals(child, locals.map { PropertyReference(null, it) }.toSet())
+        ): AccessTree = locals(child, locals.map { PropertyReference.root(it) }.toSet())
 
         fun locals(
             child: AccessTree,

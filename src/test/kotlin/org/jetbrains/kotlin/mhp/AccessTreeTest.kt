@@ -448,6 +448,21 @@ class AccessTreeTest : AbstractAccessTreeTest() {
     }
 
     @Test
+    fun testComputedExtensionProperty() {
+        runTest("src/test/resources/testData/accessTree/expression/computedExtensionProperty.kt")
+    }
+
+    @Test
+    fun testExtensionPropertyAccessors() {
+        runTest("src/test/resources/testData/accessTree/expression/extensionPropertyAccessors.kt")
+    }
+
+    @Test
+    fun testNonExtensionComputedProperty() {
+        runTest("src/test/resources/testData/accessTree/expression/nonExtensionComputedProperty.kt")
+    }
+
+    @Test
     fun testAccessTypes() {
         runTest("src/test/resources/testData/accessTree/expression/accessTypes.kt")
     }
