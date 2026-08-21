@@ -5,33 +5,33 @@ import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.ExpressionValue
 import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.LoopIteration
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 import org.jetbrains.kotlin.mhp.models.findRoot
 import org.jetbrains.kotlin.mhp.models.mapInstance
 import org.jetbrains.kotlin.mhp.models.prependToken
-import org.jetbrains.kotlin.mhp.models.renameIteration
 
-data class InstanceAccess<out I : ValueInstance>(
-    val instance: I,
+data class InstanceAccess<out Inst : ValueInstance>(
+    val instance: Inst,
     val type: AccessType,
     val scope: CoroutineScope = CoroutineScope.Current,
     val context: CoroutineContext = CoroutineContext.Current,
 ) {
     val symbol: ValueSymbol get() = instance.symbol
 
-    fun replaceCurrentScope(target: CoroutineScope): InstanceAccess<I> =
+    fun replaceCurrentScope(target: CoroutineScope): InstanceAccess<Inst> =
         if (scope == CoroutineScope.Current) copy(scope = target) else this
 
-    fun replaceCurrentContext(target: CoroutineContext): InstanceAccess<I> =
+    fun replaceCurrentContext(target: CoroutineContext): InstanceAccess<Inst> =
         if (context == CoroutineContext.Current) copy(context = target) else this
 
-    fun <S : ValueInstance> rebind(
-        newInstance: S,
+    fun <NewInst : ValueInstance> rebind(
+        newInstance: NewInst,
         newScope: CoroutineScope = scope,
         newContext: CoroutineContext = context,
-    ): InstanceAccess<S> =
+    ): InstanceAccess<NewInst> =
         InstanceAccess(
             instance = newInstance,
             type = type,
@@ -39,33 +39,22 @@ data class InstanceAccess<out I : ValueInstance>(
             context = newContext,
         )
 
-    fun prependToken(token: Token): InstanceAccess<I> =
+    fun prependToken(token: Token): InstanceAccess<Inst> =
         copy(
             instance = instance.prependToken(token),
             scope = scope.mapInstance { it.prependToken(token) },
             context = context.mapInstance { it.prependToken(token) },
         )
 
-    fun renameIteration(
-        loop: Location,
-        from: Int,
-        to: Int,
-    ): InstanceAccess<I> =
-        copy(
-            instance = instance.renameIteration(loop, from, to),
-            scope = scope.mapInstance { it.renameIteration(loop, from, to) },
-            context = context.mapInstance { it.renameIteration(loop, from, to) },
-        )
-
     fun instantiateLocals(locals: Set<ValueSymbol>): InstanceAccess<ValueInstance> =
         mapInstances { inst ->
-            inst.instantiate { symbol ->
+            inst.instantiateIf { symbol ->
                 symbol.findRoot { it in locals } != null
             }
         }
 
     fun instantiateDynamic(): InstanceAccess<ValueInstance> =
-        mapInstances { it.instantiate { s -> s is ExpressionValue } }
+        mapInstances { it.instantiateIf { s -> s is ExpressionValue } }
 
     private fun mapInstances(f: (ValueInstance) -> ValueInstance): InstanceAccess<ValueInstance> =
         InstanceAccess(
@@ -83,9 +72,9 @@ data class InstanceAccess<out I : ValueInstance>(
         }
 }
 
-data class TrackedAccess<out I : ValueInstance>(
-    val access: InstanceAccess<I>,
-    val trace: AccessTrace,
+data class TrackedAccessF<out Inst : ValueInstance, out Iter>(
+    val access: InstanceAccess<Inst>,
+    val trace: AccessTraceF<Iter>,
 ) {
     val symbol: ValueSymbol get() = access.symbol
     val type: AccessType get() = access.type
@@ -94,3 +83,7 @@ data class TrackedAccess<out I : ValueInstance>(
 
     fun reportingLocation(): Location.Source = trace.reportingLocation()
 }
+
+internal typealias TemplateTrackedAccess<Inst> = TrackedAccessF<Inst, IterationSlot>
+
+typealias TrackedAccess<Inst> = TrackedAccessF<Inst, LoopIteration>

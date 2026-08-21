@@ -3,13 +3,16 @@ package org.jetbrains.kotlin.mhp.visitor
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.mhp.FunctionNames
-import org.jetbrains.kotlin.mhp.analysis.AccessTrace
+import org.jetbrains.kotlin.mhp.analysis.AccessTraceTemplate
 import org.jetbrains.kotlin.mhp.analysis.AccessTransformation
 import org.jetbrains.kotlin.mhp.analysis.AnalysisState
 import org.jetbrains.kotlin.mhp.analysis.BindingStep
 import org.jetbrains.kotlin.mhp.analysis.InstanceAccess
+import org.jetbrains.kotlin.mhp.analysis.IterationSlot
+import org.jetbrains.kotlin.mhp.analysis.TemplateTrackedAccess
+import org.jetbrains.kotlin.mhp.analysis.TraceF
 import org.jetbrains.kotlin.mhp.analysis.TraceStep
-import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
+import org.jetbrains.kotlin.mhp.analysis.TraceTemplate
 import org.jetbrains.kotlin.mhp.analysis.branch
 import org.jetbrains.kotlin.mhp.analysis.foldM
 import org.jetbrains.kotlin.mhp.analysis.seq
@@ -171,7 +174,7 @@ class AnalysisVisitor(
         }
 
         val execution = TraceStep.Execution.LambdaExpansion(
-            closurePath = binding.path,
+            closureTrace = binding.trace,
             location = invokeLocation,
         )
         val arguments = resolveArguments(
@@ -217,7 +220,11 @@ class AnalysisVisitor(
     override fun visitRepeat(
         repeat: AccessTree.Repeat,
         data: AnalysisContext,
-    ): GeneralAnalysisState = visit(repeat.child, data).repeat(repeat.location)
+    ): GeneralAnalysisState {
+        val slot = IterationSlot.fresh()
+        val execution = TraceStep.Execution.LoopIteration(repeat.location, slot)
+        return visit(repeat.child, data.enter(execution)).repeat(repeat.location, slot)
+    }
 
     override fun visitScope(
         scope: AccessTree.Scope,
@@ -253,7 +260,7 @@ class AnalysisVisitor(
         values: List<LocatedValue>,
         data: AnalysisContext,
         accessType: (Resolution.Instance) -> AccessType,
-    ): Set<TrackedAccess<ValueInstance>> =
+    ): Set<TemplateTrackedAccess<ValueInstance>> =
         values.mapNotNullToSet { located ->
             val value = located.value as? ArgumentValue.Value ?: return@mapNotNullToSet null
             val resolved = resolveSymbol(value.symbol, data).instanceOrNull()
@@ -261,11 +268,11 @@ class AnalysisVisitor(
             val instance = resolved.resolution
             if (instance.symbol is SyntheticValue) return@mapNotNullToSet null
             val access = InstanceAccess(instance.instance, accessType(instance))
-            val trace = AccessTrace(
+            val trace = AccessTraceTemplate(
                 location = located.location,
-                path = resolved.path,
+                trace = resolved.trace,
             )
-            TrackedAccess(access, trace)
+            TemplateTrackedAccess(access, trace)
         }
 
     private fun accessClosures(
@@ -280,7 +287,7 @@ class AnalysisVisitor(
             }.map { (located, closureBinding) ->
                 val closure = closureBinding.resolution
                 val execution = TraceStep.Execution.ConservativelyExecutedClosure(
-                    closurePath = closureBinding.path,
+                    closureTrace = closureBinding.trace,
                     location = located.location,
                 )
                 val closureData = data.enter(execution)
@@ -296,22 +303,24 @@ class AnalysisVisitor(
         prependCallSite(location).instantiateDynamic()
 
     private fun TruncatedAnalysisState.bindCachedInvocation(data: AnalysisContext): GeneralAnalysisState =
-        transformAccessesWithTrace { it.bindCachedAccess(data) }
+        transformAccessesWithTrace(
+            AccessTransformation.prefix { it.bindCachedAccess(data) },
+        )
 
     private fun InstanceAccess<ValueInstance.Uninstantiated>.bindCachedAccess(
         data: AnalysisContext,
-    ): AccessTransformation<ValueInstance>? {
+    ): AccessTransformation.Prefixed<ValueInstance>? {
         val binding = resolveSymbol(symbol, data).instanceOrNull() ?: return null
         val instance = binding.resolution.instance
         if (instance.symbol is SyntheticValue) return null
 
-        return AccessTransformation(
+        return AccessTransformation.Prefixed(
             access = rebind(
                 instance,
                 resolveScope(scope, data.environment),
                 resolveContext(context, data.environment),
             ),
-            tracePrefix = binding.path,
+            trace = binding.trace,
         )
     }
 
@@ -326,28 +335,33 @@ class AnalysisVisitor(
 
     data class AnalysisContext(
         val environment: ResolutionEnvironment = ArgumentBindings.empty,
-        val execution: List<TraceStep.Execution> = emptyList(),
+        val execution: TraceTemplate = TraceTemplate(),
     ) {
         fun enter(environment: ResolutionEnvironment): AnalysisContext = copy(environment = environment)
 
-        fun enter(step: TraceStep.Execution): AnalysisContext = copy(execution = execution + step)
+        fun enter(step: TraceStep.Execution<IterationSlot>): AnalysisContext =
+            copy(execution = TraceF(execution.steps + step))
 
         fun enter(
-            step: TraceStep.Execution,
+            step: TraceStep.Execution<IterationSlot>,
             environment: ResolutionEnvironment,
-        ): AnalysisContext = copy(execution = execution + step, environment = environment)
+        ): AnalysisContext =
+            copy(
+                execution = TraceF(execution.steps + step),
+                environment = environment,
+            )
     }
 
     private fun freshBinding(
         symbol: ValueSymbol,
-        execution: List<TraceStep.Execution>,
+        execution: TraceTemplate,
     ): BoundResolution<Resolution.Instance> =
         BoundResolution(Resolution.Instance(ValueInstance.fromSymbol(symbol)), execution)
 
     private fun closureBinding(
         value: ArgumentValue.Tree,
         environment: ResolutionEnvironment,
-        execution: List<TraceStep.Execution>,
+        execution: TraceTemplate,
     ): BoundResolution<Resolution.Closure> =
         BoundResolution(Resolution.Closure(value.tree, value.parameters, environment), execution)
 
@@ -400,7 +414,7 @@ class AnalysisVisitor(
     private fun resolveArguments(
         arguments: CallArgumentMapping,
         data: AnalysisContext,
-        execution: TraceStep.Execution,
+        execution: TraceStep.Execution<IterationSlot>,
         createBindingStep: (ParameterSymbol, Location.Source?) -> BindingStep,
     ): ArgumentBindings =
         buildArgumentBindings {
@@ -414,7 +428,7 @@ class AnalysisVisitor(
 
     private fun opaqueArguments(
         parameters: List<ParameterSymbol>,
-        execution: List<TraceStep.Execution>,
+        execution: TraceTemplate,
     ): ArgumentBindings =
         buildArgumentBindings {
             parameters.forEach { parameter ->

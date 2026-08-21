@@ -21,7 +21,7 @@ sealed interface ValueInstance {
             is Instantiated -> Instantiated(symbol, instantiation)
         }
 
-    fun instantiate(predicate: (ValueSymbol) -> Boolean): ValueInstance =
+    fun instantiateIf(predicate: (ValueSymbol) -> Boolean): ValueInstance =
         when (this) {
             is Uninstantiated -> if (predicate(symbol)) Instantiated(symbol) else this
             is Instantiated -> this
@@ -32,17 +32,11 @@ sealed interface ValueInstance {
     }
 }
 
+fun <Inst : ValueInstance> Inst.prependToken(token: Token): Inst = mapInstantiation { it.prependToken(token) }
+
 @Suppress("UNCHECKED_CAST") // Weak type system =(
-private fun <I : ValueInstance> I.mapInstantiation(f: (Instantiation) -> Instantiation): I =
+private fun <Inst : ValueInstance> Inst.mapInstantiation(f: (Instantiation) -> Instantiation): Inst =
     when (this) {
         is Uninstantiated -> this
-        is Instantiated -> Instantiated(symbol = symbol, instantiation = f(instantiation))
-    } as I
-
-fun <I : ValueInstance> I.prependToken(token: Token): I = mapInstantiation { it.prependToken(token) }
-
-fun <I : ValueInstance> I.renameIteration(
-    loop: Location,
-    from: Int,
-    to: Int,
-): I = mapInstantiation { it.renameIteration(loop, from, to) }
+        is Instantiated -> copy(instantiation = f(instantiation))
+    } as Inst

@@ -14,13 +14,13 @@ class ArgumentBindings private constructor(
                 val root = symbol.rootSymbol ?: return null
                 val rootBinding = bindingOrNull(root) ?: return null
                 val rootInstance = rootBinding.instanceOrNull()
-                    ?: return BoundResolution(Resolution.Opaque, rootBinding.path)
+                    ?: return BoundResolution(Resolution.Opaque, rootBinding.trace)
                 val property = symbol.reroot(rootInstance.resolution.symbol)
                 val instance = rootInstance.resolution.instance.withSymbol(property)
 
                 BoundResolution(
                     Resolution.Instance(instance),
-                    rootInstance.path,
+                    rootInstance.trace,
                 )
             }
 

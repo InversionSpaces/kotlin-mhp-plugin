@@ -14,12 +14,12 @@ import org.jetbrains.kotlin.mhp.MhpAnalysisException
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.MHP_ANALYSIS_FAILED
 import org.jetbrains.kotlin.mhp.MhpDiagnostics.POSSIBLE_DATA_RACE
 import org.jetbrains.kotlin.mhp.analysis.AccessTrace
-import org.jetbrains.kotlin.mhp.analysis.BindingStep
 import org.jetbrains.kotlin.mhp.analysis.TraceStep
 import org.jetbrains.kotlin.mhp.analysis.TraceStep.Execution
 import org.jetbrains.kotlin.mhp.analysis.TrackedAccess
 import org.jetbrains.kotlin.mhp.analysis.canRaceWith
 import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.LoopIteration
 import org.jetbrains.kotlin.mhp.report.AccessInfo
 import org.jetbrains.kotlin.mhp.report.FunctionInfo
 import org.jetbrains.kotlin.mhp.report.LocationInfo
@@ -122,12 +122,12 @@ object MhpAnalysisHelper {
 
         val findings = analysisState.mhp
             .asSequence()
-            .filter { fact -> fact.left.canRaceWith(fact.right, context.session) }
+            .filter { fact -> fact.pair.left.canRaceWith(fact.pair.right, context.session) }
             .flatMap { fact ->
                 fact.alternatives
-                    .filter { (l, r) -> shouldReport(l, r) }
+                    .filter { (left, right) -> TracePairReportability(left, right).shouldReport() }
                     .map { (leftTrace, rightTrace) ->
-                        TrackedAccess(fact.left, leftTrace) to TrackedAccess(fact.right, rightTrace)
+                        TrackedAccess(fact.pair.left, leftTrace) to TrackedAccess(fact.pair.right, rightTrace)
                     }
             }.distinct()
             .map { (left, right) ->
@@ -158,49 +158,6 @@ object MhpAnalysisHelper {
             "${access.type.name} access in ${access.context.render()}",
         )
     }
-
-    // TODO: Understand if this predicate is right
-    private fun shouldReport(
-        first: AccessTrace,
-        second: AccessTrace,
-    ): Boolean {
-        val sharedPath = first.path
-            .zip(second.path)
-            .takeWhile { (left, right) -> left.execution == right.execution }
-
-        if (sharedPath.size == first.path.size &&
-            sharedPath.size == second.path.size
-        ) {
-            return true
-        }
-
-        for ((left, right) in sharedPath) {
-            val call = left.execution as? Execution.FunctionCall ?: continue
-            val leftExecutesClosure = first.executesClosurePassedAt(call)
-            val rightExecutesClosure = second.executesClosurePassedAt(call)
-            if (leftExecutesClosure && rightExecutesClosure) continue
-
-            val leftBinding = left.binding as? BindingStep.FunctionArgument ?: return true
-            val rightBinding = right.binding as? BindingStep.FunctionArgument ?: return true
-            return leftBinding.parameter != rightBinding.parameter ||
-                leftExecutesClosure ||
-                rightExecutesClosure
-        }
-
-        return true
-    }
-
-    private fun AccessTrace.executesClosurePassedAt(call: Execution.FunctionCall): Boolean =
-        path.any { step ->
-            val closurePath = when (val execution = step.execution) {
-                is Execution.LambdaExpansion -> execution.closurePath
-                is Execution.ConservativelyExecutedClosure -> execution.closurePath
-                is Execution.FunctionCall -> return@any false
-            }
-            closurePath.any { closureStep ->
-                closureStep.execution == call && closureStep.binding is BindingStep.FunctionArgument
-            }
-        }
 
     context(context: CheckerContext)
     private fun buildFinding(
@@ -234,14 +191,14 @@ object MhpAnalysisHelper {
         )
 
     private fun AccessTrace.renderTrace(): List<TraceEntry> =
-        path.map { step ->
+        trace.steps.map { step ->
             TraceEntry(
                 action = step.message(),
                 location = (step.binding?.location ?: step.execution.location)?.extractLocation(),
             )
         } + TraceEntry(action = "access:shared", location = location?.extractLocation())
 
-    private fun TraceStep.message(): String =
+    private fun TraceStep<LoopIteration>.message(): String =
         when (val execution = execution) {
             is Execution.FunctionCall ->
                 binding?.let { binding ->
@@ -253,6 +210,14 @@ object MhpAnalysisHelper {
                     ?: "invoke:lambda"
 
             is Execution.ConservativelyExecutedClosure -> "execute:lambda-conservative"
+            is Execution.LoopIteration -> "loop:${execution.iteration.render()}"
+        }
+
+    private fun LoopIteration.render(): String =
+        when (this) {
+            LoopIteration.IRRELEVANT -> "irrelevant"
+            LoopIteration.ONE -> "one"
+            LoopIteration.ANOTHER -> "another"
         }
 
     private fun Location.Source.extractLocation(): LocationInfo = extractLocation(file, source)

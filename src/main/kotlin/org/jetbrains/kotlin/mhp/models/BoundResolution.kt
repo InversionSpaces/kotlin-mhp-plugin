@@ -1,26 +1,33 @@
 package org.jetbrains.kotlin.mhp.models
 
 import org.jetbrains.kotlin.mhp.analysis.BindingStep
+import org.jetbrains.kotlin.mhp.analysis.IterationSlot
+import org.jetbrains.kotlin.mhp.analysis.TraceF
 import org.jetbrains.kotlin.mhp.analysis.TraceStep
+import org.jetbrains.kotlin.mhp.analysis.TraceTemplate
 
-data class BoundResolution<out T : Resolution>(
-    val resolution: T,
-    val path: List<TraceStep> = emptyList(),
+data class BoundResolution<out Resolved : Resolution>(
+    val resolution: Resolved,
+    val trace: TraceTemplate = TraceTemplate(),
 ) {
     fun through(
-        execution: TraceStep.Execution,
+        execution: TraceStep.Execution<IterationSlot>,
         binding: BindingStep,
-    ): BoundResolution<T> = copy(path = path + TraceStep.Binding(execution, binding))
+    ): BoundResolution<Resolved> = copy(trace = TraceF(trace.steps + TraceStep.Binding(execution, binding)))
 
-    fun continueAlong(currentExecution: List<TraceStep.Execution>): BoundResolution<T> {
-        require(path.size <= currentExecution.size) { "Value path extends beyond its execution path" }
-        require(path.zip(currentExecution).all { (bound, current) -> bound.execution == current }) {
-            "Value path does not belong to the current execution path"
+    fun continueAlong(currentExecution: TraceTemplate): BoundResolution<Resolved> {
+        require(trace.steps.size <= currentExecution.steps.size) { "Value trace extends beyond its execution trace" }
+        require(
+            trace.steps.zip(currentExecution.steps).all { (bound, current) ->
+                bound.execution == current.execution
+            },
+        ) {
+            "Value trace does not belong to the current execution trace"
         }
-        return if (path.size == currentExecution.size) {
+        return if (trace.steps.size == currentExecution.steps.size) {
             this
         } else {
-            copy(path = path + currentExecution.drop(path.size))
+            copy(trace = TraceF(trace.steps + currentExecution.steps.drop(trace.steps.size)))
         }
     }
 

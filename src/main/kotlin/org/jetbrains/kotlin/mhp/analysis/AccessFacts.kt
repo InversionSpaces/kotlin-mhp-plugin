@@ -3,42 +3,12 @@ package org.jetbrains.kotlin.mhp.analysis
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.unionWith
 
-internal sealed interface TraceAlternatives : Sequence<AccessTrace> {
-    data class Single(
-        val trace: AccessTrace,
-    ) : TraceAlternatives {
-        override fun iterator(): Iterator<AccessTrace> = sequenceOf(trace).iterator()
-    }
-
-    data class Prefix(
-        val previous: List<TraceStep>,
-        val child: TraceAlternatives,
-    ) : TraceAlternatives {
-        override fun iterator(): Iterator<AccessTrace> = child.map { it.prepend(previous) }.iterator()
-    }
-
-    data class Union(
-        val left: TraceAlternatives,
-        val right: TraceAlternatives,
-    ) : TraceAlternatives {
-        override fun iterator(): Iterator<AccessTrace> = (left + right).iterator()
-    }
-}
-
-internal fun TraceAlternatives.prepend(previous: List<TraceStep>): TraceAlternatives =
-    if (previous.isEmpty()) this else TraceAlternatives.Prefix(previous, this)
-
-internal fun TraceAlternatives.union(other: TraceAlternatives): TraceAlternatives = TraceAlternatives.Union(this, other)
-
-internal data class AccessTransformation<out I : ValueInstance>(
-    val access: InstanceAccess<I>,
-    val tracePrefix: List<TraceStep>,
-)
-
-internal class AccessFacts<I : ValueInstance> private constructor(
-    private val byAccess: Map<InstanceAccess<I>, TraceAlternatives>,
+internal class AccessFacts<Inst : ValueInstance> private constructor(
+    private val byAccess: Map<InstanceAccess<Inst>, TraceAlternatives>,
 ) {
-    fun <R : ValueInstance> transform(transform: (InstanceAccess<I>) -> InstanceAccess<R>?): AccessFacts<R> =
+    fun <NewInst : ValueInstance> transform(
+        transform: (InstanceAccess<Inst>) -> InstanceAccess<NewInst>?,
+    ): AccessFacts<NewInst> =
         AccessFacts(
             buildMap(byAccess.size) {
                 for ((access, traces) in byAccess) {
@@ -48,32 +18,31 @@ internal class AccessFacts<I : ValueInstance> private constructor(
             },
         )
 
-    fun <R : ValueInstance> transformWithTrace(
-        transform: (InstanceAccess<I>) -> AccessTransformation<R>?,
-    ): AccessFacts<R> =
+    fun <NewInst : ValueInstance> transformWithTrace(
+        transformation: AccessTransformation<Inst, NewInst>,
+    ): AccessFacts<NewInst> =
         AccessFacts(
             buildMap(byAccess.size) {
                 for ((access, traces) in byAccess) {
-                    val transformed = transform(access) ?: continue
-                    val transformedTraces = traces.prepend(transformed.tracePrefix)
-                    compute(transformed.access) { _, existing ->
+                    val (transformedAccess, transformedTraces) = transformation.applyTo(access, traces) ?: continue
+                    compute(transformedAccess) { _, existing ->
                         existing?.union(transformedTraces) ?: transformedTraces
                     }
                 }
             },
         )
 
-    fun filterNot(predicate: (InstanceAccess<I>) -> Boolean): AccessFacts<I> =
+    fun filterNot(predicate: (InstanceAccess<Inst>) -> Boolean): AccessFacts<Inst> =
         AccessFacts(
             byAccess.filterNot { predicate(it.key) },
         )
 
-    fun union(other: AccessFacts<I>): AccessFacts<I> =
+    fun union(other: AccessFacts<Inst>): AccessFacts<Inst> =
         AccessFacts(
             byAccess.unionWith(other.byAccess) { left, right -> left.union(right) },
         )
 
-    fun crossProduct(other: AccessFacts<I>): MhpFacts<I> =
+    fun crossProduct(other: AccessFacts<Inst>): MhpFacts<Inst> =
         MhpFacts.from(
             buildMap {
                 for ((leftAccess, leftTraces) in byAccess) {
@@ -89,9 +58,9 @@ internal class AccessFacts<I : ValueInstance> private constructor(
         )
 
     companion object {
-        fun <I : ValueInstance> empty(): AccessFacts<I> = AccessFacts(emptyMap())
+        fun <Inst : ValueInstance> empty(): AccessFacts<Inst> = AccessFacts(emptyMap())
 
-        fun <I : ValueInstance> from(accesses: Set<TrackedAccess<I>>): AccessFacts<I> =
+        fun <Inst : ValueInstance> from(accesses: Set<TemplateTrackedAccess<Inst>>): AccessFacts<Inst> =
             AccessFacts(
                 buildMap(accesses.size) {
                     for ((access, trace) in accesses) {

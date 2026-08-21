@@ -4,49 +4,57 @@ import org.jetbrains.kotlin.mhp.memoized
 import org.jetbrains.kotlin.mhp.models.CoroutineContext
 import org.jetbrains.kotlin.mhp.models.CoroutineScope
 import org.jetbrains.kotlin.mhp.models.Location
+import org.jetbrains.kotlin.mhp.models.LoopIteration
 import org.jetbrains.kotlin.mhp.models.Token
 import org.jetbrains.kotlin.mhp.models.ValueInstance
 import org.jetbrains.kotlin.mhp.models.ValueSymbol
 
-class AnalysisState<I : ValueInstance> internal constructor(
-    internal val acs: AccessFacts<I>,
-    internal val par: AccessFacts<I>,
-    internal val mhp: MhpFacts<I>,
+class AnalysisState<Inst : ValueInstance> internal constructor(
+    internal val acs: AccessFacts<Inst>,
+    internal val par: AccessFacts<Inst>,
+    internal val mhp: MhpFacts<Inst>,
     val wasApproximatedDueToRecursion: Boolean = false,
 ) {
     internal fun copy(
-        acs: AccessFacts<I> = this.acs,
-        par: AccessFacts<I> = this.par,
-        mhp: MhpFacts<I> = this.mhp,
+        acs: AccessFacts<Inst> = this.acs,
+        par: AccessFacts<Inst> = this.par,
+        mhp: MhpFacts<Inst> = this.mhp,
         wasApproximatedDueToRecursion: Boolean = this.wasApproximatedDueToRecursion,
-    ): AnalysisState<I> = AnalysisState(acs, par, mhp, wasApproximatedDueToRecursion)
+    ): AnalysisState<Inst> = AnalysisState(acs, par, mhp, wasApproximatedDueToRecursion)
 
-    fun repeat(loop: Location): AnalysisState<I> {
-        val tagged = transformAccesses {
-            it.prependToken(Token.Iteration(loop, 0))
-        }
-        val renamed = tagged.transformAccesses {
-            it.renameIteration(loop, 0, 1)
-        }
+    fun repeat(
+        loop: Location,
+        slot: IterationSlot,
+    ): AnalysisState<Inst> {
+        fun transformation(iteration: LoopIteration): AccessTransformation<Inst, Inst> =
+            AccessTransformation.iteration(slot, iteration) {
+                it.prependToken(Token.Iteration(loop, iteration))
+            }
 
-        return tagged.seq(renamed)
+        val representative = transformAccessesWithTrace(transformation(LoopIteration.IRRELEVANT))
+        val one = acs.transformWithTrace(transformation(LoopIteration.ONE))
+        val another = par.transformWithTrace(transformation(LoopIteration.ANOTHER))
+        val crossIterationMhp = one.crossProduct(another)
+
+        return representative.copy(mhp = representative.mhp.union(crossIterationMhp))
     }
 
-    fun launch(scope: CoroutineScope): AnalysisState<I> {
+    fun launch(scope: CoroutineScope): AnalysisState<Inst> {
         val transformed = transformAccesses { it.replaceCurrentScope(scope) }
         return transformed.copy(par = transformed.acs)
     }
 
-    fun contexted(context: CoroutineContext): AnalysisState<I> = transformAccesses { it.replaceCurrentContext(context) }
+    fun contexted(context: CoroutineContext): AnalysisState<Inst> =
+        transformAccesses { it.replaceCurrentContext(context) }
 
-    fun scoped(): AnalysisState<I> =
+    fun scoped(): AnalysisState<Inst> =
         copy(
             par = par.filterNot {
                 it.scope == CoroutineScope.Current
             },
         )
 
-    fun prependCallSite(location: Location): AnalysisState<I> =
+    fun prependCallSite(location: Location): AnalysisState<Inst> =
         transformAccesses { it.prependToken(Token.CallSite(location)) }
 
     fun instantiateLocals(locals: Set<ValueSymbol>): AnalysisState<ValueInstance> =
@@ -54,9 +62,9 @@ class AnalysisState<I : ValueInstance> internal constructor(
 
     fun instantiateDynamic(): AnalysisState<ValueInstance> = transformAccesses { it.instantiateDynamic() }
 
-    internal fun <R : ValueInstance> transformAccesses(
-        transform: (InstanceAccess<I>) -> InstanceAccess<R>?,
-    ): AnalysisState<R> {
+    internal fun <NewInst : ValueInstance> transformAccesses(
+        transform: (InstanceAccess<Inst>) -> InstanceAccess<NewInst>?,
+    ): AnalysisState<NewInst> {
         val transformCached = transform.memoized()
         return AnalysisState(
             acs = acs.transform(transformCached),
@@ -66,20 +74,18 @@ class AnalysisState<I : ValueInstance> internal constructor(
         )
     }
 
-    internal fun <R : ValueInstance> transformAccessesWithTrace(
-        transform: (InstanceAccess<I>) -> AccessTransformation<R>?,
-    ): AnalysisState<R> {
-        val transformCached = transform.memoized()
-        return AnalysisState(
-            acs = acs.transformWithTrace(transformCached),
-            par = par.transformWithTrace(transformCached),
-            mhp = mhp.transformWithTrace(transformCached),
+    internal fun <NewInst : ValueInstance> transformAccessesWithTrace(
+        transformation: AccessTransformation<Inst, NewInst>,
+    ): AnalysisState<NewInst> =
+        AnalysisState(
+            acs = acs.transformWithTrace(transformation),
+            par = par.transformWithTrace(transformation),
+            mhp = mhp.transformWithTrace(transformation),
             wasApproximatedDueToRecursion = wasApproximatedDueToRecursion,
         )
-    }
 
     companion object {
-        fun <I : ValueInstance> empty(wasApproximatedDueToRecursion: Boolean = false): AnalysisState<I> =
+        fun <Inst : ValueInstance> empty(wasApproximatedDueToRecursion: Boolean = false): AnalysisState<Inst> =
             AnalysisState(
                 acs = AccessFacts.empty(),
                 par = AccessFacts.empty(),
@@ -87,7 +93,7 @@ class AnalysisState<I : ValueInstance> internal constructor(
                 wasApproximatedDueToRecursion = wasApproximatedDueToRecursion,
             )
 
-        fun <I : ValueInstance> acs(accesses: Set<TrackedAccess<I>>): AnalysisState<I> =
+        internal fun <Inst : ValueInstance> acs(accesses: Set<TemplateTrackedAccess<Inst>>): AnalysisState<Inst> =
             AnalysisState(
                 acs = AccessFacts.from(accesses),
                 par = AccessFacts.empty(),
@@ -96,7 +102,7 @@ class AnalysisState<I : ValueInstance> internal constructor(
     }
 }
 
-internal fun <T : ValueInstance> AnalysisState<T>.seq(next: AnalysisState<T>): AnalysisState<T> =
+internal fun <Inst : ValueInstance> AnalysisState<Inst>.seq(next: AnalysisState<Inst>): AnalysisState<Inst> =
     copy(
         acs = acs.union(next.acs),
         par = par.union(next.par),
@@ -105,7 +111,7 @@ internal fun <T : ValueInstance> AnalysisState<T>.seq(next: AnalysisState<T>): A
             wasApproximatedDueToRecursion || next.wasApproximatedDueToRecursion,
     )
 
-internal fun <T : ValueInstance> AnalysisState<T>.branch(other: AnalysisState<T>): AnalysisState<T> =
+internal fun <Inst : ValueInstance> AnalysisState<Inst>.branch(other: AnalysisState<Inst>): AnalysisState<Inst> =
     copy(
         acs = acs.union(other.acs),
         par = par.union(other.par),
@@ -114,6 +120,6 @@ internal fun <T : ValueInstance> AnalysisState<T>.branch(other: AnalysisState<T>
             wasApproximatedDueToRecursion || other.wasApproximatedDueToRecursion,
     )
 
-internal fun <I : ValueInstance> Iterable<AnalysisState<I>>.foldM(
-    operation: (AnalysisState<I>, AnalysisState<I>) -> AnalysisState<I>,
-): AnalysisState<I> = fold(AnalysisState.empty(), operation)
+internal fun <Inst : ValueInstance> Iterable<AnalysisState<Inst>>.foldM(
+    operation: (AnalysisState<Inst>, AnalysisState<Inst>) -> AnalysisState<Inst>,
+): AnalysisState<Inst> = fold(AnalysisState.empty(), operation)
